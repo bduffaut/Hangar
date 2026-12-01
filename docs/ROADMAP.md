@@ -388,11 +388,15 @@ new published ports and `tailscale serve` changes happen on that machine.
   HTTPS (`privateHttps` on a template: the install page and the server refuse without it, the
   port is given at install, `DOMAIN` is set to the address, the launcher opens that address).
   Guide: `docs/guides/apps-passwords.md`. Not yet run on the real server.
-- **Left in phase 3:** **ESPHome** (the docs do not say whether browser flashing needs HTTPS; it
-  wants host networking for finding boards), **Minecraft Bedrock** (the image's default transport
-  changed to NetherNet: TCP 19132 for signalling and a UDP range you choose; the classic UDP
-  19132 is `TRANSPORT=raknet`), the guides "Run a game server" for Bedrock and "Ad blocking for
-  all your devices" as a page of its own, and a sample Home Assistant in the tour.
+- **ESPHome** (2026.11.1, standard) and **Minecraft (Bedrock)** (2026.12.0, elevated, UDP 19132 with
+  `TRANSPORT=raknet`) install for real (`HANGAR_TEST_CATALOG=minecraft-bedrock,esphome`); the test
+  sends Bedrock's own RakNet ping to its UDP port and gets the pong. ESPHome's browser flashing
+  needs the app's `https://` address (documented, not required); its board discovery needs the home
+  network option. Neither has run on the real server, and ESPHome has not built firmware for a
+  real board.
+- **Left in phase 3:** the real-server checks above (private HTTPS needs the tailnet's HTTPS
+  certificates), "Ad blocking for all your devices" as a guide of its own (today it is a section
+  of the "Around the house" guide), and a sample Home Assistant in the tour.
 
 **Needs from the maintainer:** a Zigbee (or Z-Wave) USB stick on the server for step 5, and the
 tailnet's HTTPS certificates turned on for step 6 (Tailscale admin → DNS → HTTPS Certificates,

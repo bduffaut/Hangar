@@ -8,6 +8,7 @@
 // Each app must install, pull, start (with its stack services, D44), pass Hangar's health check,
 // and answer through Traefik. Run it after adding a template or changing its version.
 import { CATALOG, catalogApp } from '@hangar/shared'
+import { createSocket } from 'node:dgram'
 import { connect } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { queueBranchHead } from '../../src/modules/deployments/service.ts'
@@ -50,6 +51,11 @@ describe.skipIf(ids.length === 0)('catalog templates, for real', () => {
     for (const p of (template.ports ?? []).filter((p) => p.protocol === 'tcp')) {
       expect(await accepts('127.0.0.1', p.port)).toBe(true)
     }
+    // A Bedrock server answers the game's own "unconnected ping" on its UDP port (RakNet).
+    if (id === 'minecraft-bedrock') {
+      const pong = await eventuallyValue(() => raknetPing('127.0.0.1', 19132))
+      expect(pong).toBe(true)
+    }
     if (template.web === false) return
     // Through Traefik, like a visitor: a 400 would be an app refusing Hangar's proxy (D53).
     const res = await h.fetchApp(project.name)
@@ -87,4 +93,32 @@ function accepts(host: string, port: number): Promise<boolean> {
     socket.once('timeout', () => done(false))
     socket.once('error', () => done(false))
   })
+}
+
+/** RakNet's unconnected ping: id 0x01, a time, the protocol's magic bytes, a client id. */
+function raknetPing(host: string, port: number): Promise<boolean> {
+  const magic = Buffer.from('00ffff00fefefefefdfdfdfd12345678', 'hex')
+  const packet = Buffer.concat([Buffer.from([0x01]), Buffer.alloc(8), magic, Buffer.alloc(8)])
+  return new Promise((resolve) => {
+    const socket = createSocket('udp4')
+    const done = (ok: boolean) => {
+      clearTimeout(timer)
+      socket.close()
+      resolve(ok)
+    }
+    // 0x1c is the unconnected pong.
+    socket.on('message', (reply) => done(reply[0] === 0x1c))
+    socket.on('error', () => done(false))
+    const timer = setTimeout(() => done(false), 2000)
+    socket.send(packet, port, host)
+  })
+}
+
+/** Tries a check every few seconds for a minute: a server needs a moment after it is healthy. */
+async function eventuallyValue(check: () => Promise<boolean>): Promise<boolean> {
+  for (let i = 0; i < 20; i++) {
+    if (await check()) return true
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+  }
+  return false
 }
