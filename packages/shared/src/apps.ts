@@ -73,6 +73,22 @@ export function serialDeviceName(path: string): string {
     .replaceAll('_', ' ')
 }
 
+// Kept folders on another drive (D56). An admin marks a library as a place for storage; Hangar then
+// makes `<library>/<app>/<folder>` inside it and gives the app that folder as its kept folder.
+
+/** A file Hangar leaves in every folder it makes on a drive: it only ever deletes folders with it. */
+export const DRIVE_MARKER = '.hangar-storage'
+
+/** Where a kept folder lives on a drive: names are checked (app and folder names are slugs). */
+export function driveFolder(libraryPath: string, app: string, folder: string): string {
+  return `${libraryPath}/${app}/${folder}`
+}
+
+/** Whether two folders are the same or one holds the other: libraries may not overlap a drive. */
+export function foldersOverlap(a: string, b: string): boolean {
+  return a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
+}
+
 export const MAX_APP_VOLUMES = 8
 export const MAX_APP_LIBRARIES = 8
 export const MAX_LIBRARIES = 32
@@ -300,7 +316,11 @@ export interface CatalogApp {
   memoryLimitMb: number
   /** A longer download time limit than the default, for large apps (minutes). */
   buildTimeoutMinutes?: number
-  volumes: { name: string; mountPath: string; purpose: string; backup: boolean }[]
+  /**
+   * `bulk`: what the app keeps here can grow large (photos, documents), so an admin may put it on
+   * another drive at install (D56). Small settings and databases stay on the main disk.
+   */
+  volumes: { name: string; mountPath: string; purpose: string; backup: boolean; bulk?: true }[]
   /** A library to ask for at install: the folder of files the app serves. */
   library?: { label: string; mountPath: string; hint: string; writable: boolean }
   /** Offer the graphics chip when the computer has one. */
@@ -400,6 +420,7 @@ export const CATALOG: CatalogApp[] = [
         mountPath: '/data',
         purpose: 'Your photos and videos',
         backup: true,
+        bulk: true,
       },
     ],
     env: { DB_USERNAME: 'postgres', DB_DATABASE_NAME: 'immich' },
@@ -481,6 +502,7 @@ export const CATALOG: CatalogApp[] = [
         mountPath: '/usr/src/paperless/media',
         purpose: 'Your documents, original and searchable copies',
         backup: true,
+        bulk: true,
       },
     ],
     env: {
@@ -682,7 +704,7 @@ export const CATALOG: CatalogApp[] = [
     port: 80,
     memoryLimitMb: 256,
     volumes: [
-      { name: 'files', mountPath: '/srv', purpose: 'Your files', backup: true },
+      { name: 'files', mountPath: '/srv', purpose: 'Your files', backup: true, bulk: true },
       { name: 'database', mountPath: '/database', purpose: 'Accounts and shares', backup: true },
       { name: 'config', mountPath: '/config', purpose: 'Settings', backup: true },
     ],

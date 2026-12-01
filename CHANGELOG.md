@@ -83,6 +83,11 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   can now set the command an image runs, which ntfy needs.
 - **Every port on the computer, in one list.** Settings → Network shows each port an app holds,
   with its app, owner, and the address to connect to.
+- **Keep an app's big data on another drive (D56).** An admin sets a folder on a bigger drive aside
+  under **Settings → Storage**, then picks it for Immich's photos or Paperless's documents while
+  installing, or later under an app's **Settings → Storage**. Hangar copies what the app kept,
+  checks the copy, and keeps the old one until you delete it. If the drive is unplugged, the app
+  stops with a plain message and nothing is written to the main disk instead.
 - **Apps reach each other by name (D50).** An app can talk to another app of the same account at
   its name, like `http://jellyfin:8096`, ready for smart home apps that work together.
 

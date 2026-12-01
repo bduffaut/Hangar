@@ -5,6 +5,8 @@ import {
   newerVersion,
   CATALOG,
   checkLibraryPath,
+  driveFolder,
+  foldersOverlap,
   checkHostPort,
   checkMountPath,
   imageRepository,
@@ -322,5 +324,35 @@ describe('USB sticks (D55)', () => {
     expect(
       serialDeviceName('/dev/serial/by-id/usb-Nabu_Casa_SkyConnect_v1.0_8a3c7f12-if00-port0'),
     ).toBe('Nabu Casa SkyConnect v1.0')
+  })
+})
+
+describe('kept folders on a drive (D56)', () => {
+  it('puts an app’s folder at <drive>/<app>/<folder>', () => {
+    expect(driveFolder('/mnt/hdd/hangar', 'immich', 'library')).toBe(
+      '/mnt/hdd/hangar/immich/library',
+    )
+  })
+
+  it('sees a folder inside another, either way round, but not a neighbour with a longer name', () => {
+    expect(foldersOverlap('/mnt/hdd', '/mnt/hdd/media')).toBe(true)
+    expect(foldersOverlap('/mnt/hdd/media', '/mnt/hdd')).toBe(true)
+    expect(foldersOverlap('/mnt/hdd', '/mnt/hdd')).toBe(true)
+    expect(foldersOverlap('/mnt/hdd/media', '/mnt/hdd/media2')).toBe(false)
+    expect(foldersOverlap('/mnt/hdd/hangar', '/mnt/hdd/movies')).toBe(false)
+  })
+
+  it('offers a drive only for folders that can grow large, never for a database', () => {
+    for (const app of CATALOG) {
+      // Only the app's own folders can be bulk: a stack's services are set by the template.
+      for (const volume of app.volumes.filter((v) => v.bulk)) {
+        expect([app.id, volume.name, volume.backup]).toEqual([app.id, volume.name, true])
+      }
+      for (const service of app.services ?? []) {
+        expect(service.volumes.some((v) => 'bulk' in v)).toBe(false)
+      }
+    }
+    const immich = CATALOG.find((a) => a.id === 'immich')!
+    expect(immich.volumes.filter((v) => v.bulk).map((v) => v.name)).toEqual(['library'])
   })
 })

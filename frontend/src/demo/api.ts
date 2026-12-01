@@ -116,6 +116,7 @@ export async function demoCall(
           app: p.name,
           orphaned: false,
           sizeBytes: v.sizeBytes,
+          location: null,
         })),
       )
     case 'listEnv':

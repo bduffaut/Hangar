@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import type { Db } from '../../db/client.ts'
 import { appLibraries, appVolumes, libraries, projects } from '../../db/schema.ts'
 
@@ -16,7 +16,7 @@ export async function getLibrary(db: Db, id: string): Promise<Library | null> {
 
 export async function insertLibrary(
   db: Db,
-  values: { name: string; path: string; writable: boolean },
+  values: { name: string; path: string; writable: boolean; storage: boolean },
 ): Promise<Library> {
   const [row] = await db.insert(libraries).values(values).returning()
   return row!
@@ -25,7 +25,7 @@ export async function insertLibrary(
 export async function updateLibrary(
   db: Db,
   id: string,
-  patch: Partial<Pick<Library, 'name' | 'writable'>>,
+  patch: Partial<Pick<Library, 'name' | 'writable' | 'storage'>>,
 ): Promise<void> {
   await db.update(libraries).set(patch).where(eq(libraries.id, id))
 }
@@ -34,16 +34,22 @@ export async function deleteLibrary(db: Db, id: string): Promise<void> {
   await db.delete(libraries).where(eq(libraries.id, id))
 }
 
-/** For each library, the names of the apps that use it. */
+/** For each library, the names of the apps that use it, as files or as a place to keep data. */
 export async function libraryUsage(db: Db): Promise<Map<string, string[]>> {
-  const rows = await db
+  const shared = await db
     .select({ libraryId: appLibraries.libraryId, app: projects.name })
     .from(appLibraries)
     .innerJoin(projects, eq(appLibraries.projectId, projects.id))
-    .orderBy(asc(projects.name))
-  const usage = new Map<string, string[]>()
-  for (const row of rows) usage.set(row.libraryId, [...(usage.get(row.libraryId) ?? []), row.app])
-  return usage
+  const kept = await db
+    .select({ libraryId: appVolumes.libraryId, app: projects.name })
+    .from(appVolumes)
+    .innerJoin(projects, eq(appVolumes.projectId, projects.id))
+    .where(isNotNull(appVolumes.libraryId))
+  const usage = new Map<string, Set<string>>()
+  for (const row of [...shared, ...kept]) {
+    usage.set(row.libraryId!, (usage.get(row.libraryId!) ?? new Set()).add(row.app))
+  }
+  return new Map([...usage].map(([id, apps]) => [id, [...apps].sort()]))
 }
 
 /** Kept folders of an app's stack services (D44), made at install from the template. */
@@ -89,7 +95,7 @@ export async function replaceAppStorage(
   db: Db,
   projectId: string,
   storage: {
-    volumes?: { name: string; mountPath: string }[]
+    volumes?: { name: string; mountPath: string; libraryId?: string | null }[]
     libraries?: { libraryId: string; mountPath: string; writable: boolean }[]
   },
 ): Promise<void> {

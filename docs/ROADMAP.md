@@ -3,7 +3,7 @@
 Each phase ends with something you can use on your own server, and each one becomes Decisions
 rows in [ARCHITECTURE.md](ARCHITECTURE.md) when it lands.
 
-## Where things stand (updated 2026-11-25)
+## Where things stand (updated 2026-12-01)
 
 | Phase                               | State                                                                                                                                  |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,9 +33,11 @@ rows in [ARCHITECTURE.md](ARCHITECTURE.md) when it lands.
 
 ### Open items from phase 1
 
-- **Jellyfin has not been installed for real yet.** First real run: make `/srv/media/movies` on
-  the server, install from **Apps**, confirm playback and the graphics chip, then update its
-  version once to see the recreate path.
+- **Jellyfin first ran on the real server on 2026-12-01** (library on the 1.8 TB drive at
+  `/mnt/hdd/media/movies`, Intel graphics chip): it installs and plays. Still to try: update its
+  version once to see the recreate path. Found on the way: Chrome on a Mac did not play the AC3
+  audio of a test film until playback was forced through a conversion; Jellyfin's own transcoding
+  settings (hardware acceleration) are an admin's to set in its dashboard, Hangar only passes the chip.
 - **Cut a release** (`v0.4.0`) once that works: move the changelog's Unreleased notes, bump the
   versions (see CONTRIBUTING.md), tag.
 - Not built yet, planned for later phases: backups of kept folders (section 6), update checks
@@ -115,6 +117,53 @@ keep running; a warning before starting says what may slow down.
 
 Where it lives (a dashboard page, `hangar-admin stress`, or both) is to be decided.
 
+### To do: visitor tracking with Umami
+
+See who is using your apps, with live data, inside Hangar. [Umami](https://umami.is) is
+self-hosted web analytics: it runs as a container with its own Postgres, sets no cookies, and has
+its own dashboard and an API. It counts visits to web pages whose pages load its tracking script.
+
+**Step 1: Umami in the catalog (the console).** A stack template (D44) like Paperless: the app
+(port 3000, health check `/api/heartbeat`) and Postgres, with `APP_SECRET` and the database
+password made at install. Pin a release (v3.5.0 when this was written). Its dashboard is the
+console, at the app's private address. Turn its telemetry off (`DISABLE_TELEMETRY=1`).
+
+- Umami takes its database as one `DATABASE_URL`. Hangar fills `${NAME}` secrets into a
+  service's env only, so the app's own env needs the same.
+- A new install signs in as `admin` / `umami`. Install it privately (`firstVisitorIsAdmin`), and
+  better, have Hangar set a generated password before showing the app as ready.
+
+**Step 2: collect visits.** An app's owner turns on **Track visitors**. Hangar creates the
+website in Umami and gives them the script tag to add to their app. Adding the tag without any
+change to the app (rewriting pages in Traefik) is not planned for the first version.
+
+- Visitors from the internet must reach Umami's script and collect paths (`/script.js` and
+  `/api/send`, both renameable). A public address today publishes the whole app, console and sign
+  in included, so Hangar needs a way to publish only those two paths.
+- Behind the Cloudflare tunnel, tell Umami which header holds the visitor's address
+  (`CLIENT_IP_HEADER`), or every visit looks like it comes from one place.
+- Apps with no public address can only be tracked from your own devices. A page on `https://`
+  cannot send to an `http://` address.
+
+**Step 3: live data in Hangar.** A **Visitors** panel on each tracked app's page and a home
+screen widget: people on it now, then views, visitors, top pages, and referrers, refreshing on
+their own. Core reads Umami's API and passes on what the panel needs, through `contract.ts` like
+any endpoint, with a demo answer for the tour. Umami's API key or password is stored encrypted and
+never reaches the browser. Each account sees only its own apps.
+
+- Showing Umami's own dashboard in a frame is not the plan: its docs describe the setting that
+  allows framing (`ALLOWED_FRAME_URLS`) as set when the image is built, and Hangar's content
+  security policy would have to allow the frame too. A link opens the full console.
+
+**To check first, on a real Umami:** the API calls for creating a website, stats, active visitors,
+and realtime data; whether a new install's password can be changed through the API; whether one
+Umami serves the whole Hangar or each account runs its own (an app reaches only its own account's
+apps by name, D50, though core joins every account's network); and how often the panel can
+refresh without loading a small computer.
+
+**Done when:** a public app on the real server shows a visit from a phone in its Visitors panel
+within seconds, and the Umami console is not reachable from the internet.
+
 ### Phase 2 so far (D43)
 
 - **Server-side templates: done.** `POST /api/catalog/:id/install` (any account) builds the app
@@ -178,8 +227,18 @@ stack.ts`. No `services` table: the template is the source of truth (a stored sp
   Syncthing, code-server added 2026-11-25); the Storage, Network, and Updates tabs on an app's page;
   a "set up now" reminder on apps whose first visitor becomes admin; the rest of section 7 (a
   daily background check, release notes, a backup before each update, which waits for section 6).
-- **Still to run on the real server** (the maintainer's to do): install Jellyfin, Immich, and
-  Paperless-ngx there, then tag `v0.4.0`.
+- **Still to run on the real server** (the maintainer's to do): Immich is installed there as of
+  2026-12-01 (phone backup not tried yet); Paperless-ngx is not. Then tag `v0.4.0`.
+- **Storage on another drive: built (D56), not yet run on the real server.** Settings → Storage
+  libraries can be marked as storage; templates mark big folders `bulk` (Immich's `library`,
+  Paperless's `media`, File Browser's `files`); an admin picks the drive at install or later under
+  the app's Storage, and the next update copies the data over (checked), leaving the old copy for a
+  rollback. Prompted by Immich's photos filling the main disk when a 1.8 TB drive sits empty.
+  Host helper scripts were run against real Docker on a Mac; the integration tests
+  (`api.test.ts`, `apps.test.ts`, skipped on Docker Desktop) run in CI. Left for later: moving a
+  folder off a drive or between drives, deleting the left-over old copy by itself once the
+  update is live (today: Settings → Storage), `bulk` on more templates, a drive's free space on its
+  line in Settings → Storage, and backups (section 6) of folders on a drive.
 
 ### Phase 3 plan
 

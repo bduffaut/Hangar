@@ -40,6 +40,7 @@ onMounted(load)
 const name = ref('')
 const path = ref('')
 const writable = ref(false)
+const storage = ref(false)
 const busy = ref(false)
 const error = ref<string | null>(null)
 const pathProblem = computed(() => {
@@ -51,13 +52,21 @@ async function add() {
   error.value = null
   try {
     const created = await api('createLibrary', {
-      body: { name: name.value.trim(), path: path.value.trim(), writable: writable.value },
+      body: {
+        name: name.value.trim(),
+        path: path.value.trim(),
+        ...(storage.value ? { storage: true } : { writable: writable.value }),
+      },
     })
     libraries.value = [...libraries.value, created].sort((a, b) => a.name.localeCompare(b.name))
     name.value = ''
     path.value = ''
     writable.value = false
-    notify.success(`${created.name} added`, 'Apps can use it now.')
+    storage.value = false
+    notify.success(
+      `${created.name} added`,
+      created.storage ? 'Apps can keep their data here now.' : 'Apps can use it now.',
+    )
   } catch (e) {
     error.value = messageOf(e)
   } finally {
@@ -97,7 +106,8 @@ function describe(volume: Volume): string {
   const owner = volume.orphaned
     ? `Left by ${volume.app ?? 'a deleted app'}`
     : `Used by ${volume.app ?? 'an app'}`
-  return volume.sizeBytes === null ? owner : `${owner}, ${formatBytes(volume.sizeBytes)}`
+  const where = volume.location ? `on ${volume.location}` : 'on the main disk'
+  return `${owner}, ${where}${volume.sizeBytes === null ? '' : `, ${formatBytes(volume.sizeBytes)}`}`
 }
 
 async function removeVolume(volume: Volume) {
@@ -121,20 +131,26 @@ async function removeVolume(volume: Volume) {
   <HgPanel
     id="libraries"
     title="Libraries"
-    description="Folders on this computer that apps may use, like your movies or photos. Apps get them read-only unless you allow writing."
+    description="Folders on this computer that apps may use, like your movies or photos, and drives where apps keep their own data. Apps get a library read-only unless you allow writing."
   >
     <div class="hg-libs">
       <ul v-if="libraries.length" class="hg-libs-list">
         <li v-for="library in libraries" :key="library.id">
-          <BaseIcon name="folder" :size="18" />
+          <BaseIcon :name="library.storage ? 'database' : 'folder'" :size="18" />
           <div class="hg-libs-text">
             <strong>{{ library.name }}</strong>
             <code>{{ library.path }}</code>
             <span class="hg-muted">
-              {{ library.usedBy.length ? `Used by ${library.usedBy.join(', ')}` : 'Not used yet' }}
+              {{ library.storage ? 'Where apps keep their data. ' : '' }}
+              {{
+                library.usedBy.length
+                  ? `${library.storage ? 'Holds the data of' : 'Used by'} ${library.usedBy.join(', ')}`
+                  : 'Not used yet'
+              }}
             </span>
           </div>
           <BaseButton
+            v-if="!library.storage"
             size="sm"
             variant="ghost"
             :label="library.writable ? 'Apps can write' : 'Read-only'"
@@ -168,6 +184,11 @@ async function removeVolume(volume: Volume) {
           <BaseInput id="lib-path" v-model="path" mono placeholder="/srv/media/movies" />
         </BaseField>
         <label class="hg-libs-write">
+          <input v-model="storage" type="checkbox" />
+          A drive for apps to keep their data on, like photos or documents. Hangar makes a folder
+          for each app inside it. Use a folder of its own, not one that holds your movies or photos.
+        </label>
+        <label v-if="!storage" class="hg-libs-write">
           <input v-model="writable" type="checkbox" />
           Apps may write here (for photo backup or downloads). Leave off for libraries apps only
           read.

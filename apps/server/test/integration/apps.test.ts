@@ -16,7 +16,7 @@ import {
   updateProjectSettings,
 } from '../../src/modules/projects/service.ts'
 import { replaceAppStorage } from '../../src/modules/storage/repo.ts'
-import { storageView } from '../../src/modules/storage/service.ts'
+import { createLibrary, storageView } from '../../src/modules/storage/service.ts'
 import { stackStatus } from '../../src/worker/stack.ts'
 import { deviceList } from '../../src/modules/devices/service.ts'
 import { portList } from '../../src/modules/ports/service.ts'
@@ -442,4 +442,95 @@ describe('a stack (D44)', () => {
     expect(await h.ctx.docker.listManagedServices(project.id)).toEqual([])
     expect(() => docker('network', 'inspect', network)).toThrow()
   })
+})
+
+describe('kept folders on a drive (D56)', () => {
+  // A stand-in drive: a folder on the computer Docker runs on. Docker Desktop cannot show
+  // computer folders to containers, so this runs where Docker is native, as on a Hangar server.
+  const desktop = docker('info', '--format', '{{.OperatingSystem}}').includes('Docker Desktop')
+  const root = `/srv/hangar-drive-${h.runId}`
+  const onHost = (script: string) =>
+    docker('run', '--rm', '-v', '/srv:/srv', 'busybox:1.37', 'sh', '-c', script)
+  afterAll(() => {
+    if (!desktop) onHost(`rm -rf ${root}`)
+  })
+
+  it.skipIf(desktop)(
+    'moves what an app kept onto the drive, stops cleanly when the drive is away, and deletes only what it made',
+    async () => {
+      onHost(`mkdir -p ${root}/drive`)
+      const library = await createLibrary(h.ctx, {
+        name: `drive-${h.runId}`,
+        path: `${root}/drive`,
+        storage: true,
+      })
+      const owner = { id: await h.ownerId(), role: 'admin' as const }
+      const project = await createImageApp(h.ctx, owner, {
+        name: h.appName('ondrive'),
+        image: 'traefik/whoami:v1.11',
+        port: 80,
+        volumes: [{ name: 'library', mountPath: '/data' }],
+      })
+      h.adopt(project)
+      const folder = `${root}/drive/${project.name}/library`
+      const mainDisk = `hangar-data-${project.name}-library`
+      const onDrive = `hangar-drive-${project.name}-library`
+
+      // Some data on the main disk first, as an app that has been running would have.
+      const first = await h.waitForEnd(await queueBranchHead(h.ctx, project, 'manual'))
+      expect(first.failureReason).toBeNull()
+      docker(
+        'run',
+        '--rm',
+        '-v',
+        `${mainDisk}:/v`,
+        'busybox:1.37',
+        'sh',
+        '-c',
+        'mkdir -p /v/upload && echo photo > /v/upload/a.jpg && echo secret > /v/.hidden',
+      )
+
+      // Choosing the drive changes nothing until the next update, which copies and checks first.
+      const moved = await updateProjectSettings(h.ctx, 'admin', project, {
+        volumes: [{ name: 'library', mountPath: '/data', libraryId: library.id }],
+      })
+      const second = await h.waitForEnd(
+        await queueBranchHead(h.ctx, (await getProject(h.ctx.db, project.id))!, 'manual'),
+      )
+      expect(second.failureReason).toBeNull()
+      expect(docker('volume', 'inspect', onDrive, '--format', '{{.Options.device}}')).toBe(folder)
+      expect(onHost(`cat ${folder}/upload/a.jpg ${folder}/.hidden`)).toBe('photo\nsecret')
+      expect(onHost(`ls -A ${folder}`)).toContain('.hangar-storage')
+      // The app sees it as its own kept folder.
+      const app = `hangar-app-${project.name}-${second.number}`
+      expect(docker('inspect', app, '--format', '{{json .Mounts}}')).toContain(onDrive)
+      // The old copy stays for a rollback; Settings → Storage lists it as left over.
+      expect(docker('volume', 'ls', '-q', '--filter', `name=${mainDisk}`)).toBe(mainDisk)
+      const view = (await storageView(h.ctx, moved)).volumes[0]!
+      expect(view).toMatchObject({
+        dockerName: onDrive,
+        location: { name: library.name, path: `${root}/drive` },
+      })
+      expect(view.sizeBytes).toBeGreaterThan(0)
+
+      // The drive goes away: the deploy says so, the running version keeps going, and nothing is
+      // made on the main disk in its place.
+      onHost(`mv ${root}/drive ${root}/away`)
+      const gone = await h.waitForEnd(
+        await queueBranchHead(h.ctx, (await getProject(h.ctx.db, project.id))!, 'manual'),
+      )
+      expect(gone.status).toBe('failed')
+      expect(gone.failureReason).toContain('is missing')
+      expect(onHost(`ls ${root}`)).toBe('away')
+      onHost(`mv ${root}/away ${root}/drive`)
+
+      // Deleting with data removes what Hangar made, and never a folder it did not.
+      onHost(`mkdir -p ${root}/drive/stranger && echo keep > ${root}/drive/stranger/file`)
+      await deleteProject(h.ctx, (await getProject(h.ctx.db, project.id))!, 'delete')
+      expect(onHost(`ls ${root}/drive`)).toBe('stranger')
+      expect(onHost(`cat ${root}/drive/stranger/file`)).toBe('keep')
+      expect(docker('volume', 'ls', '-q', '--filter', `name=hangar-drive-${project.name}`)).toBe('')
+      expect(docker('volume', 'ls', '-q', '--filter', `name=${mainDisk}`)).toBe('')
+    },
+  )
 })

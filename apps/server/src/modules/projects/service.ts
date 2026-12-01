@@ -356,7 +356,12 @@ export async function installCatalogApp(
     hostnames: input.hostnames,
     env: { ...template.env, ...answers },
     catalogId: template.id,
-    volumes: template.volumes.map((v) => ({ name: v.name, mountPath: v.mountPath })),
+    // The template's big folders may go on a drive an admin picked (D56); the rest stay put.
+    volumes: template.volumes.map((v) => ({
+      name: v.name,
+      mountPath: v.mountPath,
+      libraryId: v.bulk && input.storageLibraryId ? input.storageLibraryId : null,
+    })),
     libraries:
       template.library && input.libraryId
         ? [{ libraryId: input.libraryId, mountPath: template.library.mountPath, writable: false }]
@@ -536,6 +541,11 @@ export async function updateProjectSettings(
   const current = {
     libraryIds: (await listAppLibraries(ctx.db, [project.id])).map((l) => l.libraryId),
     gpu: project.gpu,
+    volumeLibraries: Object.fromEntries(
+      (await listAppVolumes(ctx.db, [project.id]))
+        .filter((v) => !v.service)
+        .map((v) => [v.name, v.libraryId]),
+    ),
   }
   const storage = await cleanStorage(ctx, role, { volumes, libraries, gpu }, current)
   if (storage.volumes) {
@@ -729,7 +739,7 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
         })),
       volumes: volumes
         .filter((v) => v.projectId === p.id && !v.service)
-        .map(({ name, mountPath }) => ({ name, mountPath })),
+        .map(({ name, mountPath, libraryId }) => ({ name, mountPath, libraryId })),
       libraries: libraries
         .filter((l) => l.projectId === p.id)
         .map((l) => ({

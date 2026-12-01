@@ -68,8 +68,18 @@ export const demoLibraries: LibraryView[] = [
     name: 'Movies',
     path: '/srv/media/movies',
     writable: false,
+    storage: false,
     usedBy: ['jellyfin'],
     createdAt: iso(now() - 12 * DAY),
+  },
+  {
+    id: uuid(9, 2),
+    name: 'Big drive',
+    path: '/mnt/hdd/hangar',
+    writable: false,
+    storage: true,
+    usedBy: [],
+    createdAt: iso(now() - 6 * DAY),
   },
 ]
 
@@ -350,6 +360,7 @@ export function demoStorage(projectId: string): StorageView {
     service,
     dockerName: `hangar-data-${project.name}-${v.name}`,
     sizeBytes: VOLUME_SIZES[v.name] ?? 12 * 1024 ** 2,
+    location: null,
   })
   return {
     volumes: [

@@ -1079,7 +1079,9 @@ describe('accounts', () => {
       .toString()
       .includes('Docker Desktop')
     beforeAll(() => {
-      if (!desktop) onHost(`mkdir -p ${root}/movies && ln -s ${root}/movies ${root}/link`)
+      if (!desktop) {
+        onHost(`mkdir -p ${root}/movies ${root}/drive/inside && ln -s ${root}/movies ${root}/link`)
+      }
     })
     afterAll(() => {
       if (!desktop) onHost(`rm -rf ${root}`)
@@ -1234,6 +1236,97 @@ describe('accounts', () => {
       libraryId = created.json().id
       expect((await add(`${root}/movies`, 'Films')).status).toBe(409)
     })
+
+    it.skipIf(desktop)(
+      'sets a drive aside for apps’ data, and keeps an app’s folder on it (D56)',
+      async () => {
+        const add = (name: string, path: string, storage = false) =>
+          admin('POST', '/api/libraries', { name, path, storage })
+        const drive = await add('Big drive', `${root}/drive`, true)
+        expect(drive.status).toBe(200)
+        expect(drive.json()).toMatchObject({ storage: true, usedBy: [] })
+        const driveId = drive.json().id as string
+
+        // A folder of files inside the drive, or one holding it, would let an app read the rest.
+        const inside = await add('Inside', `${root}/drive/inside`)
+        expect(inside.status).toBe(400)
+        expect(inside.json().error.message).toContain('overlaps')
+        const shared = await admin('POST', '/api/apps', {
+          name: 'sneaky',
+          image: 'traefik/whoami:v1.11',
+          port: 80,
+          libraries: [{ libraryId: driveId, mountPath: '/media' }],
+          deploy: false,
+        })
+        expect(shared.status).toBe(400)
+        expect(shared.json().error.message).toContain('cannot be shared with an app as files')
+
+        // Where an app keeps its data is an admin's to choose.
+        const member = await asMember('POST', '/api/catalog/immich/install', {
+          name: 'pupil-photos',
+          storageLibraryId: driveId,
+          deploy: false,
+        })
+        expect(member.status).toBe(403)
+
+        const photos = await admin('POST', '/api/apps', {
+          name: 'drivephotos',
+          image: 'traefik/whoami:v1.11',
+          port: 80,
+          volumes: [
+            { name: 'library', mountPath: '/data', libraryId: driveId },
+            { name: 'config', mountPath: '/config' },
+          ],
+          deploy: false,
+        })
+        expect(photos.status).toBe(200)
+        const id = photos.json().id as string
+        expect(photos.json().volumes).toEqual([
+          { name: 'config', mountPath: '/config', libraryId: null },
+          { name: 'library', mountPath: '/data', libraryId: driveId },
+        ])
+        const storage = (await admin('GET', `/api/projects/${id}/storage`)).json()
+        const library = storage.volumes.find((v: { name: string }) => v.name === 'library')
+        expect(library).toMatchObject({
+          dockerName: 'hangar-drive-drivephotos-library',
+          location: { libraryId: driveId, name: 'Big drive', path: `${root}/drive` },
+        })
+        expect(storage.volumes.find((v: { name: string }) => v.name === 'config')).toMatchObject({
+          dockerName: 'hangar-data-drivephotos-config',
+          location: null,
+        })
+
+        // A drive in use stays a drive, and cannot be removed.
+        expect((await admin('GET', '/api/libraries')).json()).toContainEqual(
+          expect.objectContaining({ id: driveId, usedBy: ['drivephotos'] }),
+        )
+        expect((await admin('DELETE', `/api/libraries/${driveId}`)).status).toBe(409)
+        expect((await admin('PATCH', `/api/libraries/${driveId}`, { storage: false })).status).toBe(
+          409,
+        )
+
+        // A folder on a drive stays there; a member's save keeps it as it is.
+        const keep = [
+          { name: 'library', mountPath: '/data' },
+          { name: 'config', mountPath: '/config' },
+        ]
+        const back = await admin('PATCH', `/api/projects/${id}`, {
+          volumes: keep.map((v) => ({ ...v, libraryId: v.name === 'library' ? null : undefined })),
+        })
+        expect(back.status).toBe(400)
+        expect(back.json().error.message).toContain('cannot move to another place')
+        const same = await admin('PATCH', `/api/projects/${id}`, { volumes: keep })
+        expect(same.status).toBe(200)
+        expect(same.json().volumes).toContainEqual({
+          name: 'library',
+          mountPath: '/data',
+          libraryId: driveId,
+        })
+
+        expect((await admin('DELETE', `/api/projects/${id}?data=delete`)).status).toBe(200)
+        expect((await admin('DELETE', `/api/libraries/${driveId}`)).status).toBe(200)
+      },
+    )
 
     it.skipIf(desktop)(
       'installs an app from an image, private, with storage and a read-only library',

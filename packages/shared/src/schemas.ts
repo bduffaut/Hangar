@@ -349,6 +349,11 @@ const volumeInput = z.object({
     error: 'Storage names are 1 to 32 lowercase letters, digits, and dashes, like "data".',
   }),
   mountPath: z.string().trim().max(200),
+  /**
+   * The storage library (a drive) this folder lives on (D56), or none for Docker's own storage on
+   * the main disk. Admins only; a folder on a drive stays on one.
+   */
+  libraryId: id.nullable().optional(),
 })
 /** A library mounted into an app. Read-only unless the library allows writing and this asks. */
 const libraryMountInput = z.object({
@@ -426,6 +431,8 @@ export const catalogInstallInput = z.object({
   hostnames: projectInput.shape.hostnames,
   /** The library for a template that asks for one. Admins only. */
   libraryId: id.optional(),
+  /** Keep the template's big folders (photos, documents) on this storage library. Admins only. */
+  storageLibraryId: id.optional(),
   /** Use the graphics chip, for a template that offers it. Admins only. */
   gpu: z.boolean().optional(),
   /** Run on the computer's own network, for a template that offers it (D54). Admins only. */
@@ -451,6 +458,11 @@ export const libraryView = z.object({
   path: z.string(),
   /** Whether apps may be given write access. Read-only otherwise. */
   writable: z.boolean(),
+  /**
+   * A place for apps' kept folders (D56), not a folder of files to share: Hangar makes a folder
+   * per app inside it. Such a library is never mounted into an app as it is.
+   */
+  storage: z.boolean(),
   /** The apps that use it. */
   usedBy: z.array(z.string()),
   createdAt: timestamp,
@@ -487,8 +499,11 @@ export const libraryInput = z.object({
     .max(40, { error: 'Library names can be at most 40 characters.' }),
   path: z.string().trim().max(400),
   writable: z.boolean().optional(),
+  storage: z.boolean().optional(),
 })
-export const libraryPatch = libraryInput.pick({ name: true, writable: true }).partial()
+export const libraryPatch = libraryInput
+  .pick({ name: true, writable: true, storage: true })
+  .partial()
 
 /** An app's storage, with how much each holds (measured every few minutes). */
 export const storageView = z.object({
@@ -500,6 +515,8 @@ export const storageView = z.object({
       service: z.string().nullable(),
       dockerName: z.string(),
       sizeBytes: z.number().nullable(),
+      /** The drive it is kept on (D56), or null for Docker's own storage on the main disk. */
+      location: z.object({ libraryId: id, name: z.string(), path: z.string() }).nullable(),
     }),
   ),
   libraries: z.array(
@@ -522,9 +539,11 @@ export const volumeListView = z.array(
     /** The app it belonged to was deleted with "keep its data". */
     orphaned: z.boolean(),
     sizeBytes: z.number().nullable(),
+    /** The folder on a drive that holds it (D56), or null when it is on the main disk. */
+    location: z.string().nullable(),
   }),
 )
-export const volumeParams = z.object({ name: z.string().regex(/^hangar-data-[a-z0-9-]+$/) })
+export const volumeParams = z.object({ name: z.string().regex(/^hangar-(data|drive)-[a-z0-9-]+$/) })
 
 export const deploymentView = z.object({
   id,

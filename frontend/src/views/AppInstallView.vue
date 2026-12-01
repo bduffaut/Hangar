@@ -125,6 +125,18 @@ const nameTouched = ref(false)
 
 const libraries = ref<LibraryView[]>([])
 const libraryId = ref<string | null>(null)
+/** Drives set aside for apps' data (D56), and where this app's big folders go (null: main disk). */
+const drives = ref<LibraryView[]>([])
+/** `main` is the main disk (an empty value would show as no choice at all). */
+const storageLibraryId = ref('main')
+const chosenDrive = computed(() =>
+  storageLibraryId.value === 'main' ? '' : storageLibraryId.value,
+)
+const bulkVolumes = computed(() => template.value?.volumes.filter((v) => v.bulk) ?? [])
+const driveOptions = computed(() => [
+  { label: 'The main disk', value: 'main' },
+  ...drives.value.map((d) => ({ label: `${d.name} (${d.path})`, value: d.id })),
+])
 const settings = ref<SettingsView | null>(null)
 const gpuAvailable = ref(false)
 /** USB sticks plugged in (D55), for a template that needs one. */
@@ -148,8 +160,9 @@ onMounted(async () => {
     api('getSettings').catch(() => null),
     projects.ensureLoaded().catch(() => {}),
   ])
-  libraries.value = libs
-  libraryId.value = libs[0]?.id ?? null
+  libraries.value = libs.filter((l) => !l.storage)
+  drives.value = libs.filter((l) => l.storage)
+  libraryId.value = libraries.value[0]?.id ?? null
   // A second Jellyfin gets jellyfin-2, so the recommended install never starts blocked.
   if (projects.byName.has(name.value) && !nameTouched.value) {
     let n = 2
@@ -271,6 +284,9 @@ async function install() {
               memoryLimitMb: memoryValue.value!,
               hostnames,
               ...(libraryChoice ? { libraryId: libraryChoice } : {}),
+              ...(chosenDrive.value && bulkVolumes.value.length
+                ? { storageLibraryId: chosenDrive.value }
+                : {}),
               gpu: useGpu,
               ...(t.hostNetwork && hostNetwork.value ? { hostNetwork: true } : {}),
               ...(t.device && device.value ? { device: device.value } : {}),
@@ -289,6 +305,9 @@ async function install() {
               volumes: volumes.value.map((v) => ({
                 name: v.name.trim(),
                 mountPath: v.mountPath.trim(),
+                ...(chosenDrive.value && bulkVolumes.value.some((b) => b.name === v.name)
+                  ? { libraryId: chosenDrive.value }
+                  : {}),
               })),
               libraries:
                 t?.library && libraryChoice
@@ -431,6 +450,26 @@ async function install() {
             @click="addingLibrary = true"
           />
         </div>
+      </div>
+    </HgPanel>
+
+    <HgPanel v-if="session.isAdmin && bulkVolumes.length" title="Where to keep it">
+      <div class="hg-install-group">
+        <p class="hg-muted">
+          {{ bulkVolumes.map((v) => v.purpose).join(' and ') }} can grow large, so you can keep
+          {{ bulkVolumes.length > 1 ? 'those folders' : 'that folder' }} on a bigger drive instead
+          of the main disk. The app's database and settings stay on the main disk.
+        </p>
+        <BaseField v-if="drives.length" label="Keep it on" for="ai-drive">
+          <BaseSelect id="ai-drive" v-model="storageLibraryId" :options="driveOptions" />
+        </BaseField>
+        <p v-else class="hg-muted">
+          No drive is set aside for apps' data yet.
+          <RouterLink :to="{ name: 'settings', params: { section: 'storage' } }"
+            >Add one in Settings</RouterLink
+          >
+          (tick "A drive for apps to keep their data on"), then come back to this page.
+        </p>
       </div>
     </HgPanel>
 

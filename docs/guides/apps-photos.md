@@ -62,6 +62,8 @@ matching version.
 - **Away from home**, the phone keeps backing up whenever Tailscale is on. A public address is
   possible, but your photos are safest kept private.
 - **Room to grow.** Photos and videos fill a disk fast. **Settings → Storage** shows how much the
-  `library` folder takes.
+  `library` folder takes. To keep photos on a bigger drive instead of the main disk, pick it while
+  installing (**Where to keep it**), or see [Keep big data on another drive](apps.md#keep-big-data-on-another-drive).
+  Decide before the phone starts backing up: moving later copies everything.
 - **Already have photos on the computer?** Immich's own command-line tool can import a folder;
   see its documentation at [immich.app](https://immich.app).

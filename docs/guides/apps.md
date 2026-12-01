@@ -51,9 +51,33 @@ that opens it.
   restarts, updates, and Hangar's own updates. Each app's **Settings → Storage** lists them, with
   their size.
 - **Libraries are read-only** unless you allow writing in **Settings → Storage**.
+- **A bigger drive for big data.** By default an app's data is kept on the computer's main disk.
+  An admin can set a drive aside for it: see [Keep big data on another drive](#keep-big-data-on-another-drive).
 - **Deleting an app keeps its data** unless you tick the box to delete it too. Install it again
   with the same name and it picks the data back up. Data left by deleted apps is listed under
   **Settings → Storage**.
+
+## Keep big data on another drive
+
+Photos and documents grow. If the computer has a bigger drive than its main disk, an admin can keep
+an app's big folders there:
+
+1. Mount the drive on the computer and make a folder on it just for Hangar, like
+   `/mnt/hdd/hangar`. Do not use a folder that holds your own files: Hangar makes a folder per app
+   inside it.
+2. Open **Settings → Storage**, add that folder as a library, and tick **A drive for apps to keep
+   their data on**.
+3. Install the app (Immich, Paperless-ngx, File Browser). Under **Where to keep it**, pick the
+   drive. The app's database and settings stay on the main disk, which is faster.
+
+Already installed? Open the app's **Settings → Storage**, pick the drive under **Kept on**, and
+press **Update**. Hangar copies what the app kept, checks the copy, and starts on the new place.
+The old copy stays on the main disk so you can roll back; once the update is live, delete it under
+**Settings → Storage** ("Left by …") to free the room. A folder cannot move off its drive again yet.
+
+If the drive is unplugged, the app stops with a message saying so, and nothing is written to the
+main disk in its place. Plug it in and press **Update**. Deleting an app together with its data
+removes its folder on the drive; Hangar never deletes a folder it did not make.
 
 ## New versions
 

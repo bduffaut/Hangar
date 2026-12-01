@@ -2,7 +2,8 @@ import type { Ctx } from '../context.ts'
 import type { Deployment } from '../modules/deployments/repo.ts'
 import { getEnv } from '../modules/env-vars/service.ts'
 import type { Project } from '../modules/projects/repo.ts'
-import { dataVolumeName, resolveMounts } from '../modules/storage/service.ts'
+import { listAppVolumes } from '../modules/storage/repo.ts'
+import { keptVolumeName, resolveMounts } from '../modules/storage/service.ts'
 import { appAlias, appContainerName, ownerNetworkName } from '../platform/names.ts'
 import { ensureStack } from './stack.ts'
 import { addressEnvValue, imageRepository, isTemplateFilePath } from '@hangar/shared'
@@ -62,11 +63,14 @@ export async function startAppContainer(
     env = { ...env, [addressEnv]: addressEnvValue(env[addressEnv], project.hostnames) }
   }
   const network = await ensureOwnerNetwork(ctx, project.ownerId)
-  const mounts = await resolveMounts(ctx, project)
+  const mounts = await resolveMounts(ctx, project, null, log)
   // A template's starting files (D53), into kept folders the app still has, only when missing.
   const template = project.catalogId ? findTemplate(ctx, project.catalogId) : null
   for (const file of template?.files ?? []) {
-    const volume = dataVolumeName(project.name, file.volume)
+    const own = (await listAppVolumes(ctx.db, [project.id])).find(
+      (v) => v.name === file.volume && !v.service,
+    )
+    const volume = keptVolumeName(project.name, own ?? { name: file.volume, libraryId: null })
     if (!isTemplateFilePath(file.path) || !mounts.some((m) => m.source === volume)) continue
     if (await writeFileIfMissing(ctx, volume, file.path, file.content)) {
       log?.(`Wrote ${file.path} into ${file.volume}, the starting settings for ${template!.name}`)

@@ -1,4 +1,4 @@
-import { checkLibraryPath } from '@hangar/shared'
+import { checkLibraryPath, DRIVE_MARKER } from '@hangar/shared'
 import type { Ctx } from '../context.ts'
 
 // Looking at the computer's own folders (D42). Core never sees them: a throwaway container with no
@@ -119,4 +119,146 @@ export async function listSerialDevices(ctx: Ctx): Promise<{ path: string; targe
     .map((line) => line.split('\t'))
     .filter((parts): parts is [string, string] => parts.length === 2 && parts[0]!.length > 0)
     .map(([path, target]) => ({ path, target }))
+}
+
+// Kept folders on another drive (D56). A storage library is a folder an admin set aside; Hangar
+// makes `<library>/<app>/<folder>` in it. The same short-lived helper does the work, with the
+// library as its only writable mount (at /drive: a mount at /lib would hide the helper's own libraries), and every name reaches it as an argument, never as code.
+
+const SLUG = /^[a-z0-9][a-z0-9-]*$/
+
+/** Names that become folders must be plain slugs, and the library path must have been checked. */
+function driveArgs(libraryPath: string, app: string, folder: string): string[] {
+  if (checkLibraryPath(libraryPath) !== null)
+    throw new Error(`Unchecked library path: ${libraryPath}`)
+  if (!SLUG.test(app) || !SLUG.test(folder)) throw new Error(`Not a folder name: ${app}/${folder}`)
+  return [app, folder]
+}
+
+/** Whether Hangar can make folders in the library: a drive mounted read-only would say no. */
+const CHECK_WRITE = `
+set -eu
+t="/drive/.hangar-write-test-$$"
+mkdir "$t" && rmdir "$t"
+`
+
+export async function checkDriveWritable(ctx: Ctx, libraryPath: string): Promise<boolean> {
+  if (checkLibraryPath(libraryPath) !== null)
+    throw new Error(`Unchecked library path: ${libraryPath}`)
+  const { exitCode } = await ctx.docker.runProbe({
+    image: await image(ctx),
+    cmd: ['sh', '-c', CHECK_WRITE, 'probe'],
+    binds: [`${libraryPath}:/drive`],
+    strict: true,
+    capAdd: ['DAC_OVERRIDE'],
+  })
+  return exitCode === 0
+}
+
+const ENSURE_DRIVE_FOLDER = `
+set -eu
+d="/drive/$1/$2"
+mkdir -p "$d"
+[ -f "$d/${DRIVE_MARKER}" ] || : > "$d/${DRIVE_MARKER}"
+`
+
+/** Makes the folder for an app's kept folder, with the marker that says Hangar made it. */
+export async function ensureDriveFolder(
+  ctx: Ctx,
+  libraryPath: string,
+  app: string,
+  folder: string,
+): Promise<void> {
+  const { exitCode, output } = await ctx.docker.runProbe({
+    image: await image(ctx),
+    cmd: ['sh', '-c', ENSURE_DRIVE_FOLDER, 'folder', ...driveArgs(libraryPath, app, folder)],
+    binds: [`${libraryPath}:/drive`],
+    strict: true,
+    capAdd: ['DAC_OVERRIDE'],
+  })
+  if (exitCode !== 0) {
+    throw new Error(`Could not make ${app}/${folder} in ${libraryPath}: ${output}`)
+  }
+}
+
+/**
+ * Copies everything in `source` (a Docker volume's name, or the folder of an earlier drive) into
+ * the app's folder on the drive, then checks that as many files arrived as were there. Exit 7:
+ * the counts differ, so the caller keeps the original.
+ */
+const COPY_INTO_DRIVE = `
+set -eu
+d="/drive/$1/$2"
+mkdir -p "$d"
+[ -f "$d/${DRIVE_MARKER}" ] || : > "$d/${DRIVE_MARKER}"
+cp -a /from/. "$d"/
+a=$(find /from -not -name '${DRIVE_MARKER}' | wc -l)
+b=$(find "$d" -not -name '${DRIVE_MARKER}' | wc -l)
+[ "$a" = "$b" ] || { echo "copied $b of $a entries"; exit 7; }
+`
+
+export async function copyIntoDrive(
+  ctx: Ctx,
+  source: string,
+  libraryPath: string,
+  app: string,
+  folder: string,
+): Promise<void> {
+  const { exitCode, output } = await ctx.docker.runProbe({
+    image: await image(ctx),
+    cmd: ['sh', '-c', COPY_INTO_DRIVE, 'copy', ...driveArgs(libraryPath, app, folder)],
+    binds: [`${source}:/from:ro`, `${libraryPath}:/drive`],
+    strict: true,
+    // Keep each file's owner and permissions, whoever the app made them for.
+    capAdd: ['DAC_OVERRIDE', 'DAC_READ_SEARCH', 'CHOWN', 'FOWNER'],
+  })
+  if (exitCode !== 0)
+    throw new Error(`Could not copy into ${libraryPath}/${app}/${folder}: ${output}`)
+}
+
+/** Deletes a folder only if Hangar made it (the marker is there); never anything else. */
+const REMOVE_DRIVE_FOLDER = `
+set -eu
+d="/drive/$1/$2"
+[ -f "$d/${DRIVE_MARKER}" ] || exit 5
+rm -rf "$d"
+rmdir "/drive/$1" 2>/dev/null || true
+`
+
+export async function removeDriveFolder(
+  ctx: Ctx,
+  libraryPath: string,
+  app: string,
+  folder: string,
+): Promise<boolean> {
+  const { exitCode, output } = await ctx.docker.runProbe({
+    image: await image(ctx),
+    cmd: ['sh', '-c', REMOVE_DRIVE_FOLDER, 'remove', ...driveArgs(libraryPath, app, folder)],
+    binds: [`${libraryPath}:/drive`],
+    strict: true,
+    capAdd: ['DAC_OVERRIDE', 'FOWNER'],
+  })
+  if (exitCode === 5) return false
+  if (exitCode !== 0)
+    throw new Error(`Could not remove ${app}/${folder} from ${libraryPath}: ${output}`)
+  return true
+}
+
+const DRIVE_FOLDER_SIZE = `d="/drive/$1/$2"; [ -d "$d" ] && du -sb "$d" | cut -f1`
+
+/** How much an app's folder on a drive holds, in bytes; null when it cannot be read. */
+export async function driveFolderSize(
+  ctx: Ctx,
+  libraryPath: string,
+  app: string,
+  folder: string,
+): Promise<number | null> {
+  const { exitCode, output } = await ctx.docker.runProbe({
+    image: await image(ctx),
+    cmd: ['sh', '-c', DRIVE_FOLDER_SIZE, 'size', ...driveArgs(libraryPath, app, folder)],
+    binds: [`${libraryPath}:/drive:ro`],
+    strict: true,
+  })
+  const bytes = Number(output)
+  return exitCode === 0 && Number.isFinite(bytes) ? bytes : null
 }

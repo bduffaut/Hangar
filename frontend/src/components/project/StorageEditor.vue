@@ -26,14 +26,18 @@ const notify = useNotify()
 interface VolumeRow {
   name: string
   mountPath: string
+  /** The drive it is kept on (D56); null is the main disk. */
+  libraryId: string | null
 }
+const volumeRows = (list: ProjectView['volumes']): VolumeRow[] =>
+  list.map((v) => ({ name: v.name, mountPath: v.mountPath, libraryId: v.libraryId ?? null }))
 interface LibraryRow {
   libraryId: string | null
   mountPath: string
   writable: boolean
 }
 
-const volumes = ref<VolumeRow[]>(props.project.volumes.map((v) => ({ ...v })))
+const volumes = ref<VolumeRow[]>(volumeRows(props.project.volumes))
 const libraries = ref<LibraryRow[]>(
   props.project.libraries.map((l) => ({
     libraryId: l.libraryId,
@@ -62,19 +66,38 @@ const sizeOf = (name: string) => {
 }
 /** Storage of a stack's other parts (D44): set by its template, shown but not edited here. */
 const partVolumes = computed(() => storage.value?.volumes.filter((v) => v.service) ?? [])
+/** Libraries of files to share, and the drives apps may keep their data on (D56). */
+const fileLibraries = computed(() => known.value.filter((l) => !l.storage))
+const drives = computed(() => known.value.filter((l) => l.storage))
 const libraryOptions = computed(() =>
-  known.value.map((l) => ({ label: `${l.name} (${l.path})`, value: l.id })),
+  fileLibraries.value.map((l) => ({ label: `${l.name} (${l.path})`, value: l.id })),
 )
-const writableAllowed = (id: string | null) => known.value.find((l) => l.id === id)?.writable
+/** Where a kept folder can live: the main disk, or a drive; once on a drive, it stays there. */
+const placeOptions = (row: VolumeRow) => {
+  const now = props.project.volumes.find((v) => v.name === row.name)?.libraryId ?? null
+  const options = drives.value.map((d) => ({ label: `${d.name} (${d.path})`, value: d.id }))
+  return now
+    ? options.filter((o) => o.value === now)
+    : [{ label: 'The main disk', value: 'main' }, ...options]
+}
+const placeOf = (name: string) => storage.value?.volumes.find((v) => v.name === name)?.location
+const moving = computed(() =>
+  volumes.value.filter((row) => {
+    const before = props.project.volumes.find((v) => v.name === row.name)
+    return row.libraryId && row.libraryId !== (before?.libraryId ?? null) && before
+  }),
+)
+const writableAllowed = (id: string | null) =>
+  fileLibraries.value.find((l) => l.id === id)?.writable
 
 function addVolume() {
   const used = new Set(volumes.value.map((v) => v.name))
   const name = ['data', 'config', 'files'].find((n) => !used.has(n)) ?? `data-${used.size + 1}`
-  volumes.value.push({ name, mountPath: `/${name}` })
+  volumes.value.push({ name, mountPath: `/${name}`, libraryId: null })
 }
 function addLibrary() {
   libraries.value.push({
-    libraryId: known.value[0]?.id ?? null,
+    libraryId: fileLibraries.value[0]?.id ?? null,
     mountPath: '/media',
     writable: false,
   })
@@ -82,7 +105,7 @@ function addLibrary() {
 
 const changed = computed(
   () =>
-    JSON.stringify(volumes.value) !== JSON.stringify(props.project.volumes) ||
+    JSON.stringify(volumes.value) !== JSON.stringify(volumeRows(props.project.volumes)) ||
     JSON.stringify(libraries.value) !==
       JSON.stringify(
         props.project.libraries.map((l) => ({
@@ -106,7 +129,12 @@ async function save() {
     const updated = await api('updateProject', {
       params: { id: props.project.id },
       body: {
-        volumes: volumes.value.map((v) => ({ name: v.name.trim(), mountPath: v.mountPath.trim() })),
+        volumes: volumes.value.map((v) => ({
+          name: v.name.trim(),
+          mountPath: v.mountPath.trim(),
+          // Where a folder lives is an admin's choice; a member's save keeps it as it is.
+          ...(session.isAdmin ? { libraryId: v.libraryId } : {}),
+        })),
         ...(session.isAdmin
           ? {
               libraries: libraries.value
@@ -122,7 +150,12 @@ async function save() {
       },
     })
     projects.upsert(updated)
-    notify.success(toastCopy.saved, 'Storage changes apply on the next deploy.')
+    notify.success(
+      toastCopy.saved,
+      moving.value.length
+        ? 'Press Update to move the data: Hangar copies it to the drive first.'
+        : 'Storage changes apply on the next deploy.',
+    )
   } catch (e) {
     error.value = messageOf(e)
   } finally {
@@ -167,6 +200,18 @@ async function save() {
             :aria-label="`Remove ${row.name}`"
             @click="volumes.splice(i, 1)"
           />
+          <div v-if="session.isAdmin && (drives.length || row.libraryId)" class="hg-storage-where">
+            <label :for="`st-vol-place-${i}`">Kept on</label>
+            <BaseSelect
+              :id="`st-vol-place-${i}`"
+              :model-value="row.libraryId ?? 'main'"
+              :options="placeOptions(row)"
+              @update:model-value="row.libraryId = $event === 'main' ? null : String($event)"
+            />
+          </div>
+          <p v-else-if="placeOf(row.name)" class="hg-storage-where hg-muted">
+            Kept on {{ placeOf(row.name)?.name }} ({{ placeOf(row.name)?.path }})
+          </p>
         </div>
         <div>
           <BaseButton size="sm" icon="plus" label="Add a kept folder" @click="addVolume" />
@@ -182,6 +227,12 @@ async function save() {
             </li>
           </ul>
         </div>
+        <BaseMessage v-if="moving.length" tone="info">
+          {{ moving.map((v) => v.name).join(', ') }} will move to its new drive on the next update:
+          Hangar copies what the app kept and checks the copy. The old copy stays on the main disk
+          for a rollback: delete it under Settings → Storage once the update is live. A folder
+          cannot move off its drive yet.
+        </BaseMessage>
         <BaseMessage v-if="removedVolumes.length" tone="info">
           Removing {{ removedVolumes.map((v) => v.name).join(', ') }} here keeps its data. An admin
           can delete it for good under Settings → Storage.
@@ -199,7 +250,7 @@ async function save() {
           writing.
         </p>
         <template v-if="session.isAdmin">
-          <p v-if="!known.length" class="hg-muted">
+          <p v-if="!fileLibraries.length" class="hg-muted">
             No libraries yet.
             <RouterLink :to="{ name: 'settings', params: { section: 'storage' } }"
               >Add one in Settings</RouterLink
@@ -232,7 +283,7 @@ async function save() {
               @click="libraries.splice(i, 1)"
             />
           </div>
-          <div v-if="known.length">
+          <div v-if="fileLibraries.length">
             <BaseButton size="sm" icon="plus" label="Add a library" @click="addLibrary" />
           </div>
         </template>
@@ -300,6 +351,19 @@ async function save() {
 .hg-storage-size {
   font-size: var(--hg-size-sm);
   text-align: right;
+}
+.hg-storage-where {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--hg-space-3);
+  margin: 0;
+  font-size: var(--hg-size-sm);
+}
+.hg-storage-where :deep(select),
+.hg-storage-where > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
 }
 .hg-storage-write {
   display: inline-flex;

@@ -146,7 +146,7 @@ export async function runDeployment(
       if (owner?.role !== 'admin') {
         throw new PipelineError(
           'not_permitted',
-          'This app uses a library, the graphics chip, or a published image, which only an admin can grant',
+          'This app uses a library, a drive for its data, the graphics chip, or a published image, which only an admin can grant',
         )
       }
     }

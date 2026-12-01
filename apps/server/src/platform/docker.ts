@@ -43,6 +43,8 @@ export interface DataVolume {
   /** The app it was made for, and the account that owned it. */
   app: string | null
   ownerId: string | null
+  /** The folder on a drive it is bound to (D56); null for Docker's own storage. */
+  device: string | null
 }
 
 export const TUNNEL_CONTAINER = 'hangar-tunnel'
@@ -128,6 +130,25 @@ function demuxLogs(buffer: Buffer): string {
 }
 
 export function createDocker(docker = new Dockerode()) {
+  /** A data volume's owner and, when it lives on a drive, the folder it is bound to (D56). */
+  async function inspectDataVolume(
+    name: string,
+  ): Promise<{ ownerId: string | null; device: string | null } | null> {
+    const existing = await docker
+      .getVolume(name)
+      .inspect()
+      .catch((error: unknown) => {
+        if (isNotFound(error)) return null
+        throw error
+      })
+    if (!existing) return null
+    const options = existing.Options as Record<string, string> | null | undefined
+    return {
+      ownerId: existing.Labels?.[LABELS.owner] ?? null,
+      device: options?.o === 'bind' ? (options.device ?? null) : null,
+    }
+  }
+
   async function inspectContainer(idOrName: string) {
     try {
       return await docker.getContainer(idOrName).inspect()
@@ -627,19 +648,21 @@ export function createDocker(docker = new Dockerode()) {
     /**
      * Makes sure an app's data volume exists. A volume left by a deleted app of the same name is
      * reused only by the same account; anyone else's is refused (`false`), so no one inherits
-     * another account's data by choosing its old name.
+     * another account's data by choosing its old name. `device` (D56) makes a new volume a view of
+     * a folder on a drive that must already exist; an existing volume is left as it is, and
+     * `inspectDataVolume` tells the caller where it lives.
      */
-    async ensureDataVolume(name: string, app: string, ownerId: string): Promise<boolean> {
-      const existing = await docker
-        .getVolume(name)
-        .inspect()
-        .catch((error: unknown) => {
-          if (isNotFound(error)) return null
-          throw error
-        })
-      if (existing) return existing.Labels?.[LABELS.owner] === ownerId
+    async ensureDataVolume(
+      name: string,
+      app: string,
+      ownerId: string,
+      device?: string,
+    ): Promise<boolean> {
+      const existing = await inspectDataVolume(name)
+      if (existing) return existing.ownerId === ownerId
       await docker.createVolume({
         Name: name,
+        ...(device ? { Driver: 'local', DriverOpts: { type: 'none', o: 'bind', device } } : {}),
         Labels: {
           [LABELS.managed]: 'true',
           [LABELS.kind]: 'data',
@@ -650,6 +673,8 @@ export function createDocker(docker = new Dockerode()) {
       return true
     },
 
+    inspectDataVolume,
+
     async listDataVolumes(): Promise<DataVolume[]> {
       const { Volumes } = await docker.listVolumes({
         filters: { label: [`${LABELS.managed}=true`, `${LABELS.kind}=data`] },
@@ -658,6 +683,10 @@ export function createDocker(docker = new Dockerode()) {
         name: v.Name,
         app: v.Labels?.[LABELS.app] ?? null,
         ownerId: v.Labels?.[LABELS.owner] ?? null,
+        device:
+          (v as { Options?: Record<string, string> | null }).Options?.o === 'bind'
+            ? ((v as { Options: Record<string, string> }).Options.device ?? null)
+            : null,
       }))
     },
 
@@ -696,6 +725,12 @@ export function createDocker(docker = new Dockerode()) {
       binds: string[]
       /** Capabilities beyond reading; reading other users' folders by default. */
       capAdd?: string[]
+      /**
+       * Refuse a folder that is not there instead of letting Docker make it (a bind in `binds`
+       * creates a missing source, as root, on whatever disk holds its parent). For drives (D56): a
+       * drive that is unplugged must fail, not leave an empty folder on the main disk.
+       */
+      strict?: boolean
     }): Promise<{ exitCode: number; output: string }> {
       const container = await docker.createContainer({
         Image: spec.image,
@@ -704,7 +739,20 @@ export function createDocker(docker = new Dockerode()) {
         User: '0:0',
         Labels: { [LABELS.managed]: 'true', [LABELS.kind]: 'probe' },
         HostConfig: {
-          Binds: spec.binds,
+          ...(spec.strict
+            ? {
+                // `source:target[:ro]`; a source starting with / is a folder, else a volume.
+                Mounts: spec.binds.map((bind) => {
+                  const [source = '', target = '', mode] = bind.split(':')
+                  return {
+                    Type: source.startsWith('/') ? ('bind' as const) : ('volume' as const),
+                    Source: source,
+                    Target: target,
+                    ReadOnly: mode === 'ro',
+                  }
+                }),
+              }
+            : { Binds: spec.binds }),
           NetworkMode: 'none',
           // Only reading: DAC_READ_SEARCH lets it look into folders other users locked (a home
           // folder is usually 750), on a mount that is read-only anyway.

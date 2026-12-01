@@ -174,10 +174,15 @@ export const libraries = pgTable('libraries', {
   name: text().notNull().unique(),
   path: text().notNull().unique(),
   writable: boolean().notNull().default(false),
+  /** A place for apps' kept folders (D56), not files to share: apps never mount it as it is. */
+  storage: boolean().notNull().default(false),
   createdAt: createdAt(),
 })
 
-/** Storage an app keeps across deploys: Docker volume `hangar-data-<app>-<name>`. */
+/**
+ * Storage an app keeps across deploys: Docker volume `hangar-data-<app>-<name>`, or
+ * `hangar-drive-<app>-<name>` for a folder kept on a drive (D56).
+ */
 export const appVolumes = pgTable(
   'app_volumes',
   {
@@ -188,6 +193,8 @@ export const appVolumes = pgTable(
     mountPath: text().notNull(),
     /** The stack service it belongs to (D44), or null for the app's own container. */
     service: text(),
+    /** The storage library it is kept on (D56); null is Docker's own storage on the main disk. */
+    libraryId: uuid().references(() => libraries.id, { onDelete: 'restrict' }),
   },
   (t) => [
     primaryKey({ columns: [t.projectId, t.name] }),
