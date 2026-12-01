@@ -5,14 +5,14 @@ rows in [ARCHITECTURE.md](ARCHITECTURE.md) when it lands.
 
 ## Where things stand (updated 2026-12-01)
 
-| Phase                               | State                                                                                                                                  |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Apps with storage                | **Built**, released to `main` (commit `503c98f`), CI green, running on the maintainer's server. Not yet in a tagged release.           |
-| 2. The app catalog                  | **Built** (D43–D49): eight templates including the Immich and Paperless-ngx stacks, the launcher, update checks, a guide per category. |
-| 3. Smart home, games, private HTTPS | **In progress** ([plan](#phase-3-plan)): steps 1–5 and 7 done (D50–D55); left: private HTTPS (step 6) and Vaultwarden.                 |
-| 4. For students and projects        | Planned.                                                                                                                               |
-| 5. See everything                   | Planned.                                                                                                                               |
-| 6. Bring your own setup             | Planned.                                                                                                                               |
+| Phase                               | State                                                                                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Apps with storage                | **Built and released in v0.4.0**, running on the maintainer's server.                                                                    |
+| 2. The app catalog                  | **Built** (D43–D49, D56): 19 templates including the Immich and Paperless-ngx stacks, the launcher, update checks, a guide per category. |
+| 3. Smart home, games, private HTTPS | **In progress** ([plan](#phase-3-plan)): steps 1–5 and 7 done (D50–D55); left: private HTTPS (step 6) and Vaultwarden.                   |
+| 4. For students and projects        | Planned.                                                                                                                                 |
+| 5. See everything                   | Planned.                                                                                                                                 |
+| 6. Bring your own setup             | Planned.                                                                                                                                 |
 
 ### What phase 1 delivered (D42)
 
@@ -38,8 +38,7 @@ rows in [ARCHITECTURE.md](ARCHITECTURE.md) when it lands.
   version once to see the recreate path. Found on the way: Chrome on a Mac did not play the AC3
   audio of a test film until playback was forced through a conversion; Jellyfin's own transcoding
   settings (hardware acceleration) are an admin's to set in its dashboard, Hangar only passes the chip.
-- **Cut a release** (`v0.4.0`) once that works: move the changelog's Unreleased notes, bump the
-  versions (see CONTRIBUTING.md), tag.
+- **`v0.4.0` released 2026-12-01** (Paperless-ngx not yet run on the real server; it ships anyway).
 - Not built yet, planned for later phases: backups of kept folders (section 6), update checks
   for images (section 7), alerts (section 8), private registries, a per-app Network tab.
 - The deployment list shows an image app's pulls as "builds" (Build times chart, branch column

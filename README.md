@@ -65,7 +65,7 @@ and checks its checksum before running it. To install by hand instead, download
 ```sh
 sha256sum -c hangar-installer.tar.gz.sha256
 tar -xzf hangar-installer.tar.gz
-sudo HANGAR_VERSION=0.3.1 bash installer/install.sh
+sudo HANGAR_VERSION=0.4.0 bash installer/install.sh
 ```
 
 | To                     | Run                                           |

@@ -6,6 +6,11 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
+Hangar is now also a home server dashboard: install ready-made apps from a catalog, keep their data
+safely, and run things that are not web pages.
+
 ### Added
 
 - **Apps from images (D42).** Install ready-made software in one click from **Apps**, starting
@@ -164,6 +169,7 @@ The first public release.
 - An installer for Ubuntu 22.04/24.04 and Debian 12 (amd64 and arm64), with `hangar-update`,
   `hangar-uninstall`, and `hangar-admin`.
 
+[0.4.0]: https://github.com/bduffaut/Hangar/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/bduffaut/Hangar/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/bduffaut/Hangar/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/bduffaut/Hangar/releases/tag/v0.2.0
