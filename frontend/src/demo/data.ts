@@ -160,6 +160,16 @@ const SEEDS: Seed[] = [
     image: 'itzg/minecraft-server:2026.11.1-java25',
     catalogId: 'minecraft',
   },
+  // An app that only works on https:// (D57), at a port of its own on the Tailscale name.
+  {
+    name: 'vaultwarden',
+    repo: '',
+    hostnames: [],
+    framework: 'Image',
+    commits: ['vaultwarden/server:1.37.5'],
+    image: 'vaultwarden/server:1.37.5',
+    catalogId: 'vaultwarden',
+  },
 ]
 
 interface ProjectRecord {
@@ -230,6 +240,9 @@ function buildProjects(): ProjectRecord[] {
         gpu: Boolean(template?.gpu),
         web: template?.web !== false,
         hostNetwork: false,
+        httpsPort: template?.privateHttps ? 8401 : null,
+        httpsUrl: template?.privateHttps ? 'https://hangar.tail1234.ts.net:8401' : null,
+        httpsProblem: null,
         devices: [],
         ports: (template?.ports ?? []).map((p) => ({
           port: p.port,
@@ -249,7 +262,11 @@ function buildProjects(): ProjectRecord[] {
         buildTimeoutMinutes: 15,
         triggerMode: seed.image ? 'manual' : index === 1 ? 'webhook' : 'poll',
         desiredState: seed.stopped ? 'stopped' : 'running',
-        url: template?.web === false ? null : `http://${seed.name}.${LAN_DOMAIN}`,
+        url: template?.privateHttps
+          ? 'https://hangar.tail1234.ts.net:8401'
+          : template?.web === false
+            ? null
+            : `http://${seed.name}.${LAN_DOMAIN}`,
         hostnames: seed.hostnames,
         publicUrls: seed.hostnames.map((h) => `https://${h}`),
         addresses,

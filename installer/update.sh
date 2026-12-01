@@ -45,6 +45,10 @@ if docker cp "$container:/app/installer/." "$staging" >/dev/null 2>&1; then
   install -m 0644 "$staging/lib.sh" "$HANGAR_DIR/lib.sh"
   install -m 0755 "$staging/update.sh" /usr/local/bin/hangar-update
   install -m 0755 "$staging/uninstall.sh" /usr/local/bin/hangar-uninstall
+  # The new lib.sh knows how to set up private https:// addresses for apps (D57).
+  # shellcheck source=installer/lib.sh
+  . "$HANGAR_DIR/lib.sh"
+  install_https_helper "$staging"
   if [ -f "$staging/tailscale.sh" ]; then
     install -m 0755 "$staging/tailscale.sh" "$HANGAR_DIR/tailscale.sh"
     ln -sf "$HANGAR_DIR/tailscale.sh" /usr/local/bin/hangar-tailscale

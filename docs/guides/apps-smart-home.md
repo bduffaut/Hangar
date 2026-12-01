@@ -75,6 +75,38 @@ under the app's **Settings**, then press **Update**.
 Its settings, automations, and history are kept in the app's `config` storage, which survives
 updates.
 
+## ESPHome
+
+ESPHome turns cheap ESP32 and ESP8266 boards into sensors, switches, and lights for Home
+Assistant, from a short text file per device. Open **Apps**, pick **ESPHome**, and install it.
+Its dashboard has no sign-in, and your Wi-Fi password lives in its secrets file, so keep it on its
+private address.
+
+1. Open the app and press **New device**; the wizard asks for a name and your Wi-Fi.
+2. Press **Install**. The first time, a board needs a USB cable; after that, **Wirelessly** works.
+3. Home Assistant finds the board by itself when it joins your network.
+
+To flash over USB **from the browser**, turn on the app's private `https://` address under its
+**Settings** (see [Install apps](apps.md#a-private-https-address)): browsers only allow it on an
+`https://` page. Without it, download the file and flash it with
+[ESPHome Web](https://web.esphome.io).
+
+Building firmware is heavy: ESPHome may use about 2 GB of memory and a lot of processor for a few
+minutes. An admin can turn on **Home network** when installing, so the dashboard finds boards by
+name; it then answers on every network the computer is on.
+
+## Node-RED
+
+Node-RED is a visual tool for automations: draw lines between boxes to turn a message from a
+sensor into a notification, or a schedule into a light switching on. Open **Apps**, pick
+**Node-RED**, and install it. Its editor opens straight away, with no sign-in, which is fine on a
+private address; to require one, follow
+[Node-RED's guide to securing it](https://nodered.org/docs/user-guide/runtime/securing-node-red).
+
+Your other apps are reachable by name: use the broker `mosquitto` on port `1883` in an MQTT node,
+and `http://home-assistant:8123` for Home Assistant. Flows and added nodes are kept in the app's
+`data` storage, which survives updates.
+
 ## Mosquitto
 
 Mosquitto has no web page and no address of its own. Other apps of your account reach it by its

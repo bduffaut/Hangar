@@ -50,7 +50,13 @@ docker network rm hangar hangar-apps >/dev/null 2>&1 || true
 # The private address. Tailscale itself stays: other things on this machine may use it.
 if command -v tailscale >/dev/null 2>&1; then
   tailscale serve --https=443 off >/dev/null 2>&1 || true
+  # The apps' private https:// addresses (D57): only Hangar's own ports, nothing else on serve.
+  for port in $(seq 8401 8420); do
+    tailscale serve --https="$port" off >/dev/null 2>&1 || true
+  done
 fi
+systemctl disable --now hangar-https.path hangar-https.service >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/hangar-https.path /etc/systemd/system/hangar-https.service
 rm -f /etc/systemd/system/docker.service.d/hangar-tailscale.conf /etc/sysctl.d/90-hangar.conf
 systemctl daemon-reload >/dev/null 2>&1 || true
 rm -f /usr/local/bin/hangar-update /usr/local/bin/hangar-uninstall /usr/local/bin/hangar-admin \

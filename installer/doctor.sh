@@ -63,6 +63,17 @@ else
   printf '    To reach it from anywhere, run: sudo hangar-tailscale\n'
 fi
 
+if [ -n "$ts_name" ] && [ -s "$HANGAR_DIR/state/https-ports" ]; then
+  if systemctl is-active --quiet hangar-https.path 2>/dev/null; then
+    ok "Private https:// addresses for apps: ports $(tr '\n' ' ' <"$HANGAR_DIR/state/https-ports")"
+  else
+    bad "Apps want private https:// addresses, but the helper that sets them up is not running." "Start it: sudo systemctl enable --now hangar-https.path"
+  fi
+  while read -r port rest; do
+    [ -n "$port" ] && [ "$rest" != ok ] && bad "https://$ts_name:$port is not set up: $rest"
+  done <"$HANGAR_DIR/state/https-status" 2>/dev/null
+fi
+
 if ss -ltnH "( sport = :80 )" | awk '{print $4}' | grep -q "^${bind_ip//./\\.}:80$\|^0\.0\.0\.0:80$"; then
   ok "Something listens on $bind_ip:80"
 else

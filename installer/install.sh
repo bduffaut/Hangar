@@ -171,6 +171,7 @@ chmod 600 "$ENV_FILE"
 chown root:root "$ENV_FILE"
 lan_ip=$(awk -F= '/^HANGAR_LAN_IP=/ {print $2}' "$ENV_FILE")
 
+install_https_helper "$SCRIPT_DIR"
 for network in hangar hangar-apps; do
   docker network inspect "$network" >/dev/null 2>&1 || docker network create "$network" >/dev/null
 done

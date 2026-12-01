@@ -229,9 +229,18 @@ const publicAddress = computed(() =>
     ? appHostname(name.value.trim(), settings.value.defaultDomain)
     : null,
 )
+/** An app that only works on an https:// page (D57) needs HTTPS certificates on the tailnet first. */
+const httpsNeeded = computed(() => template.value?.privateHttps ?? null)
+const httpsOff = computed(
+  () =>
+    httpsNeeded.value !== null &&
+    settings.value !== null &&
+    !settings.value.privateUrl?.startsWith('https://'),
+)
 const blocked = computed(
   () =>
     Boolean(nameProblem.value || imageProblem.value || unanswered.value || portsProblem.value) ||
+    httpsOff.value ||
     Boolean(template.value?.device && !device.value) ||
     (port.value.trim() !== '' && portValue.value === null) ||
     memoryValue.value === null,
@@ -470,6 +479,20 @@ async function install() {
           >
           (tick "A drive for apps to keep their data on"), then come back to this page.
         </p>
+      </div>
+    </HgPanel>
+
+    <HgPanel v-if="httpsNeeded" title="A private https:// address">
+      <div class="hg-install-group">
+        <p class="hg-muted">{{ httpsNeeded!.why }}</p>
+        <BaseMessage v-if="httpsOff" tone="warn">
+          HTTPS is not turned on for your Tailscale network yet, so {{ template!.name }} cannot be
+          installed. Turn on <strong>HTTPS Certificates</strong> at
+          <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener"
+            >login.tailscale.com/admin/dns</a
+          >, then run <code>sudo hangar-tailscale</code> on the computer and reload this page.
+        </BaseMessage>
+        <p v-else class="hg-muted">Hangar turns it on when it installs the app.</p>
       </div>
     </HgPanel>
 

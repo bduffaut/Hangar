@@ -1,0 +1,10 @@
+# Wakes the helper when Hangar changes the list of apps that want a private https:// address (D57).
+[Unit]
+Description=Watch Hangar's list of private https ports
+
+[Path]
+PathChanged=/opt/hangar/state/https-ports
+Unit=hangar-https.service
+
+[Install]
+WantedBy=multi-user.target

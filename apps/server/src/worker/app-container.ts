@@ -2,6 +2,7 @@ import type { Ctx } from '../context.ts'
 import type { Deployment } from '../modules/deployments/repo.ts'
 import { getEnv } from '../modules/env-vars/service.ts'
 import type { Project } from '../modules/projects/repo.ts'
+import { httpsUrlOf } from '../modules/https/service.ts'
 import { listAppVolumes } from '../modules/storage/repo.ts'
 import { keptVolumeName, resolveMounts } from '../modules/storage/service.ts'
 import { appAlias, appContainerName, ownerNetworkName } from '../platform/names.ts'
@@ -62,6 +63,12 @@ export async function startAppContainer(
   if (addressEnv && project.hostnames.length) {
     env = { ...env, [addressEnv]: addressEnvValue(env[addressEnv], project.hostnames) }
   }
+  // An app that must know its own https:// address (D57), like a password manager.
+  const httpsEnv = project.catalogId
+    ? findTemplate(ctx, project.catalogId)?.privateHttps?.env
+    : undefined
+  const httpsUrl = httpsUrlOf(ctx, project.httpsPort)
+  if (httpsEnv && httpsUrl) env = { ...env, [httpsEnv]: httpsUrl }
   const network = await ensureOwnerNetwork(ctx, project.ownerId)
   const mounts = await resolveMounts(ctx, project, null, log)
   // A template's starting files (D53), into kept folders the app still has, only when missing.

@@ -100,6 +100,33 @@ describe('renderRouting', () => {
     })
   })
 
+  it('serves an app over private HTTPS on an entrypoint of its own, loopback only (D57)', () => {
+    const { routers, middlewares } = renderRouting({
+      ...lanOnly,
+      privateHostname: 'hangar.tail1234.ts.net',
+      apps: [
+        { name: 'vault', target: { host: 'hangar-app-vault-1', port: 80 }, httpsPort: 8401 },
+        { name: 'blog', target: { host: 'hangar-app-blog-3', port: 3000 } },
+        // Stopped: no route, so nothing answers on its port until it runs again.
+        { name: 'asleep', target: null, httpsPort: 8402 },
+      ],
+    }).http
+    expect(routers['https-vault']).toEqual({
+      entryPoints: ['https8401'],
+      rule: 'PathPrefix(`/`)',
+      service: 'app-vault',
+      middlewares: ['https-proto'],
+    })
+    // Tailscale ends TLS, so the app is told the page was https.
+    expect(middlewares['https-proto']).toEqual({
+      headers: { customRequestHeaders: { 'X-Forwarded-Proto': 'https' } },
+    })
+    expect(routers['https-blog']).toBeUndefined()
+    expect(routers['https-asleep']).toBeUndefined()
+    // The app keeps its ordinary private address too.
+    expect(routers['app-vault']).toMatchObject({ entryPoints: ['web'] })
+  })
+
   it('has no private entrypoint route without a Tailscale name', () => {
     expect(renderRouting(lanOnly).http.routers['tower-private']).toBeUndefined()
   })

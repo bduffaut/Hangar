@@ -36,6 +36,14 @@ import { insertAppPorts, listAppPorts } from '../ports/repo.ts'
 import { checkPorts, portAddress, portHost } from '../ports/service.ts'
 import { addressViews, listAddressChecks, pruneAddressChecks } from '../addresses/service.ts'
 import { reconcileOne, syncRouting } from '../../worker/reconciler.ts'
+import {
+  HTTPS_OFF,
+  httpsAvailable,
+  httpsUrlOf,
+  httpsProblemOf,
+  readHttpsStatus,
+  setPrivateHttps,
+} from '../https/service.ts'
 import { removeStack, stackServices } from '../../worker/stack.ts'
 import { findTemplate } from '../catalog/templates.ts'
 import {
@@ -95,7 +103,8 @@ export interface ProjectSettings {
 }
 
 /** The settings an update may also change: storage, hardware, and an image app's image. */
-export type ProjectPatch = ProjectSettings & StorageInput & { image?: string; device?: string }
+export type ProjectPatch = ProjectSettings &
+  StorageInput & { image?: string; device?: string; privateHttps?: boolean }
 
 const IMAGE_PROBLEM =
   'Enter an image like jellyfin/jellyfin:12.4 or ghcr.io/owner/app:1.2 (lowercase, with a version tag).'
@@ -398,6 +407,15 @@ async function insertImageApp(
   // image; ports are an admin's to grant.
   const template = input.catalogId ? findTemplate(ctx, input.catalogId) : null
   const web = template ? template.web !== false : input.web !== false
+  // An app that only works on an https:// page (D57) needs it before it is installed, not after.
+  if (template?.privateHttps && !httpsAvailable(ctx)) {
+    throw new UserError(
+      400,
+      'https_unavailable',
+      `${template.name} needs a private https:// address, and HTTPS is not turned on for your Tailscale network yet.`,
+      HTTPS_OFF.hint,
+    )
+  }
   const ports = (template?.ports ?? input.ports ?? []).map((p) => ({
     port: p.port,
     protocol: p.protocol,
@@ -492,6 +510,10 @@ async function insertImageApp(
     ),
   }
   if (Object.keys(env).length) await setEnv(ctx, project.id, env)
+  if (template?.privateHttps) {
+    await setPrivateHttps(ctx, project, true)
+    return (await getProject(ctx.db, project.id))!
+  }
   return project
 }
 
@@ -502,7 +524,7 @@ export async function updateProjectSettings(
   project: Project,
   patch: ProjectPatch,
 ): Promise<Project> {
-  const { volumes, libraries, gpu, image, device, ...settings } = patch
+  const { volumes, libraries, gpu, image, device, privateHttps, ...settings } = patch
   // Another USB stick (D55), for an app whose template needs one: an admin's to give.
   const deviceTemplate = project.catalogId ? findTemplate(ctx, project.catalogId)?.device : null
   if (device !== undefined) {
@@ -575,6 +597,11 @@ export async function updateProjectSettings(
       path: device,
       mountPath: deviceTemplate.mountPath,
     })
+  }
+  // Private HTTPS (D57) is a route and a port on the Tailscale name, so it applies right away.
+  if (privateHttps !== undefined) {
+    await setPrivateHttps(ctx, project, privateHttps)
+    await syncRouting(ctx)
   }
   // Addresses are routes, so they apply right away rather than on the next deploy.
   if (clean.hostnames) {
@@ -712,6 +739,7 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
   ])
   const ports = await listAppPorts(ctx.db, ids)
   const devices = await listAppDevices(ctx.db, ids)
+  const httpsStatus = await readHttpsStatus(ctx)
   const host = ports.length ? await portHost(ctx) : { ip: null, name: null }
   return projects.map((p) => {
     const latestRow = latest.find((d) => d.projectId === p.id)
@@ -726,6 +754,9 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
       gpu: p.gpu,
       web: p.web,
       hostNetwork: p.hostNetwork,
+      httpsPort: p.httpsPort,
+      httpsUrl: httpsUrlOf(ctx, p.httpsPort),
+      httpsProblem: httpsProblemOf(p.httpsPort, httpsStatus),
       devices: devices
         .filter((d) => d.projectId === p.id)
         .map((d) => ({ path: d.path, name: serialDeviceName(d.path), mountPath: d.mountPath })),
@@ -756,7 +787,13 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
       buildTimeoutMinutes: p.buildTimeoutMinutes,
       triggerMode: p.triggerMode,
       desiredState: p.desiredState,
-      url: p.web && settings.lanDomain ? `http://${appHostname(p.name, settings.lanDomain)}` : null,
+      url:
+        // An app that only works on https:// opens there (D57).
+        p.httpsPort && p.catalogId && findTemplate(ctx, p.catalogId)?.privateHttps
+          ? httpsUrlOf(ctx, p.httpsPort)
+          : p.web && settings.lanDomain
+            ? `http://${appHostname(p.name, settings.lanDomain)}`
+            : null,
       hostnames: p.hostnames,
       publicUrls: p.hostnames.map((h) => `https://${h}`),
       addresses: addressViews(p.hostnames, checks),

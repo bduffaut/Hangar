@@ -18,6 +18,7 @@ const CATEGORY = {
   media: 'Media',
   photos: 'Photos',
   files: 'Files',
+  passwords: 'Passwords',
   home: 'Around the house',
   'smart-home': 'Smart home',
   monitoring: 'Monitoring',

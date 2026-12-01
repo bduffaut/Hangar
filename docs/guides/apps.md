@@ -6,27 +6,31 @@ choices already filled in.
 
 ![The Apps page: Jellyfin, Immich, Paperless-ngx, Navidrome, Audiobookshelf, Uptime Kuma, Mealie, and File Browser](../images/guides/catalog.png)
 
-| App                | What it does                                               | Guide                                     | Who can install it |
-| ------------------ | ---------------------------------------------------------- | ----------------------------------------- | ------------------ |
-| **Jellyfin**       | Movies and shows on any device, like your own Netflix      | [Movies, music, and books](apps-media.md) | Admins             |
-| **Navidrome**      | Your music collection, like your own Spotify               | [Movies, music, and books](apps-media.md) | Admins             |
-| **Audiobookshelf** | Audiobooks and podcasts, with progress kept                | [Movies, music, and books](apps-media.md) | Admins             |
-| **Kavita**         | Books, comics, and manga in any browser                    | [Movies, music, and books](apps-media.md) | Admins             |
-| **Immich**         | Backs up your phone's photos, like your own Google Photos  | [Photos](apps-photos.md)                  | Everyone           |
-| **Paperless-ngx**  | Your paper documents, scanned, read, and searchable        | [Documents and files](apps-documents.md)  | Everyone           |
-| **File Browser**   | Upload, download, and share files from a browser           | [Documents and files](apps-documents.md)  | Everyone           |
-| **Syncthing**      | Keeps folders in sync between your devices, with no cloud  | [Documents and files](apps-documents.md)  | Admins             |
-| **Mealie**         | Recipes, meal plans, and shopping lists                    | [Around the house](apps-home.md)          | Everyone           |
-| **Uptime Kuma**    | Watches your sites and tells you when one is down          | [Around the house](apps-home.md)          | Everyone           |
-| **AdGuard Home**   | Blocks ads and trackers on every device in your tailnet    | [Around the house](apps-home.md)          | Admins             |
-| **ntfy**           | Notifications to your phone from scripts and apps          | [Around the house](apps-home.md)          | Everyone           |
-| **Actual Budget**  | A household budget, kept at home                           | [Around the house](apps-home.md)          | Everyone           |
-| **Forgejo**        | Your own Git server, like a private GitHub                 | [Developer tools](apps-developer.md)      | Everyone           |
-| **code-server**    | VS Code in your browser                                    | [Developer tools](apps-developer.md)      | Everyone           |
-| **Home Assistant** | Your lights, sensors, and thermostat in one app            | [Smart home](apps-smart-home.md)          | Everyone           |
-| **Mosquitto**      | The MQTT broker smart home apps talk through               | [Smart home](apps-smart-home.md)          | Everyone           |
-| **Zigbee2MQTT**    | Zigbee lights and sensors from any brand, with a USB stick | [Smart home](apps-smart-home.md)          | Admins             |
-| **Minecraft**      | Your own world, for friends to join over Tailscale         | [Game servers](apps-games.md)             | Admins             |
+| App                     | What it does                                                | Guide                                     | Who can install it |
+| ----------------------- | ----------------------------------------------------------- | ----------------------------------------- | ------------------ |
+| **Jellyfin**            | Movies and shows on any device, like your own Netflix       | [Movies, music, and books](apps-media.md) | Admins             |
+| **Navidrome**           | Your music collection, like your own Spotify                | [Movies, music, and books](apps-media.md) | Admins             |
+| **Audiobookshelf**      | Audiobooks and podcasts, with progress kept                 | [Movies, music, and books](apps-media.md) | Admins             |
+| **Kavita**              | Books, comics, and manga in any browser                     | [Movies, music, and books](apps-media.md) | Admins             |
+| **Immich**              | Backs up your phone's photos, like your own Google Photos   | [Photos](apps-photos.md)                  | Everyone           |
+| **Paperless-ngx**       | Your paper documents, scanned, read, and searchable         | [Documents and files](apps-documents.md)  | Everyone           |
+| **File Browser**        | Upload, download, and share files from a browser            | [Documents and files](apps-documents.md)  | Everyone           |
+| **Syncthing**           | Keeps folders in sync between your devices, with no cloud   | [Documents and files](apps-documents.md)  | Admins             |
+| **Vaultwarden**         | Your own password manager, for every device                 | [Passwords](apps-passwords.md)            | Everyone           |
+| **Mealie**              | Recipes, meal plans, and shopping lists                     | [Around the house](apps-home.md)          | Everyone           |
+| **Uptime Kuma**         | Watches your sites and tells you when one is down           | [Around the house](apps-home.md)          | Everyone           |
+| **AdGuard Home**        | Blocks ads and trackers on every device in your tailnet     | [Around the house](apps-home.md)          | Admins             |
+| **ntfy**                | Notifications to your phone from scripts and apps           | [Around the house](apps-home.md)          | Everyone           |
+| **Actual Budget**       | A household budget, kept at home                            | [Around the house](apps-home.md)          | Everyone           |
+| **Forgejo**             | Your own Git server, like a private GitHub                  | [Developer tools](apps-developer.md)      | Everyone           |
+| **code-server**         | VS Code in your browser                                     | [Developer tools](apps-developer.md)      | Everyone           |
+| **Home Assistant**      | Your lights, sensors, and thermostat in one app             | [Smart home](apps-smart-home.md)          | Everyone           |
+| **Mosquitto**           | The MQTT broker smart home apps talk through                | [Smart home](apps-smart-home.md)          | Everyone           |
+| **Node-RED**            | Wire devices and services together with drag-and-drop flows | [Smart home](apps-smart-home.md)          | Everyone           |
+| **ESPHome**             | Build and update your own sensors and switches              | [Smart home](apps-smart-home.md)          | Everyone           |
+| **Zigbee2MQTT**         | Zigbee lights and sensors from any brand, with a USB stick  | [Smart home](apps-smart-home.md)          | Admins             |
+| **Minecraft**           | Your own world, for friends to join over Tailscale          | [Game servers](apps-games.md)             | Admins             |
+| **Minecraft (Bedrock)** | The same, for phones, consoles, and Windows                 | [Game servers](apps-games.md)             | Admins             |
 
 More are on the [roadmap](https://github.com/bduffaut/Hangar/blob/main/docs/ROADMAP.md).
 
@@ -56,6 +60,18 @@ that opens it.
 - **Deleting an app keeps its data** unless you tick the box to delete it too. Install it again
   with the same name and it picks the data back up. Data left by deleted apps is listed under
   **Settings → Storage**.
+
+## A private https:// address
+
+Some apps only work on an `https://` page (a password manager, anything that uses your camera or
+microphone in the browser). Under an app's **Settings → Private https:// address**, turn on **Give
+this app an https:// address**: it appears on your Tailscale name at a port of its own, like
+`https://your-computer.your-tailnet.ts.net:8401`, with a real certificate that Tailscale makes and
+renews. Only your own devices can open it, and the app keeps its ordinary private address too.
+
+It needs **HTTPS Certificates** turned on for your tailnet (the
+[Tailscale guide](tailscale.md#https) shows how). Hangar can give twenty apps an address this way.
+Vaultwarden gets one automatically, since it cannot work without.
 
 ## Keep big data on another drive
 

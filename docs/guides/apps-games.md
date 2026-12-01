@@ -27,7 +27,7 @@ In **Minecraft: Java Edition**, open **Multiplayer**, then **Add Server**, and p
 Your computer needs Tailscale on, like any device that reaches Hangar.
 
 This is the Java Edition. Bedrock players (phones, consoles, Windows' Bedrock edition) cannot join a
-Java server.
+Java server: install **Minecraft (Bedrock)** instead, below.
 
 ## 3. Invite friends
 
@@ -39,6 +39,28 @@ Friends join through your Tailscale network, without an account on Hangar:
    see only the Hangar computer, not your other devices.
 3. They join with the same address. If the name does not work for them, use the computer's
    Tailscale address (`100.x.y.z`, shown in the admin console) with `:25565`.
+
+## Minecraft (Bedrock)
+
+**Minecraft (Bedrock)** is the edition that runs on phones, tablets, consoles, and Windows. It is
+a separate app with its own world, installed the same way: open **Apps**, pick **Minecraft
+(Bedrock)**, accept the EULA, and press **Install**. Its address is the computer's Tailscale name
+on port `19132`, like `hangar.tail1234.ts.net:19132`; it uses a UDP port, which Hangar publishes
+on the Tailscale address only.
+
+In the game, open **Play**, then **Servers**, then **Add Server**, and enter the name and port.
+Friends join the same way, after you share the computer with them in Tailscale (see "Invite
+friends" above). Both editions can run at once: their ports differ.
+
+- **Consoles** (Xbox, PlayStation, Switch) have no "add server" button, and cannot run Tailscale.
+  The usual way round is a small app that adds a server to the console's friends list; it needs the
+  server to be reachable from the console's own network, which Hangar does not open for you.
+- **The server follows Minecraft's newest version** each time it starts, and clients update with
+  the game. If friends cannot join after a game update, press **Update** on the app.
+- Settings are env vars under the app's **Environment** tab, like `GAMEMODE`, `DIFFICULTY`, and
+  `ALLOW_CHEATS`; the full list is in the
+  [image's documentation](https://github.com/itzg/docker-minecraft-bedrock-server). Press **Deploy
+  now** after changing one.
 
 ## Settings
 

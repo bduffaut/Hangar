@@ -107,6 +107,36 @@ tailscale_configure() {
   ok "Hangar listens on $ip, your Tailscale address, only"
 }
 
+# Gives each app that wants one a private https:// address (D57): for every port Hangar listed in
+# $HANGAR_DIR/state/https-ports, `tailscale serve` ends TLS on the Tailscale name at that port and
+# passes the request to the proxy's loopback port of the same number. Only ports 8401-8420 are
+# touched: the Control Tower's own 443 and anything else on `tailscale serve` stay exactly as they
+# are. What happened to each port goes to the https-status file, for the app's page to show.
+tailscale_sync_https() {
+  local dir="$HANGAR_DIR/state" wanted port out line status
+  wanted=$(cat "$dir/https-ports" 2>/dev/null || true)
+  status=$(mktemp)
+  for port in $(seq 8401 8420); do
+    if printf '%s\n' "$wanted" | grep -qx "$port"; then
+      if out=$(tailscale serve --bg --https="$port" "http://127.0.0.1:$port" 2>&1); then
+        printf '%s ok\n' "$port" >>"$status"
+      else
+        case "$out" in
+          *HTTPS*enable* | *"not enabled"* | *certificate*)
+            line="HTTPS certificates are off for your Tailscale network. Turn them on at login.tailscale.com/admin/dns, then run: sudo hangar-tailscale" ;;
+          *) line=$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-200) ;;
+        esac
+        printf '%s %s\n' "$port" "$line" >>"$status"
+      fi
+    else
+      tailscale serve --https="$port" off >/dev/null 2>&1 || true
+    fi
+  done
+  install -d -m 0755 "$dir"
+  install -m 0644 "$status" "$dir/https-status"
+  rm -f "$status"
+}
+
 # Adds a KEY=value line to the .env, or replaces it.
 set_env() {
   if grep -q "^$1=" "$ENV_FILE"; then
@@ -124,6 +154,11 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   . "${HANGAR_DIR:-/opt/hangar}/lib.sh"
   require_root
   ENV_FILE="$HANGAR_DIR/.env"
+  # `hangar-tailscale sync`: run by the hangar-https service when Hangar changes its list.
+  if [ "${1:-}" = sync ]; then
+    tailscale_sync_https
+    exit 0
+  fi
   [ -f "$ENV_FILE" ] || fail "Hangar is not installed here." "Install it first: see https://hangar.benduffaut.com/install"
   step "Joining your private network..." "Putting the Control Tower on your Tailscale network."
   tailscale_install

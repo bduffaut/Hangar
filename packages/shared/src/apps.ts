@@ -22,10 +22,25 @@ export const MAX_APP_PORTS = 8
 
 /**
  * Ports an app can never take on the computer: SSH, and Hangar's own web entrypoint and HTTPS.
- * 8401–8499 are kept for apps' private HTTPS (phase 3).
+ * 8401–8499 are kept for apps' private HTTPS (D57): the first twenty are used, the rest are spare.
  */
 export const RESERVED_HOST_PORTS = [22, 80, 443] as const
 export const PRIVATE_HTTPS_PORTS = { from: 8401, to: 8499 } as const
+
+/**
+ * The ports an app's private HTTPS can use (D57): `https://<machine>.<tailnet>.ts.net:<port>`.
+ * Each has an entrypoint of its own in the proxy's static config and a published loopback port, so
+ * they are declared in advance; one app takes one.
+ */
+export const HTTPS_PORT_SLOTS = { from: 8401, to: 8420 } as const
+export const MAX_HTTPS_APPS = HTTPS_PORT_SLOTS.to - HTTPS_PORT_SLOTS.from + 1
+
+/** The entrypoint of the proxy that serves one HTTPS port (D57). */
+export const httpsEntrypoint = (port: number) => `https${port}`
+
+/** An app's private HTTPS address, on this machine's Tailscale name. */
+export const privateHttpsUrl = (tailscaleHostname: string, port: number) =>
+  `https://${tailscaleHostname}:${port}`
 
 export type HostPortProblem = 'invalid' | 'reserved'
 
@@ -292,7 +307,15 @@ export interface CatalogApp {
   id: string
   name: string
   category:
-    'media' | 'photos' | 'files' | 'home' | 'smart-home' | 'monitoring' | 'games' | 'developer'
+    | 'media'
+    | 'photos'
+    | 'files'
+    | 'passwords'
+    | 'home'
+    | 'smart-home'
+    | 'monitoring'
+    | 'games'
+    | 'developer'
   summary: string
   /** A paragraph for the install page: what it does and what you need. */
   description: string
@@ -323,6 +346,12 @@ export interface CatalogApp {
   volumes: { name: string; mountPath: string; purpose: string; backup: boolean; bulk?: true }[]
   /** A library to ask for at install: the folder of files the app serves. */
   library?: { label: string; mountPath: string; hint: string; writable: boolean }
+  /**
+   * The app only works on an `https://` page (D57): a password manager's web vault, a browser
+   * that records. Installing needs private HTTPS on this computer's Tailscale name, which Hangar
+   * turns on for it. `env` names the variable Hangar sets to the app's HTTPS address at start.
+   */
+  privateHttps?: { why: string; env?: string }
   /** Offer the graphics chip when the computer has one. */
   gpu?: { hint: string }
   /**
@@ -1151,6 +1180,154 @@ export const CATALOG: CatalogApp[] = [
     firstSteps: [
       'Find its password under Environment (PASSWORD), then open the app and sign in.',
       'Open a terminal (Terminal → New Terminal) and clone a repository into /home/coder.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'vaultwarden',
+    name: 'Vaultwarden',
+    category: 'passwords',
+    summary: 'Your own password manager, for every device you use.',
+    description:
+      'Vaultwarden is a small server for the Bitwarden apps and browser extensions: it keeps your passwords, notes, and cards encrypted on this computer, and your phone and laptop fill them in. It only works on a secure https:// page, so Hangar gives it a private https:// address on your Tailscale name, which only your own devices can open.',
+    website: 'https://github.com/dani-garcia/vaultwarden',
+    image:
+      'vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f',
+    port: 80,
+    memoryLimitMb: 256,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/data',
+        purpose: 'Your encrypted vault, attachments, and settings',
+        backup: true,
+      },
+    ],
+    env: {},
+    // The admin page, at /admin, opens with this token. It is shown under the app's Environment.
+    secrets: ['ADMIN_TOKEN'],
+    privateHttps: {
+      why: 'The Bitwarden apps and the web vault refuse to work on a page whose address does not start with https. Hangar gives Vaultwarden a private https:// address on your Tailscale name, and nothing is opened to the internet.',
+      env: 'DOMAIN',
+    },
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Open the app’s https:// address and create your account. Until you close sign-ups, anyone who can open the address can make one, so do this first.',
+      'In the Bitwarden phone app or browser extension, choose self-hosted, enter the same address, and sign in.',
+      'Close sign-ups: open this app’s Environment tab, add SIGNUPS_ALLOWED with the value false, and press Update. The admin page at /admin opens with ADMIN_TOKEN from the same tab.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'minecraft-bedrock',
+    name: 'Minecraft (Bedrock)',
+    category: 'games',
+    summary: 'A Minecraft world for phones, consoles, and Windows, on your own computer.',
+    description:
+      'A Minecraft: Bedrock Edition server, the version that runs on phones, tablets, consoles, and Windows. It runs all the time on this computer, and players join with the address Hangar shows from any device with Tailscale, with nothing open to the internet. Consoles cannot add a server by address themselves: see the guide for the way round that.',
+    website: 'https://www.minecraft.net',
+    image:
+      'itzg/minecraft-bedrock-server:2026.12.0@sha256:3dedf71ad74825736d20b6ee351f21546f6cd7fac1241a64e75bc1f54f058046',
+    port: 19132,
+    web: false,
+    ports: [{ port: 19132, protocol: 'udp', purpose: 'Players join here' }],
+    questions: [
+      {
+        env: 'EULA',
+        kind: 'accept',
+        label: 'Accept the Minecraft EULA',
+        hint: 'Mojang asks everyone who runs a server to accept its end user licence agreement.',
+        link: 'https://www.minecraft.net/eula',
+        value: 'TRUE',
+      },
+    ],
+    memoryLimitMb: 1536,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/data',
+        purpose: 'The world, players, and server settings',
+        backup: true,
+      },
+    ],
+    // RakNet is the classic transport on UDP 19132, which every Bedrock client uses. The server
+    // follows Minecraft's newest version each time it starts, and clients update with the game.
+    // Its list of allowed players would otherwise refuse everyone; Tailscale already decides who
+    // can reach it.
+    env: {
+      TRANSPORT: 'raknet',
+      VERSION: 'LATEST',
+      SERVER_NAME: 'A Hangar world',
+      ALLOW_LIST: 'false',
+    },
+    firstVisitorIsAdmin: false,
+    firstSteps: [
+      'In Minecraft: Bedrock Edition, open Play, then Servers, then Add Server, and enter the address and port above.',
+      'To play with friends, share this computer with them from the Tailscale admin console (Machines, then Share). They join with the same address.',
+      'The server follows Minecraft’s newest version when it restarts. If friends cannot join after a game update, press Update on this app.',
+    ],
+    tier: 'elevated',
+  },
+  {
+    id: 'esphome',
+    name: 'ESPHome',
+    category: 'smart-home',
+    summary: 'Build and update your own smart home sensors and switches.',
+    description:
+      'ESPHome turns cheap ESP32 and ESP8266 boards into sensors, switches, and lights for Home Assistant, from a short text file per device. This is its dashboard: write the file, press Install, and the board is built and sent over Wi-Fi. Flashing a board over USB from the browser needs the app’s own https:// address, which you can turn on under its Settings. It builds firmware, so it uses a lot of processor and about 2 GB of memory while it does.',
+    website: 'https://esphome.io',
+    image:
+      'ghcr.io/esphome/esphome:2026.11.1@sha256:eb1a5383cb1ce62df8683d7d728deaa5d8d78f0de0c6dccc9e3215cda53a1c6f',
+    port: 6052,
+    memoryLimitMb: 2048,
+    volumes: [
+      {
+        name: 'config',
+        mountPath: '/config',
+        purpose: 'Your device files, secrets, and built firmware',
+        backup: true,
+      },
+    ],
+    // Without the computer's own network the dashboard cannot find boards by name (mDNS); it asks
+    // each board's address instead.
+    env: { ESPHOME_DASHBOARD_USE_PING: 'true' },
+    hostNetwork: {
+      hint: 'Lets the dashboard find boards on your home network by name. ESPHome then answers on port 6052 on every network this computer is on, and has no sign-in.',
+    },
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Open the app and press New device. It has no sign-in of its own, and your Wi-Fi password is kept in its secrets file, so keep it private (it is by default).',
+      'Follow the wizard, then press Install. Choose Wirelessly once a board has been set up; the first time needs a USB cable.',
+      'To flash a board over USB from the browser, turn on this app’s private https:// address under Settings: browsers only allow it on an https:// page. Without it, download the file and flash it with ESPHome Web.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'node-red',
+    name: 'Node-RED',
+    category: 'smart-home',
+    summary: 'Wire devices and services together by drawing lines between boxes.',
+    description:
+      'Node-RED is a visual tool for automations: turn a message from a sensor into a notification, a schedule into a light switching on, or one service’s answer into another’s request, by connecting boxes on a page. It works well next to Home Assistant and Mosquitto, which it reaches by name.',
+    website: 'https://nodered.org',
+    image:
+      'nodered/node-red:5.0.10@sha256:3622786c15b6f57f61bf1d0ece59d06a18b742c5c8955f588d189b6bee8dc97d',
+    port: 1880,
+    memoryLimitMb: 512,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/data',
+        purpose: 'Your flows, settings, and added nodes',
+        backup: true,
+      },
+    ],
+    env: {},
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Open the app: the editor opens straight away, with no sign-in, and whoever opens it can change your flows. That is fine on a private address; to require a sign-in, see nodered.org/docs/user-guide/runtime/securing-node-red.',
+      'To talk to Mosquitto, add an MQTT node and use the broker address mosquitto and port 1883.',
+      'To talk to Home Assistant, install its node-red-contrib-home-assistant-websocket nodes from the menu (Manage palette) and use its address, http://home-assistant:8123.',
     ],
     tier: 'standard',
   },

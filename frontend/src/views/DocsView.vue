@@ -42,6 +42,7 @@ const ORDER = [
   'apps',
   'apps-media',
   'apps-photos',
+  'apps-passwords',
   'apps-documents',
   'apps-home',
   'apps-smart-home',

@@ -139,6 +139,8 @@ export const projects = pgTable(
     web: boolean().notNull().default(true),
     /** On the computer's own network (D54), for apps that find devices there. Admins only. */
     hostNetwork: boolean().notNull().default(false),
+    /** The port of its private HTTPS on the Tailscale name (D57), unique among apps; null: none. */
+    httpsPort: integer().unique(),
     repoUrl: text().notNull(),
     branch: text().notNull(),
     rootDir: text().notNull().default(''),

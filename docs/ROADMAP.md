@@ -5,14 +5,14 @@ rows in [ARCHITECTURE.md](ARCHITECTURE.md) when it lands.
 
 ## Where things stand (updated 2026-12-01)
 
-| Phase                               | State                                                                                                                                    |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Apps with storage                | **Built and released in v0.4.0**, running on the maintainer's server.                                                                    |
-| 2. The app catalog                  | **Built** (D43–D49, D56): 19 templates including the Immich and Paperless-ngx stacks, the launcher, update checks, a guide per category. |
-| 3. Smart home, games, private HTTPS | **In progress** ([plan](#phase-3-plan)): steps 1–5 and 7 done (D50–D55); left: private HTTPS (step 6) and Vaultwarden.                   |
-| 4. For students and projects        | Planned.                                                                                                                                 |
-| 5. See everything                   | Planned.                                                                                                                                 |
-| 6. Bring your own setup             | Planned.                                                                                                                                 |
+| Phase                               | State                                                                                                                                                       |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Apps with storage                | **Built and released in v0.4.0**, running on the maintainer's server.                                                                                       |
+| 2. The app catalog                  | **Built** (D43–D49, D56): 19 templates including the Immich and Paperless-ngx stacks, the launcher, update checks, a guide per category.                    |
+| 3. Smart home, games, private HTTPS | **In progress** ([plan](#phase-3-plan)): steps 1–7 built (D50–D55, D57), with Vaultwarden and Node-RED; left: ESPHome, Bedrock, and the real-server checks. |
+| 4. For students and projects        | Planned.                                                                                                                                                    |
+| 5. See everything                   | Planned.                                                                                                                                                    |
+| 6. Bring your own setup             | Planned.                                                                                                                                                    |
 
 ### What phase 1 delivered (D42)
 
@@ -367,8 +367,36 @@ new published ports and `tailscale serve` changes happen on that machine.
   (`2026.11.1-java25`) is not in a numeric style, so the update notice (D47) does not offer newer
   ones.
 
+**Progress (2026-12-01):**
+
+- **Step 6 built (D57), not yet run on the real server.** Any app can have a private `https://`
+  address on the Tailscale name at a port from 8401–8420 (`projects.https_port`,
+  `modules/https/`, `HttpsEditor.vue`). The design is the third of the three weighed above
+  with a twist: Traefik entrypoints declared in advance (`installer/traefik.yml`) instead of a
+  loopback port Docker publishes per app, so rolling deploys and WebSockets need nothing special,
+  and `tailscale serve` only ever points at a port of the proxy. The host helper is a systemd path
+  unit (`installer/hangar-https.path`) that runs `hangar-tailscale sync`; `hangar-update` installs
+  it, `hangar-doctor` checks it, `hangar-uninstall` removes it. Tested against real Traefik in
+  development (`apps.test.ts`: the port, the file the helper reads, `X-Forwarded-Proto: https`,
+  and 404 once it is turned off). **To check on the real server** (needs HTTPS certificates on for
+  the tailnet): that `tailscale serve --https=8401` is accepted and `--https=8401 off` removes only
+  that port (the Tailscale docs do not say which ports are allowed, or whether the Host header
+  and WebSockets pass through), that the systemd path unit wakes on core's in-place write, and
+  that the other `tailscale serve` entries on the machine stay as they are.
+- **Vaultwarden** (1.37.5, standard) and **Node-RED** (5.0.10, standard) are in the catalog and
+  install for real (`HANGAR_TEST_CATALOG=vaultwarden,node-red`); Vaultwarden requires private
+  HTTPS (`privateHttps` on a template: the install page and the server refuse without it, the
+  port is given at install, `DOMAIN` is set to the address, the launcher opens that address).
+  Guide: `docs/guides/apps-passwords.md`. Not yet run on the real server.
+- **Left in phase 3:** **ESPHome** (the docs do not say whether browser flashing needs HTTPS; it
+  wants host networking for finding boards), **Minecraft Bedrock** (the image's default transport
+  changed to NetherNet: TCP 19132 for signalling and a UDP range you choose; the classic UDP
+  19132 is `TRANSPORT=raknet`), the guides "Run a game server" for Bedrock and "Ad blocking for
+  all your devices" as a page of its own, and a sample Home Assistant in the tour.
+
 **Needs from the maintainer:** a Zigbee (or Z-Wave) USB stick on the server for step 5, and the
-tailnet's HTTPS certificates turned on for step 6.
+tailnet's HTTPS certificates turned on for step 6 (Tailscale admin → DNS → HTTPS Certificates,
+then `sudo hangar-tailscale`).
 
 ## The goal
 

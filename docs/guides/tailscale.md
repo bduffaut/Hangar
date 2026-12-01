@@ -33,6 +33,10 @@ sudo hangar-tailscale
 The Control Tower moves to `https://…ts.net`, with a real certificate. Without it, the address is
 `http://…ts.net`: still private, and still encrypted by Tailscale itself.
 
+With it on, an app can also have its own `https://` address on the same name, at a port of its
+own (`https://…ts.net:8401`): see [Install apps](apps.md#a-private-https-address). Password
+managers like Vaultwarden need one.
+
 ## Sharing with other people
 
 To let someone else use your Hangar, share the Hangar computer with them from the Tailscale admin

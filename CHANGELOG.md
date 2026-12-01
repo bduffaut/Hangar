@@ -6,6 +6,18 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Added
+
+- **A private https:// address for any app (D57).** With HTTPS Certificates on for your tailnet, an
+  app's **Settings → Private https:// address** gives it `https://your-computer.your-tailnet.ts.net:8401`
+  (or the next port), with a certificate Tailscale makes and renews. Only your own devices can open
+  it. For this, `hangar-update` and the installer set up a small helper (`hangar-https`) that runs
+  `tailscale serve`, and `hangar-doctor` checks it.
+- **Vaultwarden: your own password manager.** It needs HTTPS, so Hangar gives it a private
+  https:// address when installing, and tells you what to turn on first if your tailnet has not.
+  Open to every account. Guide: [Passwords with Vaultwarden](docs/guides/apps-passwords.md).
+- **Node-RED:** drag-and-drop automations, next to Home Assistant and Mosquitto.
+
 ## [0.4.0] - 2026-12-01
 
 Hangar is now also a home server dashboard: install ready-made apps from a catalog, keep their data

@@ -1,0 +1,13 @@
+# Gives each app that wants one a private https:// address with `tailscale serve` (D57). Core cannot
+# run tailscale itself, so it writes the ports it wants to a file and this reads it.
+[Unit]
+Description=Serve Hangar apps over https on the Tailscale name
+After=tailscaled.service network-online.target
+Wants=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hangar-tailscale sync
+
+[Install]
+WantedBy=multi-user.target

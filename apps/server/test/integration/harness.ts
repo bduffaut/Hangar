@@ -49,6 +49,8 @@ export function createHarness() {
     // Routing written from here (stopping or deleting an app in a test) goes to a folder of its
     // own: only hangar-core can write Traefik's, and it rewrites that from the database anyway.
     HANGAR_TRAEFIK_DYNAMIC_DIR: mkdtempSync(path.join(tmpdir(), 'hangar-it-routing-')),
+    // The list of https ports for the computer's helper (D57) goes to a folder of its own too.
+    HANGAR_STATE_DIR: mkdtempSync(path.join(tmpdir(), 'hangar-it-state-')),
   })
   const { ctx, close } = createContext(config, createLogger({ ...config, logLevel: 'warn' }))
   const runId = Date.now().toString(36).slice(-5)
@@ -136,6 +138,19 @@ export function createHarness() {
             res.on('end', () => resolve({ status: res.statusCode ?? 0, body }))
           },
         )
+        req.on('error', reject)
+        req.end()
+      })
+    },
+
+    /** Asks the proxy's loopback port of an app's private HTTPS (D57), as Tailscale would pass it. */
+    async fetchPort(port: number, host: string): Promise<{ status: number; body: string }> {
+      return new Promise((resolve, reject) => {
+        const req = request({ host: '127.0.0.1', port, path: '/', headers: { host } }, (res) => {
+          let body = ''
+          res.on('data', (chunk) => (body += chunk))
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, body }))
+        })
         req.on('error', reject)
         req.end()
       })

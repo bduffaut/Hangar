@@ -14,6 +14,7 @@ export async function listProjectRoutes(db: Db) {
       desiredState: projects.desiredState,
       web: projects.web,
       hostNetwork: projects.hostNetwork,
+      httpsPort: projects.httpsPort,
       ownerId: projects.ownerId,
       deploymentNumber: deployments.number,
       port: deployments.port,

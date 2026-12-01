@@ -22,6 +22,8 @@ const envSchema = z.object({
   HANGAR_MIGRATIONS_DIR: z.string().min(1).optional(),
   HANGAR_RAILPACK_FRONTEND: z.string().min(1).optional(), // set by the core image
   HANGAR_BUILD_DIR: z.string().min(1).default('/tmp/hangar-builds'),
+  // Files shared with the computer's own helper (D57): the https ports wanted, and what became of them.
+  HANGAR_STATE_DIR: z.string().min(1).default('/var/lib/hangar/state'),
   // The built Control Tower (frontend/dist). Served by core when the folder exists.
   HANGAR_WEB_DIR: z.string().min(1).default('/app/web'),
   HANGAR_HOST_PROC: z.string().min(1).default('/proc'),
@@ -75,6 +77,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     migrationsDir: e.HANGAR_MIGRATIONS_DIR ?? path.resolve('drizzle'),
     railpackFrontend: e.HANGAR_RAILPACK_FRONTEND ?? null,
     buildDir: e.HANGAR_BUILD_DIR,
+    stateDir: e.HANGAR_STATE_DIR,
     webDir: e.HANGAR_WEB_DIR,
     hostProcDir: e.HANGAR_HOST_PROC,
     hostRootDir: e.HANGAR_HOST_ROOT,

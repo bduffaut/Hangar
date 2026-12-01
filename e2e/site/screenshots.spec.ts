@@ -38,6 +38,7 @@ test('pictures for the app guides', async ({ page }) => {
     'paperless-ngx',
     'mealie',
     'minecraft',
+    'vaultwarden',
     'home-assistant',
     'zigbee2mqtt',
     'adguard-home',
@@ -61,6 +62,12 @@ test('pictures for the app guides', async ({ page }) => {
   await page.goto('/tour/projects/minecraft')
   await expect(page.getByText('hangar.tail1234.ts.net:25565').first()).toBeVisible()
   await shoot(page, 'minecraft', { y: 0, height: 560 })
+
+  // An app with a private https:// address, on the Tailscale name.
+  await page.goto('/tour/projects/vaultwarden/settings')
+  await expect(page.getByText('Private https:// address').first()).toBeVisible()
+  await page.getByText('Private https:// address').first().scrollIntoViewIfNeeded()
+  await shoot(page, 'vaultwarden-address')
 
   await page.goto('/tour/projects/immich')
   await expect(page.getByText('Version v3.5.0 is out. This app runs v3.4.2.')).toBeVisible()

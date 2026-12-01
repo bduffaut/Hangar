@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { appHostname, hooksHostname, towerHostname } from '@hangar/shared'
+import { appHostname, hooksHostname, httpsEntrypoint, towerHostname } from '@hangar/shared'
 
 /** Public path that answers a reachability check; core decides whether the token is real. */
 export const ADDRESS_CHECK_PATH = '/.well-known/hangar-check/'
@@ -14,6 +14,8 @@ export interface AppRoute {
   hostnames?: string[]
   /** null when the app has no running container; the fallback router then sends LAN visitors to core. */
   target: { host: string; port: number } | null
+  /** Its private HTTPS port on the Tailscale name (D57): `tailscale serve` passes to it on loopback. */
+  httpsPort?: number | null
 }
 
 export interface RoutingInput {
@@ -33,7 +35,7 @@ export interface RoutingInput {
 }
 
 interface Router {
-  entryPoints: ('web' | 'public' | 'private' | 'traefik')[]
+  entryPoints: string[]
   rule: string
   service: string
   priority?: number
@@ -66,6 +68,7 @@ const CORE = 'core'
 const FROM_WEB = 'from-web'
 const FROM_PUBLIC = 'from-public'
 const FROM_PRIVATE = 'from-private'
+const HTTPS_PROTO = 'https-proto'
 
 const host = (hostname: string) => `Host(\`${hostname}\`)`
 const loadBalancer = (url: string): Service => ({ loadBalancer: { servers: [{ url }] } })
@@ -87,6 +90,10 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
     [FROM_WEB]: entrypointHeader('web'),
     [FROM_PUBLIC]: entrypointHeader('public'),
     [FROM_PRIVATE]: entrypointHeader('private'),
+    // Tailscale ends TLS before the request reaches the proxy, so the app is told it was https.
+    [HTTPS_PROTO]: {
+      headers: { customRequestHeaders: { 'X-Forwarded-Proto': 'https' } },
+    } as HeaderMiddleware,
   }
 
   routers['proxy-api'] = {
@@ -151,6 +158,16 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
       entryPoints: ['web'],
       rule: host(appHostname(app.name, lanDomain)),
       service,
+    }
+    // Private HTTPS (D57): an entrypoint of its own per app, on the computer's loopback, so no Host
+    // matching is needed and Tailscale only has to pass the port through.
+    if (app.httpsPort) {
+      routers[`https-${app.name}`] = {
+        entryPoints: [httpsEntrypoint(app.httpsPort)],
+        rule: 'PathPrefix(`/`)',
+        service,
+        middlewares: [HTTPS_PROTO],
+      }
     }
     if (app.hostnames?.length) {
       // A prefix of its own: `app-<name>-public` would collide with a project named `<name>-public`.

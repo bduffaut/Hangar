@@ -11,8 +11,9 @@ import { CATALOG, catalogApp } from '@hangar/shared'
 import { connect } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { queueBranchHead } from '../../src/modules/deployments/service.ts'
+import { getProject } from '../../src/modules/projects/repo.ts'
 import { installCatalogApp } from '../../src/modules/projects/service.ts'
-import { createHarness } from './harness.ts'
+import { createHarness, docker } from './harness.ts'
 
 const ids = (process.env.HANGAR_TEST_CATALOG ?? '')
   .split(',')
@@ -53,6 +54,25 @@ describe.skipIf(ids.length === 0)('catalog templates, for real', () => {
     // Through Traefik, like a visitor: a 400 would be an app refusing Hangar's proxy (D53).
     const res = await h.fetchApp(project.name)
     expect(res.status).toBeLessThan(400)
+    // An app that needs https:// (D57) got a port on the Tailscale name, and answers there too.
+    if (template.privateHttps) {
+      const fresh = (await getProject(h.ctx.db, project.id))!
+      expect(fresh.httpsPort).not.toBeNull()
+      const viaHttps = await h.fetchPort(fresh.httpsPort!, 'hangar.test.ts.net')
+      expect(viaHttps.status).toBeLessThan(400)
+      // And it was told its own address, for apps that need to know it (Vaultwarden's DOMAIN).
+      if (template.privateHttps.env) {
+        const env = docker(
+          'inspect',
+          `hangar-app-${project.name}-${done.number}`,
+          '--format',
+          '{{json .Config.Env}}',
+        )
+        expect(env).toContain(
+          `${template.privateHttps.env}=https://hangar.test.ts.net:${fresh.httpsPort}`,
+        )
+      }
+    }
   })
 })
 

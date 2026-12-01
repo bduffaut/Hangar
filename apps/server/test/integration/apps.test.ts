@@ -1,5 +1,8 @@
 // Apps that run a published image, and storage that survives deploys (D42), through the real
 // dev stack: the worker in hangar-core pulls, starts, health-checks, and routes them.
+import { readFileSync } from 'node:fs'
+import { request as httpRequest } from 'node:http'
+import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { queueBranchHead, queueDeployment } from '../../src/modules/deployments/service.ts'
 import { getEnv, setEnv } from '../../src/modules/env-vars/service.ts'
@@ -533,4 +536,73 @@ describe('kept folders on a drive (D56)', () => {
       expect(docker('volume', 'ls', '-q', '--filter', `name=${mainDisk}`)).toBe('')
     },
   )
+})
+
+describe('private https:// addresses (D57)', () => {
+  const asksProxy = (port: number): Promise<{ status: number; body: string }> =>
+    new Promise((resolve, reject) => {
+      const req = httpRequest(
+        { host: '127.0.0.1', port, path: '/', headers: { host: 'hangar.test.ts.net' } },
+        (res) => {
+          let body = ''
+          res.on('data', (chunk) => (body += chunk))
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, body }))
+        },
+      )
+      req.on('error', reject)
+      req.end()
+    })
+
+  it('gives an app a port of its own on the Tailscale name, tells it the page is https, and takes it back', async () => {
+    const owner = { id: await h.ownerId(), role: 'admin' as const }
+    const project = await h.createProject('secure', {
+      repoUrl: '',
+      branch: '',
+      kind: 'image',
+      image: 'traefik/whoami:v1.11',
+      port: 80,
+    })
+    const done = await h.waitForEnd(await queueBranchHead(h.ctx, project, 'manual'))
+    expect(done.status).toBe('ready')
+
+    expect((await projectView(h.ctx, project)).httpsUrl).toBeNull()
+    const on = await updateProjectSettings(h.ctx, 'member', project, { privateHttps: true })
+    expect(on.httpsPort).toBeGreaterThanOrEqual(8401)
+    expect(on.httpsPort).toBeLessThanOrEqual(8420)
+    expect((await projectView(h.ctx, on)).httpsUrl).toBe(
+      `https://hangar.test.ts.net:${on.httpsPort}`,
+    )
+
+    // In production the API and the worker are one process, so changing the setting writes the
+    // routes. Here the test is a second process: ask the dev stack's core to write them.
+    // The list the computer's helper reads to run `tailscale serve` (D57).
+    const portsFile = path.join(h.ctx.config.stateDir, 'https-ports')
+    expect(readFileSync(portsFile, 'utf8').split('\n')).toContain(String(on.httpsPort))
+    await h.ctx.queue.send('reconcile', {})
+    // Through the proxy's own entrypoint for that port, like Tailscale would bring it.
+    await eventually(async () => {
+      const res = await asksProxy(on.httpsPort!)
+      expect(res.status).toBe(200)
+      expect(res.body).toContain('Hostname:')
+      expect(res.body.toLowerCase()).toContain('x-forwarded-proto: https')
+    })
+
+    // Another app gets another port; turning it off frees the port and removes the route.
+    const other = await h.createProject('secure-too', {
+      repoUrl: '',
+      branch: '',
+      kind: 'image',
+      image: 'traefik/whoami:v1.11',
+      port: 80,
+    })
+    const second = await updateProjectSettings(h.ctx, 'admin', other, { privateHttps: true })
+    expect(second.httpsPort).not.toBe(on.httpsPort)
+    const off = await updateProjectSettings(h.ctx, 'admin', on, { privateHttps: false })
+    expect(off.httpsPort).toBeNull()
+    expect(readFileSync(portsFile, 'utf8').split('\n')).not.toContain(String(on.httpsPort))
+    expect(readFileSync(portsFile, 'utf8').split('\n')).toContain(String(second.httpsPort))
+    await h.ctx.queue.send('reconcile', {})
+    await eventually(async () => expect((await asksProxy(on.httpsPort!)).status).toBe(404))
+    void owner
+  })
 })

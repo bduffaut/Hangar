@@ -10,6 +10,7 @@ import {
 } from '../modules/projects/repo.ts'
 import { getSettings } from '../modules/settings/repo.ts'
 import { getTunnelToken } from '../modules/settings/secrets.ts'
+import { writeHttpsPorts } from '../modules/https/service.ts'
 import { needsAdmin } from '../modules/storage/service.ts'
 import { getUser } from '../modules/users/repo.ts'
 import { LABELS } from '../platform/docker.ts'
@@ -75,6 +76,7 @@ async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {
       return {
         name: row.name,
         hostnames: row.hostnames,
+        httpsPort: row.httpsPort,
         target: host && port !== null ? { host, port } : null,
       }
     }),
@@ -92,6 +94,8 @@ async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {
     }),
   )
   if (changed) ctx.log.info({ apps: apps.length }, 'Routing updated')
+  // The computer's helper serves the https ports (D57); keep its list as current as the routes.
+  await writeHttpsPorts(ctx)
 }
 
 /**

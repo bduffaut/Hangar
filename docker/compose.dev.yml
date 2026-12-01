@@ -30,6 +30,8 @@ services:
     ports:
       - 80:80
       - 127.0.0.1:8082:8082
+      # Private HTTPS ports of apps (D57), as in production.
+      - 127.0.0.1:8401-8420:8401-8420
     networks: [hangar, hangar-apps]
 
   hangar-core:
@@ -52,6 +54,10 @@ services:
       HANGAR_DEV_ORIGINS: http://localhost:5173,http://localhost:3000,http://127.0.0.1:3000
       # A small test stack in the catalog, for the integration tests (never in production).
       HANGAR_TEST_TEMPLATES: '1'
+      # A made-up Tailscale name with HTTPS, so apps can be given private https:// addresses (D57)
+      # and the tests can reach them on the proxy's loopback ports.
+      HANGAR_TAILSCALE_HOSTNAME: hangar.test.ts.net
+      HANGAR_TAILSCALE_HTTPS: '1'
     volumes:
       - ..:/repo
       - /var/run/docker.sock:/var/run/docker.sock

@@ -50,3 +50,18 @@ wait_for_core() {
   done
   return 1
 }
+
+# Sets up what private https:// addresses for apps need on this computer (D57): the folder Hangar and
+# the helper share, and the systemd units that run `hangar-tailscale sync` whenever Hangar changes
+# its list. `$1` is the folder holding the unit files (the installer's own). Touches nothing else.
+install_https_helper() {
+  local from="$1"
+  install -d -m 0755 "$HANGAR_DIR/state"
+  [ -f "$from/hangar-https.path" ] || return 0
+  install -m 0644 "$from/hangar-https.path" /etc/systemd/system/hangar-https.path
+  install -m 0644 "$from/hangar-https.service" /etc/systemd/system/hangar-https.service
+  systemctl daemon-reload >/dev/null 2>&1 || true
+  # The path unit wakes the helper; the service also runs at boot, to put the ports back.
+  systemctl enable hangar-https.service >/dev/null 2>&1 || true
+  systemctl enable --now hangar-https.path >/dev/null 2>&1 || warn "Could not start the helper for https:// app addresses (systemctl enable --now hangar-https.path)."
+}

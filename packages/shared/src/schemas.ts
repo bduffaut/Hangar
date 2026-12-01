@@ -390,6 +390,8 @@ export const projectPatch = projectInput
     image: z.string().trim().max(255).optional(),
     /** Another USB stick for an app whose template needs one (D55). Admins only. */
     device: z.string().max(255).optional(),
+    /** Turn private HTTPS on the Tailscale name on or off for the app (D57). */
+    privateHttps: z.boolean().optional(),
     ...appStorage,
   })
   .partial()
@@ -592,6 +594,12 @@ export const projectView = z.object({
   web: z.boolean(),
   /** On the computer's own network (D54): it answers on every network the computer is on. */
   hostNetwork: z.boolean(),
+  /** The app's port on the Tailscale name for private HTTPS (D57), or null when it has none. */
+  httpsPort: z.number().int().nullable(),
+  /** `https://<machine>.<tailnet>.ts.net:<port>`, when private HTTPS is on. */
+  httpsUrl: z.string().nullable(),
+  /** What the computer's helper said went wrong serving it, in words; null when nothing did. */
+  httpsProblem: z.string().nullable(),
   /** USB sticks passed to the app (D55), by their stable path on the computer. */
   devices: z.array(z.object({ path: z.string(), name: z.string(), mountPath: z.string() })),
   /** Ports published on the computer's Tailscale address (D51), with the address to connect to. */
