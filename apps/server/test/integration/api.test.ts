@@ -348,7 +348,8 @@ describe('settings', () => {
       githubConnected: false,
       tunnelConfigured: false,
       towerUrl: 'http://tower.127-0-0-1.sslip.io',
-      privateUrl: null,
+      // The dev stack has a made-up Tailscale name with HTTPS (compose.dev.yml), for D57.
+      privateUrl: 'https://hangar.test.ts.net',
     })
   })
 
