@@ -18,6 +18,11 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   Open to every account. Guide: [Passwords with Vaultwarden](docs/guides/apps-passwords.md).
 - **Node-RED:** drag-and-drop automations, next to Home Assistant and Mosquitto.
 
+### Fixed
+
+- **Big video uploads no longer stop halfway (D58).** The proxy gave up on any upload that took
+  more than a minute, so Immich's phone backup failed on large videos. It now waits up to an hour.
+
 ## [0.4.0] - 2026-12-01
 
 Hangar is now also a home server dashboard: install ready-made apps from a catalog, keep their data

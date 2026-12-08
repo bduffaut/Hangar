@@ -1,11 +1,19 @@
 # Static Traefik configuration. Routes live in the dynamic directory and are written by hangar-core.
 entryPoints:
+  # Uploads (D58): Traefik v3 ends a request that takes longer than 60 s to arrive, which cut big
+  # phone videos off halfway through Immich's backup. Every entrypoint that carries visitors'
+  # requests allows an hour instead; the API entrypoint keeps the default.
   web:
     address: ':80'
+    transport: &uploads
+      respondingTimeouts:
+        readTimeout: 3600s
   public:
     address: ':8081' # reached only by cloudflared over the hangar network
+    transport: *uploads
   private:
     address: ':8443' # HTTPS on the Tailscale name, from `tailscale serve`; published on loopback only
+    transport: *uploads
   traefik:
     address: ':8082' # API and ping; never published to the host in production
   # Private HTTPS for apps (D57): `tailscale serve` ends TLS on the Tailscale name at one of these
@@ -13,44 +21,64 @@ entryPoints:
   # because entrypoints are static; they match HTTPS_PORT_SLOTS in packages/shared/src/apps.ts.
   https8401:
     address: ':8401'
+    transport: *uploads
   https8402:
     address: ':8402'
+    transport: *uploads
   https8403:
     address: ':8403'
+    transport: *uploads
   https8404:
     address: ':8404'
+    transport: *uploads
   https8405:
     address: ':8405'
+    transport: *uploads
   https8406:
     address: ':8406'
+    transport: *uploads
   https8407:
     address: ':8407'
+    transport: *uploads
   https8408:
     address: ':8408'
+    transport: *uploads
   https8409:
     address: ':8409'
+    transport: *uploads
   https8410:
     address: ':8410'
+    transport: *uploads
   https8411:
     address: ':8411'
+    transport: *uploads
   https8412:
     address: ':8412'
+    transport: *uploads
   https8413:
     address: ':8413'
+    transport: *uploads
   https8414:
     address: ':8414'
+    transport: *uploads
   https8415:
     address: ':8415'
+    transport: *uploads
   https8416:
     address: ':8416'
+    transport: *uploads
   https8417:
     address: ':8417'
+    transport: *uploads
   https8418:
     address: ':8418'
+    transport: *uploads
   https8419:
     address: ':8419'
+    transport: *uploads
   https8420:
     address: ':8420'
+    transport: *uploads
 
 # The API has no router of its own: core adds one that requires a secret header, so apps on the
 # same Docker networks cannot read the routes (and so everyone's project names and addresses).
