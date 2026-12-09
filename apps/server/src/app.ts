@@ -5,6 +5,7 @@ import { authRoutes } from './modules/auth/routes.ts'
 import { deploymentRoutes } from './modules/deployments/routes.ts'
 import { envVarRoutes } from './modules/env-vars/routes.ts'
 import { githubRoutes } from './modules/github/routes.ts'
+import { insightRoutes } from './modules/insight/routes.ts'
 import { metricsRoutes } from './modules/metrics/routes.ts'
 import { projectRoutes } from './modules/projects/routes.ts'
 import { settingsRoutes } from './modules/settings/routes.ts'
@@ -30,6 +31,7 @@ export function buildApp(ctx: Ctx) {
     envVarRoutes(scoped)
     storageRoutes(scoped)
     visitorRoutes(scoped)
+    insightRoutes(scoped)
     metricsRoutes(scoped)
     webhookRoutes(scoped)
     await serveDashboard(scoped)

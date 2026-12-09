@@ -3,6 +3,7 @@ import type { Ctx } from '../../context.ts'
 import { UserError } from '../../errors.ts'
 import { getProject, listProjects, type Project } from '../projects/repo.ts'
 import { checkAddress, CHECK_TIMEOUT } from '../settings/reachability.ts'
+import { saveAddressSample } from '../insight/repo.ts'
 import { type AddressCheck, deleteOtherChecks, listChecks, saveCheck } from './repo.ts'
 
 // What the Control Tower shows beside each public address comes from here, and always from a real
@@ -12,6 +13,8 @@ import { type AddressCheck, deleteOtherChecks, listChecks, saveCheck } from './r
 interface Result {
   status: AddressStatus
   message: string
+  /** How long the app took to answer, when it did. */
+  responseMs?: number
 }
 
 /** Proxy and Cloudflare answers for "the app behind this address did not respond". */
@@ -23,6 +26,7 @@ async function askApp(hostname: string): Promise<Result> {
     status: 'app_down',
     message: `${hostname} reaches this Hangar, but the app ${detail}. Check the Radio tab for its output.`,
   })
+  const started = performance.now()
   try {
     const response = await fetch(`https://${hostname}/`, {
       redirect: 'manual',
@@ -35,6 +39,7 @@ async function askApp(hostname: string): Promise<Result> {
     return {
       status: 'live',
       message: `Reached over the internet: the app answered with HTTP ${response.status}.`,
+      responseMs: Math.round(performance.now() - started),
     }
   } catch {
     return notAnswering('did not answer in time')
@@ -69,8 +74,17 @@ export async function refreshAddresses(ctx: Ctx, projectId?: string): Promise<vo
     if (current.hostnames.length === 0) continue
     await Promise.all(
       current.hostnames.map(async (hostname) => {
-        const result = await probe(ctx, current, hostname)
+        const { responseMs, ...result } = await probe(ctx, current, hostname)
         await saveCheck(ctx.db, { hostname, projectId: current.id, ...result })
+        // A stopped app is not "down": only checks of a running app count for availability.
+        if (result.status !== 'not_running') {
+          await saveAddressSample(ctx.db, {
+            projectId: current.id,
+            hostname,
+            live: result.status === 'live',
+            responseMs: responseMs ?? null,
+          })
+        }
       }),
     )
     await ctx.events.publish('address_status', { projectId: current.id })

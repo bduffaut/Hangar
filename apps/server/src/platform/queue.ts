@@ -13,6 +13,8 @@ export interface JobMap {
   addresses: { projectId?: string }
   /** Adds public apps to Umami and refreshes the routes that put its script on pages (D59). */
   visitors: Record<string, never>
+  /** Records what each running app uses, for its page (modules/insight). */
+  samples: Record<string, never>
 }
 
 export type JobName = keyof JobMap
@@ -27,6 +29,7 @@ const QUEUE_OPTIONS: Record<JobName, { expireInSeconds: number }> = {
   poll: { expireInSeconds: 300 },
   addresses: { expireInSeconds: 300 },
   visitors: { expireInSeconds: 120 },
+  samples: { expireInSeconds: 120 },
 }
 
 export function createQueue(options: { connectionString: string; log: Logger }) {

@@ -134,6 +134,13 @@
       "when": 1796790326813,
       "tag": "0018_visitor_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796799798977,
+      "tag": "0019_app_insight",
+      "breakpoints": true
     }
   ]
 }

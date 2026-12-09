@@ -113,6 +113,20 @@ export interface ContainerState {
   /** Restarts by the restart policy; above zero means the app has crashed at least once. */
   restartCount: number
   exitCode: number
+  /** When the container last started, or null if it never has. */
+  startedAt: Date | null
+  /** It last stopped because it ran out of memory. */
+  oomKilled: boolean
+  /** The image's own health check, as Docker runs it; `none` without one. */
+  health: ContainerHealth
+  /** Health checks failed in a row; 0 without a health check. */
+  failingStreak: number
+}
+
+/** Docker writes `0001-01-01T00:00:00Z` for a time that never happened. */
+function validDate(value: string | undefined): Date | null {
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime()) && date.getUTCFullYear() > 1970 ? date : null
 }
 
 const isNotFound = (error: unknown) => (error as { statusCode?: number }).statusCode === 404
@@ -467,6 +481,10 @@ export function createDocker(docker = new Dockerode()) {
         restarting: info.State.Restarting,
         restartCount: info.RestartCount,
         exitCode: info.State.ExitCode,
+        startedAt: validDate(info.State.StartedAt),
+        oomKilled: info.State.OOMKilled,
+        health: (info.State.Health?.Status as ContainerHealth | undefined) ?? 'none',
+        failingStreak: info.State.Health?.FailingStreak ?? 0,
       }
     },
 
