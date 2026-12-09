@@ -434,6 +434,7 @@ const shortImage = (image: string) => image.replace(/@sha256:[a-f0-9]+$/, '')
 .hg-pfd {
   --tone: var(--hg-status-ready);
   display: grid;
+  align-self: start;
   align-content: start;
   gap: var(--hg-space-4);
   padding: var(--hg-space-5);
