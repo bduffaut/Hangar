@@ -474,6 +474,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   stroke-width: 1.7;
   stroke-linecap: round;
   pointer-events: none;
+  /* Above the input, whose blur makes it a layer of its own. */
+  z-index: 1;
 }
 .hg-search kbd {
   position: absolute;
