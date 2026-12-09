@@ -51,6 +51,12 @@ function target(): Point {
   return { x: point.x - w * anchor.x, y: point.y - h * anchor.y }
 }
 
+/** Names on the chart: every app's at home, only its own on an app's page, none elsewhere. */
+function labelsFor(): string {
+  if (props.focus === '@home') return 'all'
+  return props.focus ?? 'none'
+}
+
 function colors() {
   const scheme = isDark.value ? 'dark' : 'light'
   const p = palettes[scheme]
@@ -113,6 +119,7 @@ function onMotionChange() {
 onMounted(() => {
   renderer = new ChartRenderer(canvas.value!)
   renderer.setWaypoints(waypoints)
+  renderer.setLabels(labelsFor())
   renderer.setColors(colors())
   renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio)
   cam = target()
@@ -135,6 +142,7 @@ onBeforeUnmount(() => {
 watch(
   () => [props.station, props.focus],
   () => {
+    renderer?.setLabels(labelsFor())
     const next = target()
     if (reducedMotion.matches) {
       pan = null

@@ -286,6 +286,15 @@ export class ChartRenderer {
     this.bake()
   }
 
+  /**
+   * Which waypoints are named: all of them on the home page, only the app's own on its page, none
+   * elsewhere, where faint names would sit under the page's own text.
+   */
+  private labels: 'all' | 'none' | string = 'all'
+  setLabels(labels: 'all' | 'none' | string) {
+    this.labels = labels
+  }
+
   setWaypoints(waypoints: Waypoint[]) {
     this.waypoints = waypoints
     this.courses = waypoints.map((wp) => ({
@@ -413,7 +422,7 @@ export class ChartRenderer {
         ctx.strokeStyle = rgba(color, Math.min(1, strength * 1.6))
         ctx.lineWidth = 1.25
         ctx.stroke()
-        if (wp.label) {
+        if (wp.label && (this.labels === 'all' || this.labels === wp.name)) {
           ctx.fillStyle = rgba(colors.label, wp.active ? 0.8 : 0.45)
           ctx.fillText(wp.name, x + 9, y)
         }

@@ -202,7 +202,9 @@ describe('interrupting builds', () => {
 
     docker('kill', 'hangar-core')
     docker('start', 'hangar-core')
-    const done = await h.waitForEnd(deployment, 120_000)
+    // A cold restart of the dev container (watcher, migrations, recovery) can take over two
+    // minutes on a shared CI runner.
+    const done = await h.waitForEnd(deployment, 240_000)
 
     expect(done.status).toBe('failed')
     expect(done.failureCode).toBe('interrupted')

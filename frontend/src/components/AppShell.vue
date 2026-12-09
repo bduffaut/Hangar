@@ -22,10 +22,9 @@ const projects = useProjectsStore()
 const showStart = computed(() => projects.loaded && projects.projects.length === 0)
 const router = useRouter()
 const route = useRoute()
-/** Project and deployment pages belong under Overview in the navigation. */
-const inProjects = computed(() =>
-  ['project', 'deployment', 'new-project'].includes(String(route.name)),
-)
+/** Project and deployment pages belong under Overview; a new project is started from Publish. */
+const inProjects = computed(() => ['project', 'deployment'].includes(String(route.name)))
+const inPublish = computed(() => route.name === 'new-project')
 const theme = useTheme()
 
 interface NavItem {
@@ -39,7 +38,13 @@ interface NavItem {
 const nav = computed<NavItem[]>(() =>
   [
     { to: 'home', label: navCopy.overview, icon: 'home', section: inProjects.value } as NavItem,
-    { to: 'publish', label: navCopy.publish, icon: 'upload', tour: 'publish' } as NavItem,
+    {
+      to: 'publish',
+      label: navCopy.publish,
+      icon: 'upload',
+      tour: 'publish',
+      section: inPublish.value,
+    } as NavItem,
     { to: 'apps', label: navCopy.apps, icon: 'grid' } as NavItem,
     showStart.value && ({ to: 'start', label: navCopy.getStarted, icon: 'flag' } as NavItem),
     session.isAdmin && ({ to: 'users', label: navCopy.users, icon: 'people' } as NavItem),
