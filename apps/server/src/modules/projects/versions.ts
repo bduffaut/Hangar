@@ -1,4 +1,10 @@
-import { imageRepository, imageTag, newerVersion } from '@hangar/shared'
+import {
+  type CatalogApp,
+  imageRepository,
+  imageTag,
+  newerVersion,
+  releaseVersions,
+} from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
 import { listTags } from '../../platform/registry.ts'
 import type { Project } from './repo.ts'
@@ -54,5 +60,29 @@ export async function appVersion(ctx: Ctx, project: Project): Promise<AppVersion
     current,
     newest: entry.tags ? newerVersion(current, entry.tags) : null,
     checkedAt: entry.tags ? new Date(entry.at).toISOString() : null,
+  }
+}
+
+export interface CatalogVersions {
+  current: string | null
+  versions: string[]
+  checkedAt: string | null
+}
+
+/**
+ * The versions a catalog app can be installed at (D60): the template's own, and the releases of
+ * its image in the same style, newest first. A registry that cannot be read leaves only its own.
+ */
+export async function catalogVersions(ctx: Ctx, template: CatalogApp): Promise<CatalogVersions> {
+  const current = imageTag(template.image)
+  if (!current) return { current, versions: [], checkedAt: null }
+  const entry = await tagsOf(ctx, imageRepository(template.image))
+  if (!entry.tags) return { current, versions: [current], checkedAt: null }
+  const versions = releaseVersions(current, [...entry.tags, current])
+  return {
+    current,
+    // A tag in another style (`2024.10.22-7ca5933`) has no releases to list beside it.
+    versions: versions.length ? versions : [current],
+    checkedAt: new Date(entry.at).toISOString(),
   }
 }

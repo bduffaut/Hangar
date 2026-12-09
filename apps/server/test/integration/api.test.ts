@@ -7,7 +7,7 @@ import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import pg from 'pg'
-import { catalogApp, contract, streams } from '@hangar/shared'
+import { catalogApp, contract, imageRepository, imageTag, streams } from '@hangar/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
@@ -17,6 +17,7 @@ import { createLogger } from '../../src/logger.ts'
 import { refreshAddresses } from '../../src/modules/addresses/service.ts'
 import { issueSetupCode } from '../../src/modules/auth/service.ts'
 import { insertQueuedDeployment } from '../../src/modules/deployments/repo.ts'
+import { getEnv } from '../../src/modules/env-vars/service.ts'
 import { getProject } from '../../src/modules/projects/repo.ts'
 import { getSettings, setSettings } from '../../src/modules/settings/repo.ts'
 import { getGithubToken, TUNNEL_TOKEN_AAD } from '../../src/modules/settings/secrets.ts'
@@ -1215,6 +1216,61 @@ describe('accounts', () => {
       expect(
         (await admin('DELETE', `/api/projects/${jellyfin.json().id}?data=delete`)).status,
       ).toBe(200)
+    })
+
+    it('lets the installer pick a version of the same image and add env vars (D60)', async () => {
+      const install = (body: object) =>
+        asMember('POST', '/api/catalog/uptime-kuma/install', {
+          name: 'opt-kuma',
+          deploy: false,
+          ...body,
+        })
+      const repo = imageRepository(catalogApp('uptime-kuma')!.image)
+      // A version is a tag of the template's own image; anything else is refused before install.
+      for (const version of ['evil/image:1', '1.0@sha256:abc', '../x', 'a b']) {
+        expect((await install({ version })).status).toBe(400)
+      }
+      // Secrets and Hangar's own variables are not the installer's to set.
+      const secret = await asMember('POST', '/api/catalog/code-server/install', {
+        name: 'opt-code',
+        env: { PASSWORD: 'hunter2' },
+        deploy: false,
+      })
+      expect(secret.status).toBe(400)
+      expect(secret.json().error.message).toContain('PASSWORD is set by Hangar')
+      expect((await install({ env: { PORT: '1' } })).status).toBe(400)
+      expect((await install({ env: { 'BAD-NAME': '1' } })).status).toBe(400)
+
+      const kuma = await install({ version: '2.5.11', env: { TZ: 'Europe/Paris' } })
+      expect(kuma.status).toBe(200)
+      expect(kuma.json().image).toBe(`${repo}:2.5.11`)
+      const id = kuma.json().id as string
+      expect(await needsAdmin(ctx, (await getProject(ctx.db, id))!)).toBe(false)
+      expect(await getEnv(ctx, id)).toEqual({ TZ: 'Europe/Paris' })
+      expect((await asMember('DELETE', `/api/projects/${id}?data=delete`)).status).toBe(200)
+
+      // The template's own version keeps its pinned digest; its values may be changed, and the
+      // installer's text is taken as written, never filled from the secrets.
+      const umami = await admin('POST', '/api/catalog/umami/install', {
+        name: 'opt-umami',
+        version: imageTag(catalogApp('umami')!.image),
+        env: { PRIVATE_MODE: '0', NOTE: '${UMAMI_DBPASS}' },
+        deploy: false,
+      })
+      expect(umami.status).toBe(200)
+      expect(umami.json().image).toBe(catalogApp('umami')!.image)
+      const env = await getEnv(ctx, umami.json().id)
+      expect(env).toMatchObject({ PRIVATE_MODE: '0', NOTE: '${UMAMI_DBPASS}' })
+      expect(env.DATABASE_URL).toContain(env.UMAMI_DBPASS)
+      expect((await admin('DELETE', `/api/projects/${umami.json().id}?data=delete`)).status).toBe(
+        200,
+      )
+
+      // The versions on offer: the template's own at least, read from its registry.
+      const versions = await asMember('GET', '/api/catalog/uptime-kuma/versions')
+      expect(versions.status).toBe(200)
+      expect(versions.json().versions).toContain(versions.json().current)
+      expect((await asMember('GET', '/api/catalog/nope/versions')).status).toBe(404)
     })
 
     it.skipIf(desktop)('checks a library folder on paper and on the computer', async () => {

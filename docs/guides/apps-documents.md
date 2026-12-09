@@ -1,6 +1,6 @@
 # Documents and files
 
-Three apps keep paper and files on the Hangar computer:
+Five apps keep paper and files on the Hangar computer:
 
 - **Paperless-ngx** reads every letter, bill, and receipt you give it, recognizes the text, and
   files it so a search finds it later.
@@ -8,8 +8,11 @@ Three apps keep paper and files on the Hangar computer:
   folders, and share a link to a file.
 - **Syncthing** keeps folders identical across your computers and phone, with this computer as
   the copy that is always on.
+- **Nextcloud** is your own Google Drive: files synced with your phone and computer, sharing
+  links, a calendar, and contacts.
+- **Stirling-PDF** merges, splits, signs, compresses, and converts PDFs, on this computer.
 
-Every account can install Paperless-ngx and File Browser. Syncthing syncs through a port of the
+Every account can install all of them except Syncthing. Syncthing syncs through a port of the
 computer, so an admin installs it.
 
 ## Paperless-ngx
@@ -91,3 +94,27 @@ laptop and phone stay in sync even when they are never on at the same time.
 4. Share a folder from either side and accept it on the other.
 
 Synced folders live in the app's `data` storage, under `/var/syncthing`.
+
+## Nextcloud
+
+Nextcloud runs as three parts (the app, a database, and a cache), which Hangar installs and
+updates together.
+
+1. Open **Apps**, pick **Nextcloud**, and install it. Its admin account is made while it
+   installs, so nobody can claim it first; the first start takes a minute or two.
+2. Find the admin password under the app's **Environment** tab (`NEXTCLOUD_ADMIN_PASSWORD`),
+   open the app, and sign in as `admin`.
+3. Under **Accounts**, make an account for each person, and use those day to day.
+4. Install the Nextcloud app on your phone and computer and sign in with the app's address.
+
+Your files are kept in the app's `data` storage, which an admin can put on a bigger drive while
+installing (see [Keep big data on another drive](apps.md#keep-big-data-on-another-drive)).
+
+## Stirling-PDF
+
+1. Open **Apps**, pick **Stirling-PDF**, and install it. It is a large download, about 1.5 GB.
+2. Find its password under the app's **Environment** tab (`SECURITY_INITIALLOGIN_PASSWORD`),
+   open the app, and sign in as `admin`.
+3. Pick a tool, drop a PDF on the page, and download the result.
+
+Files are worked on by the Hangar computer and are not kept afterwards.

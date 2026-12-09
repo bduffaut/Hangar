@@ -46,6 +46,7 @@ const ORDER = [
   'apps-passwords',
   'apps-documents',
   'apps-home',
+  'apps-notes',
   'apps-adblock',
   'apps-smart-home',
   'apps-games',

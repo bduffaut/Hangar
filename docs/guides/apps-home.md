@@ -6,8 +6,10 @@ Small apps for the household:
 - **Uptime Kuma** checks your sites and apps every minute and tells you when one goes down.
 - **ntfy** sends notifications to your phone from scripts, apps, and other servers.
 - **Actual Budget** keeps a household budget, synced between your devices.
+- **Grafana** draws charts and dashboards from the numbers you collect.
 
-Every account can install all of them. To block ads on every device, see
+Every account can install all of them. Notes, bookmarks, news, and an inventory of your things
+have a guide of their own: [Notes, bookmarks, and reading](apps-notes.md). To block ads on every device, see
 [Ad blocking for all your devices](apps-adblock.md).
 
 ## Mealie
@@ -82,3 +84,13 @@ devices; before giving it a public address, set up its
 
 On your phone, open the app's address in the browser and add it to the home screen. Your budgets
 are kept in the app's `data` storage.
+
+## Grafana
+
+1. Open **Apps**, pick **Grafana**, and install it. Its admin account is made while it installs.
+2. Find the password under the app's **Environment** tab (`GF_SECURITY_ADMIN_PASSWORD`), open
+   the app, and sign in as `admin`.
+3. Add a data source under **Connections** (Prometheus, InfluxDB, a database), then build a
+   dashboard or import one from [grafana.com/dashboards](https://grafana.com/grafana/dashboards/).
+
+Dashboards and settings are kept in the app's `data` storage.
