@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { demoCopy } from '@hangar/shared'
 import { computed } from 'vue'
+import { useTour } from '../composables/useTour.ts'
 import { signUpPrompt } from '../demo/mode.ts'
 import { BaseButton, BaseDialog } from '../ui/index.ts'
 
@@ -18,6 +19,18 @@ const lede = computed(() => {
   return demoCopy.promptAction((reason && demoCopy.actions[reason]) ?? demoCopy.fallbackAction)
 })
 const install = { name: 'docs', params: { slug: 'install' } }
+
+// The tour can be picked up where it was left, or started again once read.
+const tour = useTour()
+const tourLabel = computed(() =>
+  tour.resumeAt.value === null
+    ? demoCopy.tourRestart
+    : demoCopy.tourResume(tour.resumeAt.value + 1, tour.steps.length),
+)
+function openTour() {
+  if (tour.resumeAt.value === null) tour.start()
+  else tour.resume()
+}
 const how = { name: 'docs', params: { slug: 'how-it-works' } }
 </script>
 
@@ -28,6 +41,15 @@ const how = { name: 'docs', params: { slug: 'how-it-works' } }
       ><span class="hg-demo-short">{{ demoCopy.bannerShort }}</span>
     </p>
     <div class="hg-demo-strip-actions">
+      <BaseButton
+        v-if="tour.step.value === null"
+        size="sm"
+        variant="ghost"
+        icon="play"
+        class="hg-demo-tour"
+        :label="tourLabel"
+        @click="openTour"
+      />
       <RouterLink v-slot="{ navigate }" :to="install" custom>
         <BaseButton size="sm" variant="primary" :label="demoCopy.bannerAction" @click="navigate" />
       </RouterLink>
@@ -85,12 +107,15 @@ const how = { name: 'docs', params: { slug: 'how-it-works' } }
   justify-content: center;
   gap: var(--hg-space-2) var(--hg-space-4);
   padding: var(--hg-space-2) var(--hg-space-4);
-  background: color-mix(in srgb, var(--hg-accent-fill) 14%, var(--hg-canvas));
-  border-bottom: 1px solid color-mix(in srgb, var(--hg-accent-fill) 35%, var(--hg-line));
-  font-size: 0.875rem;
+  background: color-mix(in srgb, var(--hg-accent-fill) 16%, var(--hg-glass));
+  border-bottom: 1px solid color-mix(in srgb, var(--hg-accent-fill) 35%, var(--hg-glass-edge));
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  font-size: var(--hg-size-sm);
 }
 .hg-demo-strip p {
   margin: 0;
+  max-width: none;
 }
 .hg-demo-short {
   display: none;
@@ -106,8 +131,16 @@ const how = { name: 'docs', params: { slug: 'how-it-works' } }
     padding: var(--hg-space-2) var(--hg-space-3);
   }
   .hg-demo-long,
-  .hg-demo-strip-actions :deep(.p-button-text) {
+  .hg-demo-strip-actions :deep(.p-button-text:not(.hg-demo-tour)) {
     display: none;
+  }
+  /* The tour button keeps only its icon; its name stays for screen readers. */
+  .hg-demo-tour :deep(.p-button-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
   }
   .hg-demo-short {
     display: inline;

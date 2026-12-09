@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { legalCopy } from '@hangar/shared'
-import BrandMark from '../brand/BrandMark.vue'
+import SiteBar from '../components/site/SiteBar.vue'
+import SiteFooter from '../components/site/SiteFooter.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 
 // The site's privacy page: public, plain, and the same for every visitor.
@@ -10,58 +11,65 @@ useDocumentTitle(doc.title)
 
 <template>
   <div class="hg-legal">
-    <header class="hg-legal-bar">
-      <RouterLink :to="{ name: 'welcome' }" aria-label="Hangar home"><BrandMark /></RouterLink>
-    </header>
+    <SiteBar />
     <main class="hg-legal-main">
-      <h1>{{ doc.title }}</h1>
-      <p class="hg-muted">{{ legalCopy.updated }}</p>
-      <section v-for="section in doc.sections" :key="section.heading">
-        <h2>{{ section.heading }}</h2>
-        <p>{{ section.body }}</p>
-      </section>
-      <RouterLink :to="{ name: 'welcome' }">{{ legalCopy.back }}</RouterLink>
+      <header class="hg-legal-head">
+        <h1 class="hg-display">{{ doc.title }}</h1>
+        <p>{{ legalCopy.updated }}</p>
+      </header>
+      <div class="hg-legal-body hg-glass is-solid">
+        <section v-for="section in doc.sections" :key="section.heading">
+          <h2>{{ section.heading }}</h2>
+          <p>{{ section.body }}</p>
+        </section>
+      </div>
+      <RouterLink :to="{ name: 'welcome' }" class="hg-legal-back">{{ legalCopy.back }}</RouterLink>
     </main>
+    <SiteFooter />
   </div>
 </template>
 
 <style scoped>
 .hg-legal {
+  --hg-site-gutter: clamp(1rem, 4vw, 3.5rem);
   min-height: 100dvh;
-}
-.hg-legal-bar,
-.hg-legal-main {
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: 0 var(--hg-space-5);
-}
-.hg-legal-bar {
   display: flex;
-  align-items: center;
-  height: 4rem;
+  flex-direction: column;
 }
 .hg-legal-main {
+  flex: 1;
   display: grid;
-  gap: var(--hg-space-4);
-  padding-top: var(--hg-space-6);
-  padding-bottom: var(--hg-space-6);
-  line-height: 1.65;
+  align-content: start;
+  gap: var(--hg-space-6);
+  width: 100%;
+  max-width: calc(46rem + 2 * var(--hg-site-gutter));
+  margin: 0 auto;
+  padding: clamp(2.5rem, 8vh, 5rem) var(--hg-site-gutter) 5rem;
 }
-.hg-legal-main h1 {
-  font-size: var(--hg-size-xxl);
-  letter-spacing: -0.03em;
+.hg-legal-head {
+  display: grid;
+  gap: var(--hg-space-3);
 }
-.hg-legal-main h2 {
-  font-size: var(--hg-size-md);
+.hg-legal-head p {
+  color: var(--hg-ink-muted);
+  font-size: var(--hg-size-sm);
+}
+.hg-legal-body {
+  display: grid;
+  gap: var(--hg-space-6);
+  padding: clamp(1.5rem, 4vw, 3rem);
+  line-height: 1.75;
+}
+.hg-legal-body h2 {
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-lg);
   margin-bottom: var(--hg-space-2);
 }
-.hg-legal-main p {
-  margin: 0;
-}
-@media (max-width: 36rem) {
-  .hg-legal-bar,
-  .hg-legal-main {
-    padding: 0 var(--hg-space-4);
-  }
+.hg-legal-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 </style>

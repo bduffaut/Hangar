@@ -1,123 +1,253 @@
 <script setup lang="ts">
-import { landingCopy } from '@hangar/shared'
-import BrandMark from '../brand/BrandMark.vue'
+import { CATALOG, type DeploymentStatus, landingCopy } from '@hangar/shared'
+import BarSpark from '../components/BarSpark.vue'
 import InstallCommand from '../components/InstallCommand.vue'
+import DeployReplay from '../components/site/DeployReplay.vue'
+import SiteBar from '../components/site/SiteBar.vue'
+import SiteFooter from '../components/site/SiteFooter.vue'
+import StatusBadge from '../components/StatusBadge.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { BaseButton, BaseIcon } from '../ui/index.ts'
 
-// The public site's front door: what Hangar does, how to get it, and what runs where. Nothing
-// here talks to a server; the tour runs in the browser with sample data.
+// The public site's front door. The page reads as a route down the chart: the hero's deploy
+// flying live, then one waypoint per thing Hangar does, then how to get it. Nothing here talks to
+// a server; the tour runs in the browser with sample data.
 useDocumentTitle('Hangar: deploy from GitHub to a computer you own')
 const install = { name: 'docs', params: { slug: 'install' } }
 const tour = { name: 'home' }
+const f = landingCopy.features
+
+/** A few of the catalog's apps, by name, in the catalog's own words. */
+const SHOWN = [
+  'jellyfin',
+  'immich',
+  'vaultwarden',
+  'home-assistant',
+  'paperless-ngx',
+  'adguard-home',
+  'mealie',
+  'minecraft',
+]
+const apps = SHOWN.map((id) => CATALOG.find((app) => app.id === id)).filter(
+  (app): app is (typeof CATALOG)[number] => Boolean(app),
+)
+
+const deploys: {
+  n: number
+  commit: string
+  status: DeploymentStatus
+  took: string
+  when: string
+}[] = [
+  { n: 48, commit: 'Add the new case study', status: 'ready', took: '41 s', when: '2 min ago' },
+  {
+    n: 47,
+    commit: 'Tighten spacing on small screens',
+    status: 'ready',
+    took: '38 s',
+    when: 'yesterday',
+  },
+  { n: 46, commit: 'Swap the hero photo', status: 'failed', took: '12 s', when: '2 days ago' },
+  { n: 45, commit: 'Fix the contact form link', status: 'ready', took: '44 s', when: '3 days ago' },
+]
+const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 165]
 </script>
 
 <template>
-  <div class="hg-landing">
-    <header class="hg-landing-bar">
-      <BrandMark />
-      <nav class="hg-landing-links" aria-label="Site">
-        <RouterLink :to="{ name: 'docs' }">{{ landingCopy.docs }}</RouterLink>
-        <a href="https://github.com/bduffaut/Hangar" rel="noopener">GitHub</a>
-      </nav>
-    </header>
+  <div class="hg-site">
+    <a class="hg-skip" href="#main">Skip to content</a>
+    <SiteBar />
 
-    <main class="hg-landing-main">
+    <main id="main" class="hg-landing" tabindex="-1">
       <section class="hg-hero" aria-labelledby="hero-title">
         <div class="hg-hero-text">
-          <h1 id="hero-title">{{ landingCopy.title }}</h1>
+          <h1 id="hero-title" class="hg-display is-hero">{{ landingCopy.title }}</h1>
           <p class="hg-hero-lede">{{ landingCopy.lede }}</p>
-          <div class="hg-hero-actions">
+          <div class="hg-actions">
             <RouterLink v-slot="{ navigate }" :to="install" custom>
               <BaseButton
                 variant="primary"
                 icon="download"
                 :label="landingCopy.install"
-                class="hg-hero-cta"
                 @click="navigate"
               />
             </RouterLink>
             <RouterLink v-slot="{ navigate }" :to="tour" custom>
-              <BaseButton
-                icon="play"
-                :label="landingCopy.tour"
-                class="hg-hero-cta"
-                @click="navigate"
-              />
+              <BaseButton icon="play" :label="landingCopy.tour" @click="navigate" />
             </RouterLink>
           </div>
-          <p class="hg-muted hg-hero-note">{{ landingCopy.tourNote }}</p>
+          <p class="hg-hero-note">{{ landingCopy.tourNote }}</p>
         </div>
-
-        <!-- One deploy, as the dashboard shows it: the only animation on the page. -->
-        <figure class="hg-plan hg-notched" aria-label="An example deploy">
-          <figcaption class="hg-plan-head">
-            <span class="hg-live-dot" aria-hidden="true" />
-            <span class="hg-plan-name">{{ landingCopy.flightPlan }}</span>
-          </figcaption>
-          <ol class="hg-plan-rows">
-            <li v-for="(row, i) in landingCopy.plan" :key="row.label" :style="{ '--i': i }">
-              <span class="hg-plan-label">{{ row.label }}</span>
-              <span class="hg-plan-value">{{ row.value }}</span>
-            </li>
-            <li class="hg-plan-status" :style="{ '--i': landingCopy.plan.length }">
-              <span class="hg-plan-label">Status</span>
-              <span class="hg-plan-live"
-                ><BaseIcon name="check" :size="14" /> {{ landingCopy.planStatus }}</span
-              >
-            </li>
-          </ol>
-          <div class="hg-plan-bars" aria-hidden="true">
-            <span
-              v-for="n in 28"
-              :key="n"
-              :style="{ height: `${18 + ((n * 37) % 64)}%`, '--i': n }"
-              :class="{ 'is-fail': n === 9, 'is-now': n === 28 }"
-            />
-          </div>
-        </figure>
-
-        <div class="hg-launch">
-          <p class="hg-launch-label">{{ landingCopy.commandLabel }}</p>
-          <InstallCommand />
-          <p class="hg-muted hg-launch-note">
-            {{ landingCopy.commandNote }}
-            <RouterLink :to="install">{{ landingCopy.commandGuide }}</RouterLink>
-          </p>
-        </div>
+        <DeployReplay class="hg-hero-replay" />
       </section>
 
-      <section class="hg-route" aria-labelledby="route-title">
-        <h2 id="route-title">{{ landingCopy.stepsTitle }}</h2>
-        <ol class="hg-route-steps">
+      <section class="hg-command" aria-label="Install command">
+        <p class="hg-command-label">{{ landingCopy.commandLabel }}</p>
+        <InstallCommand />
+        <p class="hg-command-note">
+          {{ landingCopy.commandNote }}
+          <RouterLink :to="install">{{ landingCopy.commandGuide }}</RouterLink>
+        </p>
+      </section>
+
+      <!-- The route: each thing Hangar does is a waypoint on one course line down the page. -->
+      <div class="hg-route">
+        <section class="hg-leg hg-leg-push" aria-labelledby="push-title">
+          <div class="hg-leg-text">
+            <h2 id="push-title">{{ f.push.title }}</h2>
+            <p>{{ f.push.body }}</p>
+            <ul class="hg-points">
+              <li v-for="point in f.push.points" :key="point">{{ point }}</li>
+            </ul>
+          </div>
+          <div class="hg-deploys hg-glass" role="group" :aria-label="f.push.history">
+            <p class="hg-instrument-title">{{ f.push.history }}</p>
+            <ol>
+              <li v-for="d in deploys" :key="d.n">
+                <span class="hg-deploys-n">#{{ d.n }}</span>
+                <span class="hg-deploys-commit">{{ d.commit }}</span>
+                <StatusBadge :status="d.status" size="sm" />
+                <span class="hg-deploys-when">{{ d.took }}, {{ d.when }}</span>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="hg-leg hg-leg-catalog" aria-labelledby="catalog-title">
+          <div class="hg-leg-text">
+            <h2 id="catalog-title">{{ f.catalog.title }}</h2>
+            <p>{{ f.catalog.body }}</p>
+            <p class="hg-leg-more">{{ f.catalog.more(CATALOG.length) }}</p>
+          </div>
+          <ul class="hg-catalog">
+            <li v-for="app in apps" :key="app.id">
+              <span class="hg-catalog-mark" aria-hidden="true">{{ app.name[0] }}</span>
+              <span class="hg-catalog-name">{{ app.name }}</span>
+              <span class="hg-catalog-summary">{{ app.summary }}</span>
+            </li>
+          </ul>
+        </section>
+
+        <section class="hg-leg hg-leg-storage" aria-labelledby="storage-title">
+          <div class="hg-leg-text">
+            <h2 id="storage-title">{{ f.storage.title }}</h2>
+            <p>{{ f.storage.body }}</p>
+          </div>
+          <dl class="hg-folders">
+            <div v-for="folder in f.storage.folders" :key="folder.name">
+              <dt><BaseIcon name="folder" :size="16" />{{ folder.name }}</dt>
+              <dd>
+                <code>{{ folder.path }}</code>
+                <span>{{ folder.note }}</span>
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="hg-leg hg-leg-reach" aria-labelledby="reach-title">
+          <div class="hg-leg-text">
+            <h2 id="reach-title">{{ f.reach.title }}</h2>
+            <p>{{ f.reach.body }}</p>
+          </div>
+          <!-- Two airspaces: the private one between your devices, the public one you open. -->
+          <figure class="hg-reach" :aria-label="f.reach.title">
+            <div class="hg-reach-station">
+              <BaseIcon name="monitor" :size="22" />
+              <span>{{ f.reach.you }}</span>
+            </div>
+            <div class="hg-reach-link is-private">
+              <span class="hg-reach-line" aria-hidden="true" />
+              <span class="hg-reach-name">{{ f.reach.tailscale }}</span>
+              <span class="hg-reach-note">{{ f.reach.tailscaleNote }}</span>
+              <code>{{ f.reach.privateAddress }}</code>
+            </div>
+            <div class="hg-reach-station is-home">
+              <BaseIcon name="server" :size="22" />
+              <span>{{ f.reach.computer }}</span>
+            </div>
+            <div class="hg-reach-link is-public">
+              <span class="hg-reach-line" aria-hidden="true" />
+              <span class="hg-reach-name">{{ f.reach.cloudflare }}</span>
+              <span class="hg-reach-note">{{ f.reach.cloudflareNote }}</span>
+              <code>{{ f.reach.publicAddress }}</code>
+            </div>
+            <div class="hg-reach-station">
+              <BaseIcon name="globe" :size="22" />
+              <span>{{ f.reach.world }}</span>
+            </div>
+          </figure>
+        </section>
+
+        <section class="hg-leg hg-leg-visitors" aria-labelledby="visitors-title">
+          <div class="hg-leg-text">
+            <h2 id="visitors-title">{{ f.visitors.title }}</h2>
+            <p>{{ f.visitors.body }}</p>
+          </div>
+          <div class="hg-visits hg-glass" role="group" :aria-label="f.visitors.reading">
+            <p class="hg-instrument-title">{{ f.visitors.reading }}</p>
+            <div class="hg-visits-reading">
+              <span class="hg-reading">{{ f.visitors.total }}</span>
+              <BarSpark :values="visits" :bars="14" class="hg-visits-spark" />
+            </div>
+            <ol class="hg-visits-pages">
+              <li v-for="page in f.visitors.pages" :key="page.path">
+                <code>{{ page.path }}</code>
+                <span>{{ page.count }}</span>
+              </li>
+            </ol>
+            <p class="hg-visits-from">{{ f.visitors.from }}</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="hg-start" aria-labelledby="start-title">
+        <div class="hg-start-head">
+          <h2 id="start-title" class="hg-display">{{ landingCopy.stepsTitle }}</h2>
+          <p>{{ landingCopy.stepsIntro }}</p>
+        </div>
+        <ol class="hg-steps">
           <li v-for="(step, i) in landingCopy.steps" :key="step.title">
-            <span class="hg-route-mark" aria-hidden="true">{{ i + 1 }}</span>
+            <span class="hg-step-mark" aria-hidden="true">{{ i + 1 }}</span>
             <h3>{{ step.title }}</h3>
-            <p class="hg-muted">{{ step.body }}</p>
+            <p>{{ step.body }}</p>
           </li>
         </ol>
-      </section>
-
-      <section class="hg-where" aria-labelledby="where-title">
-        <h2 id="where-title">{{ landingCopy.whereTitle }}</h2>
-        <div class="hg-where-map">
-          <article v-for="place in landingCopy.where" :key="place.name" class="hg-where-node">
-            <h3>{{ place.name }}</h3>
-            <p class="hg-muted">{{ place.body }}</p>
-          </article>
-        </div>
-        <div class="hg-needs">
-          <h3>{{ landingCopy.needsTitle }}</h3>
-          <ul>
-            <li v-for="need in landingCopy.needs" :key="need">{{ need }}</li>
-          </ul>
+        <div class="hg-start-foot">
+          <div class="hg-start-command">
+            <InstallCommand />
+          </div>
+          <div class="hg-start-go">
+            <p>{{ landingCopy.closerNote }}</p>
+            <div class="hg-actions">
+              <RouterLink v-slot="{ navigate }" :to="install" custom>
+                <BaseButton
+                  variant="primary"
+                  icon="download"
+                  :label="landingCopy.install"
+                  @click="navigate"
+                />
+              </RouterLink>
+              <RouterLink v-slot="{ navigate }" :to="tour" custom>
+                <BaseButton icon="play" :label="landingCopy.tour" @click="navigate" />
+              </RouterLink>
+            </div>
+          </div>
+          <div class="hg-needs">
+            <h3>{{ landingCopy.needsTitle }}</h3>
+            <dl class="hg-readout">
+              <template v-for="need in landingCopy.needs" :key="need.label">
+                <dt>{{ need.label }}</dt>
+                <dd>{{ need.value }}</dd>
+              </template>
+            </dl>
+          </div>
         </div>
       </section>
 
       <section class="hg-faq" aria-labelledby="faq-title">
         <div class="hg-faq-intro">
-          <h2 id="faq-title">{{ landingCopy.faqTitle }}</h2>
-          <p class="hg-muted">
+          <h2 id="faq-title" class="hg-display">{{ landingCopy.faqTitle }}</h2>
+          <p>
             {{ landingCopy.faqMore }}
             <RouterLink :to="{ name: 'docs' }">{{ landingCopy.faqGuides }}</RouterLink>
           </p>
@@ -132,256 +262,466 @@ const tour = { name: 'home' }
           </details>
         </div>
       </section>
-
-      <section class="hg-closer" aria-label="Get started">
-        <p class="hg-closer-line">{{ landingCopy.free }}</p>
-        <div class="hg-hero-actions">
-          <RouterLink v-slot="{ navigate }" :to="install" custom>
-            <BaseButton
-              variant="primary"
-              icon="download"
-              :label="landingCopy.install"
-              @click="navigate"
-            />
-          </RouterLink>
-          <RouterLink v-slot="{ navigate }" :to="tour" custom>
-            <BaseButton icon="play" :label="landingCopy.tour" @click="navigate" />
-          </RouterLink>
-        </div>
-      </section>
     </main>
 
-    <footer class="hg-landing-foot">
-      <a href="https://github.com/bduffaut/Hangar" rel="noopener"
-        ><BaseIcon name="github" :size="16" /> {{ landingCopy.source }}</a
-      >
-      <nav class="hg-landing-links" aria-label="About this site">
-        <RouterLink :to="{ name: 'docs' }">{{ landingCopy.docs }}</RouterLink>
-        <RouterLink :to="{ name: 'privacy' }">{{ landingCopy.privacy }}</RouterLink>
-      </nav>
-    </footer>
+    <SiteFooter />
   </div>
 </template>
 
 <style scoped>
-.hg-landing {
+.hg-site {
+  --hg-site-gutter: clamp(1rem, 4vw, 3.5rem);
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
-.hg-landing-bar,
-.hg-landing-main,
-.hg-landing-foot {
-  width: 100%;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding-left: var(--hg-space-5);
-  padding-right: var(--hg-space-5);
+.hg-skip {
+  position: absolute;
+  left: var(--hg-space-3);
+  top: -3rem;
+  z-index: 50;
+  padding: var(--hg-space-2) var(--hg-space-3);
+  background: var(--hg-accent-fill);
+  color: var(--hg-on-accent);
 }
-.hg-landing-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 4rem;
+.hg-skip:focus {
+  top: var(--hg-space-3);
 }
-.hg-landing-bar .hg-landing-links a {
-  font-size: var(--hg-size-sm);
-  color: var(--hg-ink-muted);
-  text-decoration: none;
-}
-.hg-landing-bar .hg-landing-links a:hover {
-  color: var(--hg-ink);
-}
-.hg-landing-signin {
-  font-size: var(--hg-size-sm);
-  color: var(--hg-ink-muted);
-  text-decoration: none;
-}
-.hg-landing-signin:hover {
-  color: var(--hg-ink);
-}
-.hg-landing-main {
+.hg-landing {
   flex: 1;
-  display: grid;
-  gap: 6rem;
-  padding-top: 4.5rem;
-  padding-bottom: 6rem;
+  width: 100%;
+  max-width: var(--hg-width-max);
+  margin: 0 auto;
+  padding: 0 var(--hg-site-gutter) 7rem;
+  outline: none;
 }
-
-/* Hero */
-.hg-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--hg-space-7) 4rem;
-}
-.hg-hero-text {
-  display: grid;
-  gap: var(--hg-space-5);
-}
-.hg-hero h1 {
-  font-size: clamp(2.3rem, 4.6vw, 3.6rem);
-  line-height: 1.04;
-  letter-spacing: -0.035em;
-  max-width: 14ch;
-}
-.hg-hero-lede {
-  font-size: var(--hg-size-md);
-  line-height: 1.6;
-  color: var(--hg-ink-muted);
-  max-width: 34rem;
-}
-.hg-hero-actions {
+.hg-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--hg-space-3);
 }
-.hg-hero-note {
+.hg-instrument-title {
   font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
 }
 
-/* The install command: the whole width under the hero, so it fits on one line. */
-.hg-launch {
-  grid-column: 1 / -1;
+/* Hero: the line and what it means on the left, the deploy flying on the right. */
+.hg-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--hg-space-7) clamp(2rem, 5vw, 5rem);
+  padding: clamp(3rem, 9vh, 6.5rem) 0 var(--hg-space-7);
+}
+.hg-hero-text {
+  display: grid;
+  gap: var(--hg-space-5);
+  justify-items: start;
+}
+.hg-hero h1 {
+  max-width: 14ch;
+}
+.hg-hero-lede {
+  font-size: var(--hg-size-md);
+  line-height: 1.65;
+  color: color-mix(in srgb, var(--hg-ink) 82%, var(--hg-ink-muted));
+  max-width: 34rem;
+}
+.hg-hero-note {
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+}
+.hg-hero-replay {
+  align-self: center;
+}
+
+/* The command: the whole width, so it fits on one line. */
+.hg-command {
   display: grid;
   gap: var(--hg-space-3);
   min-width: 0;
+  padding-bottom: clamp(4rem, 10vh, 7rem);
 }
-.hg-launch-label {
-  margin: 0;
+.hg-command-label {
   font-weight: var(--hg-weight-bold);
 }
-.hg-launch-note {
-  margin: 0;
-  max-width: none;
+.hg-command-note {
   font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+  max-width: none;
 }
 
-/* The flight plan */
-.hg-plan {
-  --hg-notch: 16px;
-  margin: 0;
-  background: var(--hg-panel);
-  border: 1px solid var(--hg-line);
+/*
+ * The route down the page: a dashed course line in the gutter, a waypoint at each section's
+ * heading, flown (solid magenta) above the section you are reading.
+ */
+.hg-route {
+  position: relative;
+  display: grid;
+  gap: clamp(5rem, 12vh, 8rem);
+  padding-left: 3.5rem;
+  padding-bottom: clamp(5rem, 12vh, 8rem);
 }
-.hg-plan-head {
+.hg-route::before {
+  content: '';
+  position: absolute;
+  left: 0.65rem;
+  top: 0.9rem;
+  bottom: 0;
+  border-left: 1.5px dashed color-mix(in srgb, var(--hg-accent) 50%, transparent);
+}
+.hg-leg {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--hg-space-6) clamp(2rem, 5vw, 5rem);
+  align-items: start;
+}
+/* The waypoint: a reporting point's diamond, on the course line, level with the heading. */
+.hg-leg::before {
+  content: '';
+  position: absolute;
+  left: calc(-3.5rem + 0.65rem - 6px);
+  top: 0.75rem;
+  width: 12px;
+  height: 12px;
+  background: var(--hg-canvas);
+  border: 2px solid var(--hg-accent);
+  transform: rotate(45deg);
+}
+.hg-leg-text {
+  display: grid;
+  gap: var(--hg-space-4);
+  align-content: start;
+}
+.hg-leg h2 {
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: clamp(var(--hg-size-xl), 1rem + 1.6vw, var(--hg-size-xxl));
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  max-width: 20ch;
+}
+.hg-leg p {
+  line-height: 1.7;
+  color: color-mix(in srgb, var(--hg-ink) 82%, var(--hg-ink-muted));
+  max-width: 34rem;
+}
+.hg-leg .hg-leg-more {
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+}
+.hg-points {
+  display: grid;
+  gap: var(--hg-space-3);
+  margin: var(--hg-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--hg-size-sm);
+  line-height: 1.55;
+}
+.hg-points li {
+  position: relative;
+  padding-left: 1.4rem;
+  max-width: 32rem;
+}
+.hg-points li::before {
+  content: '';
+  position: absolute;
+  left: 0.1rem;
+  top: 0.55em;
+  width: 0.55rem;
+  height: 2px;
+  background: var(--hg-accent);
+}
+
+/* Recent deploys: the project page's list, in miniature. */
+.hg-deploys {
+  display: grid;
+  gap: var(--hg-space-3);
+  padding: var(--hg-space-5);
+}
+.hg-deploys ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hg-deploys li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'n commit status'
+    'n when when';
+  align-items: center;
+  gap: 0.15rem var(--hg-space-3);
+  padding: var(--hg-space-3) 0;
+  border-top: 1px solid color-mix(in srgb, var(--hg-line) 70%, transparent);
+}
+.hg-deploys-n {
+  grid-area: n;
+  align-self: start;
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+}
+.hg-deploys-commit {
+  grid-area: commit;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hg-deploys li :deep(.hg-status) {
+  grid-area: status;
+  justify-self: end;
+}
+.hg-deploys-when {
+  grid-area: when;
+  font-size: var(--hg-size-xs);
+  color: var(--hg-ink-muted);
+}
+
+/* The catalog: a legend of apps, as a chart lists its symbols. */
+.hg-catalog {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--hg-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hg-catalog li {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  grid-template-areas:
+    'mark name'
+    'mark summary';
+  gap: 0.1rem var(--hg-space-3);
+  padding: var(--hg-space-4) 0;
+  border-top: 1px solid var(--hg-glass-edge);
+}
+.hg-catalog-mark {
+  grid-area: mark;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-bold);
+  font-size: var(--hg-size-md);
+  color: var(--hg-ink);
+  background: var(--hg-raised);
+  border: 1px solid var(--hg-glass-edge);
+  border-radius: var(--hg-radius-md);
+}
+.hg-catalog-name {
+  grid-area: name;
+  font-weight: var(--hg-weight-bold);
+}
+.hg-catalog-summary {
+  grid-area: summary;
+  font-size: var(--hg-size-sm);
+  line-height: 1.5;
+  color: var(--hg-ink-muted);
+}
+
+/* Folders: straight on the chart, like the notes beside a route. */
+.hg-folders {
+  display: grid;
+  margin: 0;
+}
+.hg-folders > div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: var(--hg-space-2) var(--hg-space-4);
+  padding: var(--hg-space-4) 0;
+  border-top: 1px solid var(--hg-glass-edge);
+}
+.hg-folders > div:last-child {
+  border-bottom: 1px solid var(--hg-glass-edge);
+}
+.hg-folders dt {
   display: flex;
   align-items: center;
   gap: var(--hg-space-2);
-  padding: var(--hg-space-3) var(--hg-space-4);
-  border-bottom: 1px solid var(--hg-line);
-  font-family: var(--hg-mono);
-  font-size: var(--hg-size-sm);
-}
-.hg-plan-rows {
-  list-style: none;
-  margin: 0;
-  padding: var(--hg-space-2) var(--hg-space-4);
-  position: relative;
-}
-/* The course line: drawn down the left edge as each leg of the deploy completes. */
-.hg-plan-rows::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: var(--hg-space-3);
-  bottom: var(--hg-space-3);
-  width: 2px;
-  background: var(--hg-accent);
-  transform-origin: top;
-  animation: hg-course 2.4s var(--hg-motion-easing) 0.3s both;
-}
-.hg-plan-rows li {
-  display: grid;
-  grid-template-columns: 6.5rem 1fr;
-  gap: var(--hg-space-3);
-  padding: var(--hg-space-3) 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--hg-line) 55%, transparent);
-  font-size: var(--hg-size-sm);
-  animation: hg-leg 0.45s var(--hg-motion-easing) both;
-  animation-delay: calc(0.3s + var(--i) * 0.45s);
-}
-.hg-plan-rows li:last-child {
-  border-bottom: 0;
-}
-.hg-plan-label {
-  color: var(--hg-ink-muted);
-}
-.hg-plan-value {
-  font-family: var(--hg-mono);
-}
-.hg-plan-live {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--hg-space-1);
-  color: var(--hg-status-ready);
   font-weight: var(--hg-weight-bold);
 }
-.hg-plan-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 3.25rem;
-  padding: var(--hg-space-3) var(--hg-space-4);
-  border-top: 1px solid var(--hg-line);
+.hg-folders dt :deep(.hg-icon) {
+  color: var(--hg-link);
 }
-.hg-plan-bars span {
-  flex: 1;
-  background: color-mix(in srgb, var(--hg-status-ready) 45%, transparent);
+.hg-folders dd {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  min-width: 0;
 }
-.hg-plan-bars span.is-fail {
-  background: color-mix(in srgb, var(--hg-status-failed) 70%, transparent);
+.hg-folders code {
+  font-size: var(--hg-size-sm);
+  overflow-wrap: anywhere;
 }
-.hg-plan-bars span.is-now {
-  background: var(--hg-accent);
-}
-@keyframes hg-course {
-  from {
-    transform: scaleY(0);
-  }
-}
-@keyframes hg-leg {
-  from {
-    opacity: 0.25;
-  }
+.hg-folders dd span {
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
 }
 
-/* The route: four legs, in order */
-.hg-route,
-.hg-where {
+/* Reach: the whole width, three stations and the two ways between them. */
+.hg-leg-reach {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hg-leg-reach .hg-leg-text p {
+  max-width: 46rem;
+}
+.hg-reach {
+  margin: var(--hg-space-4) 0 0;
   display: grid;
-  gap: var(--hg-space-6);
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: start;
 }
-.hg-route h2,
-.hg-where h2 {
-  font-size: var(--hg-size-xl);
-  letter-spacing: -0.02em;
+.hg-reach-station {
+  display: grid;
+  justify-items: center;
+  gap: var(--hg-space-2);
+  width: 9.5rem;
+  text-align: center;
+  font-size: var(--hg-size-sm);
+  font-weight: var(--hg-weight-bold);
 }
-.hg-route-steps {
+.hg-reach-station :deep(.hg-icon) {
+  box-sizing: content-box;
+  padding: 0.8rem;
+  color: var(--hg-ink);
+  background: var(--hg-glass);
+  border: 1px solid var(--hg-glass-edge);
+  border-radius: 50%;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.hg-reach-station.is-home :deep(.hg-icon) {
+  border-color: var(--hg-accent);
+  color: var(--hg-accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--hg-accent) 14%, transparent);
+}
+.hg-reach-link {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 3.6rem var(--hg-space-3) 0;
+  text-align: center;
+  min-width: 0;
+}
+.hg-reach-line {
+  position: absolute;
+  left: -1.5rem;
+  right: -1.5rem;
+  top: 1.45rem;
+  z-index: -1;
+  height: 0;
+}
+.hg-reach-link.is-private .hg-reach-line {
+  border-top: 2px dashed var(--hg-link);
+}
+.hg-reach-link.is-public .hg-reach-line {
+  border-top: 2px solid var(--hg-accent);
+}
+.hg-reach-name {
+  font-weight: var(--hg-weight-bold);
+}
+.hg-reach-link.is-private .hg-reach-name {
+  color: var(--hg-link);
+}
+.hg-reach-link.is-public .hg-reach-name {
+  color: var(--hg-accent);
+}
+.hg-reach-note {
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+}
+.hg-reach-link code {
+  margin-top: var(--hg-space-2);
+  padding: 0.2rem 0.5rem;
+  font-size: var(--hg-size-xs);
+  background: var(--hg-glass);
+  border: 1px solid var(--hg-glass-edge);
+  border-radius: var(--hg-radius-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Visitors */
+.hg-visits {
+  display: grid;
+  gap: var(--hg-space-4);
+  padding: var(--hg-space-5);
+}
+.hg-visits-reading {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--hg-space-5);
+}
+.hg-visits-reading .hg-reading {
+  font-size: var(--hg-size-xxxl);
+}
+.hg-visits-spark {
+  flex: 1;
+  height: 3rem;
+}
+.hg-visits-pages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hg-visits-pages li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--hg-space-4);
+  padding: var(--hg-space-2) 0;
+  border-top: 1px solid color-mix(in srgb, var(--hg-line) 70%, transparent);
+  font-size: var(--hg-size-sm);
+}
+.hg-visits-pages code {
+  font-size: var(--hg-size-sm);
+}
+.hg-visits .hg-visits-from {
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+}
+
+/* Getting started: four steps in order, then the command and what the computer needs. */
+.hg-start {
+  display: grid;
+  gap: var(--hg-space-7);
+  padding-bottom: clamp(5rem, 12vh, 8rem);
+}
+.hg-start-head {
+  display: grid;
+  gap: var(--hg-space-3);
+}
+.hg-start-head p {
+  color: var(--hg-ink-muted);
+}
+.hg-steps {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--hg-space-5);
+  gap: var(--hg-space-6);
   position: relative;
 }
-/* The dashed course between the waypoints. */
-.hg-route-steps::before {
+.hg-steps::before {
   content: '';
   position: absolute;
-  top: 1.05rem;
+  top: 1.1rem;
   left: 1.1rem;
-  right: 10%;
-  border-top: 2px dashed color-mix(in srgb, var(--hg-accent) 55%, transparent);
+  right: 12%;
+  border-top: 1.5px dashed color-mix(in srgb, var(--hg-accent) 55%, transparent);
 }
-.hg-route-steps li {
+.hg-steps li {
   position: relative;
   display: grid;
   align-content: start;
   gap: var(--hg-space-2);
 }
-.hg-route-mark {
+.hg-step-mark {
   position: relative;
   isolation: isolate;
   display: grid;
@@ -389,12 +729,12 @@ const tour = { name: 'home' }
   width: 2.2rem;
   height: 2.2rem;
   margin-bottom: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  font-family: var(--hg-display);
   font-weight: var(--hg-weight-bold);
+  font-size: var(--hg-size-md);
   color: var(--hg-accent);
 }
-/* A waypoint: the diamond of a chart's reporting point. */
-.hg-route-mark::before {
+.hg-step-mark::before {
   content: '';
   position: absolute;
   inset: 0.3rem;
@@ -403,107 +743,81 @@ const tour = { name: 'home' }
   border: 2px solid var(--hg-accent);
   transform: rotate(45deg);
 }
-.hg-route-steps h3 {
+.hg-steps h3 {
   font-size: var(--hg-size-md);
 }
-.hg-route-steps p {
+.hg-steps p {
   font-size: var(--hg-size-sm);
+  line-height: 1.6;
+  color: var(--hg-ink-muted);
 }
-
-/* What runs where */
-.hg-where-map {
+.hg-start-foot {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--hg-space-6);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--hg-space-6) clamp(2rem, 5vw, 5rem);
+  align-items: start;
 }
-.hg-where-node {
-  position: relative;
+.hg-start-command {
+  grid-column: 1 / -1;
   display: grid;
+  gap: var(--hg-space-5);
+  min-width: 0;
+}
+.hg-start-go {
+  display: grid;
+  gap: var(--hg-space-4);
   align-content: start;
-  gap: var(--hg-space-2);
-  padding-top: var(--hg-space-4);
-  border-top: 2px solid var(--hg-line);
 }
-.hg-where-node:nth-child(2) {
-  border-top-color: var(--hg-accent);
-}
-.hg-where-node h3 {
-  font-size: var(--hg-size-md);
-}
-.hg-where-node p {
-  font-size: var(--hg-size-sm);
+.hg-start-go p {
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-xl);
+  line-height: 1.15;
+  max-width: 20ch;
 }
 .hg-needs {
   display: grid;
-  gap: var(--hg-space-2);
-  padding: var(--hg-space-4) var(--hg-space-5);
-  background: color-mix(in srgb, var(--hg-panel) 70%, transparent);
-  border-left: 2px solid var(--hg-link);
+  gap: var(--hg-space-3);
 }
 .hg-needs h3 {
-  font-size: var(--hg-size-base);
+  font-size: var(--hg-size-md);
 }
-.hg-needs ul {
-  margin: 0;
-  padding-left: 1.1rem;
-  font-size: var(--hg-size-sm);
-  color: var(--hg-ink-muted);
-  display: grid;
-  gap: var(--hg-space-1);
-}
-.hg-landing-foot {
-  padding-top: var(--hg-space-5);
-  padding-bottom: var(--hg-space-6);
-  border-top: 1px solid var(--hg-line);
-  font-size: var(--hg-size-sm);
-}
-.hg-landing-foot a:hover {
-  color: var(--hg-ink);
-}
-.hg-landing-foot a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--hg-space-2);
-  color: var(--hg-ink-muted);
-  text-decoration: none;
+.hg-needs .hg-readout {
+  grid-template-columns: 6.5rem 1fr;
 }
 
-/* Questions: the heading beside one column of answers, so opening one moves only what is
-   below it. */
+/* Questions: the heading beside one column of answers. */
 .hg-faq {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--hg-space-6) 4rem;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: var(--hg-space-6) clamp(2rem, 5vw, 5rem);
   align-items: start;
 }
 .hg-faq-intro {
   display: grid;
   gap: var(--hg-space-3);
   position: sticky;
-  top: var(--hg-space-6);
-}
-.hg-faq h2 {
-  font-size: var(--hg-size-xl);
-  letter-spacing: -0.02em;
+  top: 6rem;
 }
 .hg-faq-intro p {
-  margin: 0;
   font-size: var(--hg-size-sm);
   line-height: 1.6;
+  color: var(--hg-ink-muted);
   max-width: 22rem;
 }
 .hg-faq-list {
-  border-bottom: 1px solid var(--hg-line);
+  border-bottom: 1px solid var(--hg-glass-edge);
 }
 .hg-faq-item {
-  border-top: 1px solid var(--hg-line);
+  border-top: 1px solid var(--hg-glass-edge);
 }
 .hg-faq-item summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--hg-space-5);
-  padding: var(--hg-space-5) 0;
+  min-height: 2.75rem;
+  padding: var(--hg-space-4) 0;
   cursor: pointer;
   list-style: none;
   font-size: var(--hg-size-md);
@@ -514,10 +828,6 @@ const tour = { name: 'home' }
 }
 .hg-faq-item summary:hover {
   color: var(--hg-accent);
-}
-.hg-faq-item summary:focus-visible {
-  outline: 2px solid var(--hg-focus, var(--hg-link));
-  outline-offset: 4px;
 }
 /* A plus that turns into a minus: the vertical stroke folds away when open. */
 .hg-faq-mark {
@@ -531,7 +841,7 @@ const tour = { name: 'home' }
   content: '';
   position: absolute;
   background: var(--hg-accent);
-  transition: transform 0.2s var(--hg-motion-easing);
+  transition: transform var(--hg-motion-base) var(--hg-motion-easing);
 }
 .hg-faq-mark::before {
   left: 0;
@@ -549,93 +859,107 @@ const tour = { name: 'home' }
   transform: scaleY(0);
 }
 .hg-faq-answer {
-  margin: calc(-1 * var(--hg-space-2)) 0 0;
   padding: 0 var(--hg-space-6) var(--hg-space-5) 0;
-  max-width: 40rem;
-  color: var(--hg-ink-muted);
-  line-height: 1.65;
+  max-width: 42rem;
+  color: color-mix(in srgb, var(--hg-ink) 82%, var(--hg-ink-muted));
+  line-height: 1.7;
 }
 
-/* The last word */
-.hg-closer {
-  display: grid;
-  justify-items: center;
-  gap: var(--hg-space-4);
-  padding: var(--hg-space-6) var(--hg-space-5);
-  text-align: center;
-  border: 1px solid var(--hg-line);
-  background:
-    radial-gradient(
-      ellipse at top,
-      color-mix(in srgb, var(--hg-accent) 12%, transparent),
-      transparent 70%
-    ),
-    var(--hg-panel);
-}
-.hg-closer-line {
-  margin: 0;
-  font-size: var(--hg-size-lg, 1.25rem);
-  font-weight: var(--hg-weight-bold);
-  letter-spacing: -0.01em;
-}
-.hg-closer .hg-hero-actions {
-  justify-content: center;
-}
-.hg-landing-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--hg-space-3);
-}
-.hg-landing-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hg-space-4);
-}
-
-@media (max-width: 60rem) {
-  .hg-faq {
+@media (max-width: 64rem) {
+  .hg-hero,
+  .hg-leg,
+  .hg-faq,
+  .hg-start-foot {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .hg-hero h1 {
+    max-width: 16ch;
   }
   .hg-faq-intro {
     position: static;
   }
-  .hg-hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3rem;
-  }
-  /* On one column the command comes right after the buttons, before the example. */
-  .hg-plan {
-    order: 1;
-  }
-  .hg-route-steps {
+  .hg-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--hg-space-6);
   }
-  .hg-route-steps::before {
+  .hg-steps::before {
     display: none;
   }
-  .hg-where-map {
-    grid-template-columns: 1fr;
-    gap: var(--hg-space-5);
+}
+@media (max-width: 48rem) {
+  .hg-route {
+    padding-left: 2.25rem;
+  }
+  .hg-route::before {
+    left: 0.4rem;
+  }
+  .hg-leg::before {
+    left: calc(-2.25rem + 0.4rem - 6px);
+    top: 0.55rem;
+  }
+  .hg-catalog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Five are enough to make the point on a phone. */
+  .hg-catalog li:nth-child(n + 6) {
+    display: none;
+  }
+  .hg-folders > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Reach turns vertical: stations down the page, the ways between them beside a line. */
+  .hg-reach {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .hg-reach-station {
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+    align-items: center;
+    width: auto;
+    text-align: left;
+    gap: var(--hg-space-3);
+  }
+  .hg-reach-link {
+    justify-items: start;
+    text-align: left;
+    padding: var(--hg-space-4) 0 var(--hg-space-4) 3.5rem;
+  }
+  .hg-reach-line {
+    left: 1.45rem;
+    right: auto;
+    top: -0.25rem;
+    bottom: -0.25rem;
+    height: auto;
+  }
+  .hg-reach-link.is-private .hg-reach-line {
+    border-top: 0;
+    border-left: 2px dashed var(--hg-link);
+  }
+  .hg-reach-link.is-public .hg-reach-line {
+    border-top: 0;
+    border-left: 2px solid var(--hg-accent);
   }
 }
 @media (max-width: 36rem) {
-  .hg-landing-bar,
-  .hg-landing-main,
-  .hg-landing-foot {
-    padding-left: var(--hg-space-4);
-    padding-right: var(--hg-space-4);
-  }
-  .hg-landing-main {
+  .hg-hero {
     padding-top: var(--hg-space-6);
-    gap: 4rem;
   }
-  .hg-route-steps {
-    grid-template-columns: 1fr;
+  .hg-steps {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .hg-plan-rows li {
-    grid-template-columns: 5.5rem 1fr;
+  .hg-needs .hg-readout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hg-needs .hg-readout > dt {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .hg-visits-reading .hg-reading {
+    font-size: var(--hg-size-xxl);
+  }
+  .hg-actions :deep(.p-button) {
+    flex: 1 1 auto;
+    min-height: 2.75rem;
   }
 }
 </style>
