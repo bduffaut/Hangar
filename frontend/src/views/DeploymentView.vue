@@ -19,6 +19,7 @@ import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { useNow } from '../composables/useNow.ts'
+import { deploySteps } from '../lib/deploySteps.ts'
 import { absoluteTime, deploymentDuration, formatDuration, shortSha } from '../lib/format.ts'
 import { useLiveStore } from '../stores/live.ts'
 import { useProjectsStore } from '../stores/projects.ts'
@@ -132,6 +133,35 @@ const showReason = computed(
     !['superseded', 'cancelled_by_user'].includes(deployment.value.failureCode ?? ''),
 )
 
+// The deployment as its steps, timed from the log (lib/deploySteps.ts).
+const steps = computed(() =>
+  deployment.value
+    ? deploySteps(deployment.value, lines.value, {
+        image: project.value?.kind === 'image',
+        now: now.value,
+      })
+    : [],
+)
+const stepSpan = (step: { startedAt: number | null; endedAt: number | null }) =>
+  step.startedAt !== null && step.endedAt !== null ? step.endedAt - step.startedAt : null
+const stepTotal = computed(() =>
+  Math.max(
+    1,
+    steps.value.reduce((sum, step) => sum + (stepSpan(step) ?? 0), 0),
+  ),
+)
+const STEP_WORDS: Record<string, string> = {
+  done: 'done',
+  active: 'under way',
+  failed: 'failed here',
+  waiting: 'not started',
+  skipped: 'skipped',
+}
+const recorder = ref<InstanceType<typeof LogViewer> | null>(null)
+function showStep(seq: number | null) {
+  if (seq !== null) void recorder.value?.showLine(seq)
+}
+
 const busy = ref(false)
 async function cancel() {
   busy.value = true
@@ -204,57 +234,98 @@ async function rollback() {
       </template>
     </PageHeader>
 
-    <dl class="hg-facts">
-      <div>
-        <dt>
-          <span v-hint="flightRecorderCopy.tailNumberMeaning" tabindex="0">{{
-            flightRecorderCopy.tailNumber
-          }}</span>
-        </dt>
-        <dd>
-          <code>{{ shortSha(deployment.commitSha) }}</code>
-        </dd>
-      </div>
-      <div class="hg-facts-wide">
-        <dt>Commit</dt>
-        <dd>
-          {{ deployment.commitMessage ?? 'Reading commit details…'
-          }}<span v-if="deployment.commitAuthor" class="hg-muted"
-            >, {{ deployment.commitAuthor }}</span
-          >
-        </dd>
-      </div>
-      <div>
-        <dt>Branch</dt>
-        <dd>{{ deployment.branch }}</dd>
-      </div>
-      <div>
-        <dt>Duration</dt>
-        <dd>{{ duration === null ? 'Waiting to start' : formatDuration(duration) }}</dd>
-      </div>
-      <div>
-        <dt>Started</dt>
-        <dd>{{ absoluteTime(deployment.createdAt) }}</dd>
-      </div>
-    </dl>
+    <div class="hg-deploy">
+      <aside class="hg-deploy-side">
+        <section class="hg-plan hg-glass" aria-labelledby="plan-title">
+          <header class="hg-plan-head">
+            <h2 id="plan-title">Steps</h2>
+            <span class="hg-plan-total">{{
+              duration === null ? 'Waiting to start' : formatDuration(duration)
+            }}</span>
+          </header>
+          <!-- Each step's share of the time, to scale. -->
+          <div class="hg-plan-bar" aria-hidden="true">
+            <span
+              v-for="step in steps.filter((s) => stepSpan(s) !== null)"
+              :key="step.key"
+              :class="[`is-${step.key}`, `is-${step.state}`]"
+              :style="{ flexGrow: Math.max(stepSpan(step)!, stepTotal * 0.02) }"
+            />
+          </div>
+          <ol class="hg-steps">
+            <li v-for="step in steps" :key="step.key" :class="`is-${step.state}`">
+              <span class="hg-step-mark" aria-hidden="true" />
+              <component
+                :is="step.seq !== null ? 'button' : 'span'"
+                :type="step.seq !== null ? 'button' : undefined"
+                class="hg-step-body"
+                @click="showStep(step.seq)"
+              >
+                <span class="hg-step-label">{{ step.label }}</span>
+                <span class="hg-step-time">
+                  <template v-if="stepSpan(step) !== null">{{
+                    formatDuration(stepSpan(step)!)
+                  }}</template>
+                  <span class="hg-visually-hidden">, {{ STEP_WORDS[step.state] }}</span>
+                  <span v-if="step.state === 'failed'" class="hg-step-flag">Failed here</span>
+                </span>
+              </component>
+            </li>
+          </ol>
+          <p v-if="steps.some((s) => s.seq !== null)" class="hg-plan-hint">
+            Pick a step to find it in the log.
+          </p>
+        </section>
 
-    <HgPanel v-if="failure" title="What went wrong" class="hg-failure">
-      <p>{{ failure.explanation }}</p>
-      <p class="hg-muted">{{ failure.fix }}</p>
-      <pre v-if="showReason" class="hg-failure-reason">{{ deployment.failureReason }}</pre>
-    </HgPanel>
+        <HgPanel v-if="failure" title="What went wrong" class="hg-failure">
+          <p>{{ failure.explanation }}</p>
+          <p class="hg-muted">{{ failure.fix }}</p>
+          <pre v-if="showReason" class="hg-failure-reason">{{ deployment.failureReason }}</pre>
+        </HgPanel>
 
-    <section class="hg-recorder-section" aria-labelledby="recorder-title">
-      <h2 id="recorder-title" class="hg-recorder-title">
-        {{ flightRecorderCopy.title }}
-        <span class="hg-muted">{{ flightRecorderCopy.meaning }}</span>
-      </h2>
-      <LogViewer
-        :lines="lines"
-        :filename="`${project?.name ?? 'deployment'}-${deployment.number}.log`"
-        :live="streaming && active"
-      />
-    </section>
+        <dl class="hg-readout hg-facts">
+          <dt>
+            <span v-hint="flightRecorderCopy.tailNumberMeaning" tabindex="0">{{
+              flightRecorderCopy.tailNumber
+            }}</span>
+          </dt>
+          <dd>
+            <code>{{ shortSha(deployment.commitSha) }}</code>
+          </dd>
+          <dt>Commit</dt>
+          <dd>
+            {{ deployment.commitMessage ?? 'Reading commit details…'
+            }}<span v-if="deployment.commitAuthor" class="hg-muted"
+              >, {{ deployment.commitAuthor }}</span
+            >
+          </dd>
+          <template v-if="deployment.branch">
+            <dt>Branch</dt>
+            <dd>{{ deployment.branch }}</dd>
+          </template>
+          <dt>Queued</dt>
+          <dd>{{ absoluteTime(deployment.createdAt) }}</dd>
+          <template v-if="deployment.finishedAt">
+            <dt>Finished</dt>
+            <dd>{{ absoluteTime(deployment.finishedAt) }}</dd>
+          </template>
+        </dl>
+      </aside>
+
+      <section class="hg-recorder-section" aria-labelledby="recorder-title">
+        <h2 id="recorder-title" class="hg-recorder-title">
+          {{ flightRecorderCopy.title }}
+          <span class="hg-muted">{{ flightRecorderCopy.meaning }}</span>
+        </h2>
+        <LogViewer
+          ref="recorder"
+          :lines="lines"
+          :filename="`${project?.name ?? 'deployment'}-${deployment.number}.log`"
+          :live="streaming && active"
+          height="min(72vh, 46rem)"
+        />
+      </section>
+    </div>
   </template>
 
   <EmptyState
@@ -301,24 +372,163 @@ async function rollback() {
   align-self: center;
   padding: 0 var(--hg-space-2);
 }
-.hg-facts {
+.hg-deploy {
   display: grid;
-  grid-template-columns: auto minmax(0, 2fr) repeat(3, auto);
+  grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
+  gap: var(--hg-space-5) var(--hg-space-6);
+  align-items: start;
+}
+.hg-deploy-side {
+  display: grid;
   gap: var(--hg-space-5);
-  margin: 0 0 var(--hg-space-5);
+  min-width: 0;
+}
+
+/* The steps: a bar to scale, then the sequence with each step's time. */
+.hg-plan {
+  display: grid;
+  gap: var(--hg-space-4);
+  padding: var(--hg-space-4) var(--hg-space-5) var(--hg-space-5);
+}
+.hg-plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--hg-space-3);
+}
+.hg-plan-head h2 {
+  font-size: var(--hg-size-base);
+  letter-spacing: 0;
+}
+.hg-plan-total {
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-xl);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.hg-plan-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+.hg-plan-bar > span {
+  flex-basis: 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--hg-ink-muted) 45%, transparent);
+}
+.hg-plan-bar > .is-source,
+.hg-plan-bar > .is-build {
+  background: var(--hg-status-building);
+}
+.hg-plan-bar > .is-start,
+.hg-plan-bar > .is-switch {
+  background: var(--hg-status-deploying);
+}
+.hg-plan-bar > .is-failed {
+  background: var(--hg-status-failed);
+}
+.hg-plan-bar > .is-active {
+  animation: step-pulse 1.4s ease-in-out infinite;
+}
+@keyframes step-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.hg-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.hg-steps li {
+  --tone: var(--hg-ink-muted);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--hg-space-2);
+}
+/* The course joining the steps. */
+.hg-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(0.625rem - 0.5px);
+  top: calc(50% + 0.5rem);
+  height: calc(100% - 1rem);
+  width: 1px;
+  background: var(--hg-line);
+}
+.hg-steps li.is-done {
+  --tone: var(--hg-status-ready);
+}
+.hg-steps li.is-active {
+  --tone: var(--hg-accent);
+}
+.hg-steps li.is-failed {
+  --tone: var(--hg-status-failed);
+}
+.hg-step-mark {
+  justify-self: center;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  border: 2px solid var(--tone);
+}
+.is-done .hg-step-mark,
+.is-failed .hg-step-mark {
+  background: var(--tone);
+}
+.is-active .hg-step-mark {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 25%, transparent);
+  animation: step-pulse 1.4s ease-in-out infinite;
+}
+.hg-step-body {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--hg-space-3);
+  min-height: 2.5rem;
+  padding: var(--hg-space-2);
+  border: 0;
+  border-radius: var(--hg-radius-sm);
+  background: transparent;
+  color: var(--hg-ink);
+  font: inherit;
   font-size: var(--hg-size-sm);
+  text-align: left;
 }
-.hg-facts dt {
+button.hg-step-body {
+  cursor: pointer;
+}
+button.hg-step-body:hover {
+  background: color-mix(in srgb, var(--hg-raised) 60%, transparent);
+}
+.is-waiting .hg-step-body,
+.is-skipped .hg-step-body {
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-xs);
 }
-.hg-facts dd {
-  margin: var(--hg-space-1) 0 0;
-  overflow-wrap: anywhere;
+.hg-step-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--hg-ink-muted);
+  white-space: nowrap;
+}
+.hg-step-flag {
+  margin-left: var(--hg-space-2);
+  color: var(--hg-status-failed);
+}
+.hg-plan-hint {
+  font-size: var(--hg-size-xs);
+  color: var(--hg-ink-muted);
+}
+.hg-facts {
+  grid-template-columns: minmax(5.5rem, max-content) minmax(0, 1fr);
 }
 .hg-failure {
-  margin-bottom: var(--hg-space-5);
-  border-color: color-mix(in srgb, var(--hg-status-failed) 50%, var(--hg-line));
+  border-left: 3px solid var(--hg-status-failed);
+}
+.hg-failure :deep(.hg-panel-body) {
   display: grid;
   gap: var(--hg-space-2);
 }
@@ -336,6 +546,7 @@ async function rollback() {
 .hg-recorder-section {
   display: grid;
   gap: var(--hg-space-3);
+  min-width: 0;
 }
 .hg-recorder-title {
   font-size: var(--hg-size-md);
@@ -351,12 +562,9 @@ async function rollback() {
   display: grid;
   gap: var(--hg-space-4);
 }
-@media (max-width: 52rem) {
-  .hg-facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .hg-facts-wide {
-    grid-column: 1 / -1;
+@media (max-width: 64rem) {
+  .hg-deploy {
+    grid-template-columns: 1fr;
   }
 }
 </style>

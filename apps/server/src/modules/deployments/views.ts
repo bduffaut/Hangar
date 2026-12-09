@@ -19,6 +19,7 @@ export function deploymentView(d: Deployment, currentDeploymentId: string | null
     isCurrent: d.id === currentDeploymentId,
     createdAt: d.createdAt.toISOString(),
     startedAt: d.startedAt?.toISOString() ?? null,
+    deployingAt: d.deployingAt?.toISOString() ?? null,
     finishedAt: d.finishedAt?.toISOString() ?? null,
   }
 }

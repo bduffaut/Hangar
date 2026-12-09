@@ -144,162 +144,225 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
 </script>
 
 <template>
-  <PageHeader :title="accountCopy.title" />
+  <PageHeader
+    :title="accountCopy.title"
+    :subtitle="session.username ? `Signed in as ${session.username}.` : undefined"
+  >
+    <template #meta>
+      <span class="hg-account-role">{{ session.isAdmin ? 'Admin' : 'Member' }}</span>
+      <span v-if="githubConnected" class="hg-account-fact">
+        <span class="hg-live-dot" aria-hidden="true" />
+        {{ account?.github.login ? `GitHub: ${account.github.login}` : 'GitHub connected' }}
+      </span>
+    </template>
+  </PageHeader>
+  <!-- How you sign in on the left (what you change); how the tower looks and your sessions on
+       the right; deleting the account sits apart at the end. -->
   <div class="hg-account">
-    <HgPanel
-      v-if="account && !account.hasPassword"
-      :title="accountCopy.firstPasswordTitle"
-      :description="accountCopy.firstPasswordBody"
-    >
-      <form class="hg-form" @submit.prevent="setPassword">
-        <BaseField :label="accountCopy.newPassword" for="acc-first" help="At least 10 characters.">
-          <BasePassword id="acc-first" v-model="firstPassword" autocomplete="new-password" />
-        </BaseField>
-        <BaseMessage v-if="errors['first-password']" tone="error">{{
-          errors['first-password']
-        }}</BaseMessage>
-        <div>
-          <BaseButton
-            type="submit"
-            variant="primary"
-            :label="accountCopy.setPassword"
-            :disabled="!firstPassword || busy !== null"
-            :loading="busy === 'first-password'"
-          />
-        </div>
-      </form>
-    </HgPanel>
-
-    <HgPanel
-      v-else-if="account"
-      :title="accountCopy.passwordTitle"
-      :description="accountCopy.passwordBody"
-    >
-      <form class="hg-form" @submit.prevent="changePassword">
-        <BaseField :label="accountCopy.currentPassword" for="acc-current">
-          <BasePassword
-            id="acc-current"
-            v-model="currentPassword"
-            autocomplete="current-password"
-          />
-        </BaseField>
-        <BaseField :label="accountCopy.newPassword" for="acc-new" help="At least 10 characters.">
-          <BasePassword id="acc-new" v-model="newPassword" autocomplete="new-password" />
-        </BaseField>
-        <BaseMessage v-if="errors.password" tone="error">{{ errors.password }}</BaseMessage>
-        <div>
-          <BaseButton
-            type="submit"
-            variant="primary"
-            :label="accountCopy.changePassword"
-            :disabled="!currentPassword || !newPassword || busy !== null"
-            :loading="busy === 'password'"
-          />
-        </div>
-      </form>
-    </HgPanel>
-
-    <HgPanel
-      title="GitHub"
-      :description="githubApp ? accountCopy.githubAppDescription : accountCopy.githubDescription"
-    >
-      <div class="hg-form">
-        <p v-if="account?.github.login && githubConnected" class="hg-connected">
-          {{ accountCopy.connectedAs(account.github.login) }}
-        </p>
-        <p v-else-if="githubConnected" class="hg-connected">{{ accountCopy.connectedToken }}</p>
-
-        <div v-if="githubApp" class="hg-actions">
-          <BaseButton
-            :variant="githubConnected ? 'secondary' : 'primary'"
-            icon="github"
-            :label="githubConnected ? accountCopy.reconnectGithub : accountCopy.connectGithub"
-            :loading="busy === 'github-app'"
-            :disabled="busy !== null"
-            @click="connectWithGithub"
-          />
-          <BaseButton
-            v-if="account?.github.kind === 'app'"
-            :label="accountCopy.chooseRepos"
-            :disabled="busy !== null"
-            @click="chooseRepos"
-          />
-          <BaseButton
-            v-if="!showToken"
-            variant="ghost"
-            :label="accountCopy.useToken"
-            @click="showToken = true"
-          />
-        </div>
-        <p v-if="githubApp && account?.github.kind === 'app'" class="hg-muted hg-note">
-          {{ accountCopy.chooseReposHelp }}
-        </p>
-
-        <template v-if="!githubApp || showToken">
+    <div class="hg-account-col">
+      <HgPanel
+        v-if="account && !account.hasPassword"
+        :title="accountCopy.firstPasswordTitle"
+        :description="accountCopy.firstPasswordBody"
+      >
+        <form class="hg-form" @submit.prevent="setPassword">
           <BaseField
-            :label="githubConnected ? 'Replace token' : 'Token'"
-            for="acc-github"
-            help="A fine-grained token with read access to Contents and Metadata."
+            :label="accountCopy.newPassword"
+            for="acc-first"
+            help="At least 10 characters."
           >
-            <BasePassword id="acc-github" v-model="githubToken" autocomplete="off" />
+            <BasePassword id="acc-first" v-model="firstPassword" autocomplete="new-password" />
           </BaseField>
+          <BaseMessage v-if="errors['first-password']" tone="error">{{
+            errors['first-password']
+          }}</BaseMessage>
           <div>
             <BaseButton
-              :variant="githubApp ? 'secondary' : 'primary'"
-              icon="github"
-              label="Save token"
-              :disabled="!githubToken.trim() || busy !== null"
-              :loading="busy === 'github'"
-              @click="saveGithub(githubToken.trim())"
+              type="submit"
+              variant="primary"
+              :label="accountCopy.setPassword"
+              :disabled="!firstPassword || busy !== null"
+              :loading="busy === 'first-password'"
             />
           </div>
-        </template>
-        <BaseMessage v-if="errors.github" tone="error">{{ errors.github }}</BaseMessage>
-        <div v-if="githubConnected || account?.github.login">
-          <BaseButton
-            variant="ghost"
-            label="Disconnect"
-            :disabled="busy !== null"
-            @click="saveGithub(null)"
-          />
+        </form>
+      </HgPanel>
+
+      <HgPanel
+        v-else-if="account"
+        :title="accountCopy.passwordTitle"
+        :description="accountCopy.passwordBody"
+      >
+        <form class="hg-form" @submit.prevent="changePassword">
+          <BaseField :label="accountCopy.currentPassword" for="acc-current">
+            <BasePassword
+              id="acc-current"
+              v-model="currentPassword"
+              autocomplete="current-password"
+            />
+          </BaseField>
+          <BaseField :label="accountCopy.newPassword" for="acc-new" help="At least 10 characters.">
+            <BasePassword id="acc-new" v-model="newPassword" autocomplete="new-password" />
+          </BaseField>
+          <BaseMessage v-if="errors.password" tone="error">{{ errors.password }}</BaseMessage>
+          <div>
+            <BaseButton
+              type="submit"
+              variant="primary"
+              :label="accountCopy.changePassword"
+              :disabled="!currentPassword || !newPassword || busy !== null"
+              :loading="busy === 'password'"
+            />
+          </div>
+        </form>
+      </HgPanel>
+
+      <HgPanel
+        class="hg-account-github"
+        title="GitHub"
+        :description="githubApp ? accountCopy.githubAppDescription : accountCopy.githubDescription"
+      >
+        <div class="hg-form">
+          <p v-if="account?.github.login && githubConnected" class="hg-connected">
+            {{ accountCopy.connectedAs(account.github.login) }}
+          </p>
+          <p v-else-if="githubConnected" class="hg-connected">{{ accountCopy.connectedToken }}</p>
+
+          <div v-if="githubApp" class="hg-actions">
+            <BaseButton
+              :variant="githubConnected ? 'secondary' : 'primary'"
+              icon="github"
+              :label="githubConnected ? accountCopy.reconnectGithub : accountCopy.connectGithub"
+              :loading="busy === 'github-app'"
+              :disabled="busy !== null"
+              @click="connectWithGithub"
+            />
+            <BaseButton
+              v-if="account?.github.kind === 'app'"
+              :label="accountCopy.chooseRepos"
+              :disabled="busy !== null"
+              @click="chooseRepos"
+            />
+            <BaseButton
+              v-if="!showToken"
+              variant="ghost"
+              :label="accountCopy.useToken"
+              @click="showToken = true"
+            />
+          </div>
+          <p v-if="githubApp && account?.github.kind === 'app'" class="hg-muted hg-note">
+            {{ accountCopy.chooseReposHelp }}
+          </p>
+
+          <template v-if="!githubApp || showToken">
+            <BaseField
+              :label="githubConnected ? 'Replace token' : 'Token'"
+              for="acc-github"
+              help="A fine-grained token with read access to Contents and Metadata."
+            >
+              <BasePassword id="acc-github" v-model="githubToken" autocomplete="off" />
+            </BaseField>
+            <div>
+              <BaseButton
+                :variant="githubApp ? 'secondary' : 'primary'"
+                icon="github"
+                label="Save token"
+                :disabled="!githubToken.trim() || busy !== null"
+                :loading="busy === 'github'"
+                @click="saveGithub(githubToken.trim())"
+              />
+            </div>
+          </template>
+          <BaseMessage v-if="errors.github" tone="error">{{ errors.github }}</BaseMessage>
+          <div v-if="githubConnected || account?.github.login">
+            <BaseButton
+              variant="ghost"
+              label="Disconnect"
+              :disabled="busy !== null"
+              @click="saveGithub(null)"
+            />
+          </div>
         </div>
-      </div>
-    </HgPanel>
+      </HgPanel>
+    </div>
+    <div class="hg-account-col">
+      <HgPanel title="Appearance">
+        <BaseSegmented v-model="themeChoice" :options="themeOptions" label="Color theme" />
+      </HgPanel>
 
-    <HgPanel title="Appearance">
-      <BaseSegmented v-model="themeChoice" :options="themeOptions" label="Color theme" />
-    </HgPanel>
-
-    <HgPanel :title="accountCopy.sessionsTitle" :description="accountCopy.sessionsBody">
-      <div>
-        <BaseButton :label="accountCopy.signOutEverywhere" @click="signOutEverywhere" />
-      </div>
-    </HgPanel>
-
-    <HgPanel :title="accountCopy.deleteTitle" :description="accountCopy.deleteBody">
-      <form class="hg-form" @submit.prevent="deleteAccount">
-        <BaseField :label="accountCopy.deleteLabel(session.username ?? '')" for="delete-confirm">
-          <BaseInput id="delete-confirm" v-model="deleteConfirm" autocomplete="off" />
-        </BaseField>
-        <BaseMessage v-if="errors.delete" tone="error">{{ errors.delete }}</BaseMessage>
+      <HgPanel :title="accountCopy.sessionsTitle" :description="accountCopy.sessionsBody">
         <div>
-          <BaseButton
-            type="submit"
-            variant="danger"
-            :loading="busy === 'delete'"
-            :label="accountCopy.deleteAction"
-          />
+          <BaseButton :label="accountCopy.signOutEverywhere" @click="signOutEverywhere" />
         </div>
-      </form>
-    </HgPanel>
+      </HgPanel>
+
+      <HgPanel
+        class="hg-account-danger"
+        surface="bare"
+        :title="accountCopy.deleteTitle"
+        :description="accountCopy.deleteBody"
+      >
+        <form class="hg-form" @submit.prevent="deleteAccount">
+          <BaseField :label="accountCopy.deleteLabel(session.username ?? '')" for="delete-confirm">
+            <BaseInput id="delete-confirm" v-model="deleteConfirm" autocomplete="off" />
+          </BaseField>
+          <BaseMessage v-if="errors.delete" tone="error">{{ errors.delete }}</BaseMessage>
+          <div>
+            <BaseButton
+              type="submit"
+              variant="danger"
+              :loading="busy === 'delete'"
+              :label="accountCopy.deleteAction"
+            />
+          </div>
+        </form>
+      </HgPanel>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .hg-account {
   display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--hg-space-5) clamp(var(--hg-space-5), 3vw, var(--hg-space-7));
+}
+.hg-account-col {
+  display: grid;
   gap: var(--hg-space-5);
-  max-width: 48rem;
+  min-width: 0;
+}
+/* The account's own order: GitHub first, it is how most people sign in and pick repositories. */
+.hg-account-col:first-child {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+.hg-account-danger {
+  margin-top: var(--hg-space-4);
+}
+.hg-account-danger :deep(.hg-panel-header) {
+  border-bottom-color: color-mix(in srgb, var(--hg-danger) 55%, transparent);
+}
+.hg-account-role {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--hg-glass-edge);
+  border-radius: var(--hg-radius-pill);
+  font-size: var(--hg-size-xs);
+  color: var(--hg-ink-muted);
+}
+.hg-account-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hg-space-2);
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+}
+@media (max-width: 64rem) {
+  .hg-account {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .hg-form {
   display: grid;

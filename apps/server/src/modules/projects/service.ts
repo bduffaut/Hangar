@@ -60,7 +60,8 @@ import { deploymentView } from '../deployments/views.ts'
 import { getSettings } from '../settings/repo.ts'
 import { getGithubToken } from '../settings/secrets.ts'
 import { adoptTracker, forgetTracker, notTrackedReason } from '../visitors/service.ts'
-import { setEnv } from '../env-vars/service.ts'
+import { forgetSecrets, keepSecrets, takeKeptSecrets } from '../env-vars/kept.ts'
+import { getEnv, setEnv } from '../env-vars/service.ts'
 import {
   insertServiceVolumes,
   listAppLibraries,
@@ -549,8 +550,10 @@ async function insertImageApp(
       service.volumes.map((v) => ({ service: service.name, name: v.name, mountPath: v.mountPath })),
     ),
   )
+  // A reinstall over kept data reuses the secrets that data was made with (D61).
+  const kept = await takeKeptSecrets(ctx, owner.id, project.name)
   const secrets = Object.fromEntries(
-    (template?.secrets ?? []).map((key) => [key, randomBytes(24).toString('hex')]),
+    (template?.secrets ?? []).map((key) => [key, kept[key] ?? randomBytes(24).toString('hex')]),
   )
   // A template's own values may be built from its secrets, like a database address (D59).
   // The installer's own values (D60) are taken as written, and never replace a secret.
@@ -698,7 +701,18 @@ export async function deleteProject(
     }
     // A stack's services stop gracefully: a database whose data is kept must shut down cleanly.
     await removeStack(ctx, project.id)
-    if (data === 'delete') await deleteAppVolumes(ctx, project)
+    if (data === 'delete') {
+      await deleteAppVolumes(ctx, project)
+      await forgetSecrets(ctx, project.ownerId, project.name)
+    } else {
+      // Its data stays, so the secrets that data was made with stay too (D61).
+      const template = project.catalogId ? findTemplate(ctx, project.catalogId) : null
+      const env = template?.secrets?.length ? await getEnv(ctx, project.id) : {}
+      const values = Object.fromEntries(
+        (template?.secrets ?? []).flatMap((key) => (env[key] ? [[key, env[key]]] : [])),
+      )
+      await keepSecrets(ctx, project.ownerId, project.name, values)
+    }
     // Deleting Umami stops visitor tracking until another is installed (D59).
     await forgetTracker(ctx, project.id)
     await deleteProjectRow(ctx.db, project.id)

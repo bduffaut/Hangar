@@ -130,7 +130,8 @@ export async function runDeployment(
   try {
     // Leave `queued` before anything that can fail, so a failure is always recorded on the row.
     if (deployment.trigger === 'rollback') {
-      await advance('deploying', { startedAt: new Date() })
+      const now = new Date()
+      await advance('deploying', { startedAt: now, deployingAt: now })
       log.system(`Rolling back to the image of ${deployment.commitSha.slice(0, 7)}`)
     } else if (project.kind === 'image') {
       await advance('building', { startedAt: new Date() })
@@ -153,10 +154,10 @@ export async function runDeployment(
     const env = await getEnv(ctx, project.id)
     if (deployment.status === 'building' && project.kind === 'image') {
       deployment = { ...deployment, ...(await pull(ctx, project, deployment, buildSignal, log)) }
-      await advance('deploying')
+      await advance('deploying', { deployingAt: new Date() })
     } else if (deployment.status === 'building') {
       await build(ctx, project, deployment, env, workDir, buildSignal, log)
-      await advance('deploying')
+      await advance('deploying', { deployingAt: new Date() })
     }
 
     // One deployment per project at a time from here on: starting, switching, and removing

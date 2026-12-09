@@ -36,6 +36,8 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Fixed
 
+- **Reinstalling an app over its kept data works.** Its generated passwords are kept with the data, so databases inside it (Immich, Paperless, Umami, Nextcloud) open again (D61).
+
 - **Big video uploads no longer stop halfway (D58).** The proxy gave up on any upload that took
   more than a minute, so Immich's phone backup failed on large videos. It now waits up to an hour.
 

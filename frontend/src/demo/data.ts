@@ -12,6 +12,7 @@ import {
   type LibraryView,
   type LogLineView,
   type MetricsSample,
+  type ProjectInsight,
   type ProjectView,
   type ProjectVisitorsView,
   type Session,
@@ -227,6 +228,8 @@ function buildProjects(): ProjectRecord[] {
       const failed =
         (seed.name === 'recipes-api' && n === count) || (!seed.image && n > 2 && random() < 0.12)
       const seconds = 25 + Math.floor(random() * 70)
+      // Starting and the health check take a few seconds; the rest is the build or download.
+      const startSeconds = 4 + Math.floor(random() * 6)
       deployments.push({
         id: uuid(4, ++deploymentSeq),
         projectId: id,
@@ -244,6 +247,7 @@ function buildProjects(): ProjectRecord[] {
         isCurrent: false,
         createdAt: iso(at),
         startedAt: iso(at + 2000),
+        deployingAt: failed ? null : iso(at + 2000 + (seconds - startSeconds) * 1000),
         finishedAt: iso(at + 2000 + seconds * 1000),
       })
     }
@@ -462,7 +466,8 @@ export const demoUsers = [
 ]
 
 export const demoRepos = [
-  ...SEEDS.map((s, i) => ({
+  // Apps installed from an image have no repository to list.
+  ...SEEDS.filter((s) => s.repo).map((s, i) => ({
     fullName: s.repo,
     url: `https://github.com/${s.repo}`,
     private: i % 2 === 1,
@@ -487,53 +492,84 @@ export const demoRepos = [
 
 export const demoEnvKeys = ['DATABASE_URL', 'NODE_ENV', 'SESSION_SECRET']
 
-// Build logs: what a deployment's Flight Recorder shows.
+// Build logs: what a deployment's Flight Recorder shows. Hangar's own lines read as the pipeline
+// writes them (worker/pipeline.ts), so the deployment page finds its steps in them.
 
-function buildLog(d: DeploymentView): string[] {
+type TimedLine = [at: number, stream: LogLineView['stream'], line: string]
+
+function buildLog(d: DeploymentView): TimedLine[] {
   const record = projects.find((p) => p.view.id === d.projectId)
   const framework = record?.seed.framework ?? 'Node.js'
-  const lines = [
-    `Cloning ${record?.view.repoUrl ?? 'the repository'} (main)`,
-    `Checked out ${d.commitSha.slice(0, 7)}: ${d.commitMessage ?? ''}`,
-    'No Dockerfile found; detecting the framework with Railpack',
-    `Detected ${framework}`,
-    '#1 [internal] load build definition',
-    '#2 [install] npm ci',
-    '#2 added 312 packages in 9s',
-    '#3 [build] npm run build',
-    `#3 ${framework === 'Astro' ? 'astro build' : 'vite build'}`,
-    '#3 ✓ 214 modules transformed.',
-    '#3 ✓ built in 3.81s',
-  ]
+  const name = record?.view.name ?? 'app'
+  const start = Date.parse(d.startedAt ?? d.createdAt)
+  const end = d.finishedAt ? Date.parse(d.finishedAt) : start + 40_000
+  const live = d.deployingAt ? Date.parse(d.deployingAt) : end - 6000
+  const sha7 = d.commitSha.slice(0, 7)
+  const image = record?.view.image
+  // Spread `lines` evenly between two moments.
+  const between = (from: number, to: number, lines: [LogLineView['stream'], string][]) =>
+    lines.map(([stream, line], i): TimedLine => [
+      from + ((to - from) * i) / Math.max(1, lines.length),
+      stream,
+      line,
+    ])
+  const source: TimedLine[] = image
+    ? between(start, live, [
+        ['system', `Pulling ${image}`],
+        ['stdout', 'Pulling fs layer'],
+        ['stdout', 'Download complete'],
+        ['stdout', 'Pull complete'],
+        ['system', `Pulled ${image} (sha256:${d.commitSha.slice(0, 5)})`],
+      ])
+    : [
+        ...between(start, start + 3000, [
+          ['system', `Cloning ${record?.view.repoUrl ?? 'the repository'} at ${sha7}`],
+          ['system', `Commit: ${d.commitMessage ?? ''} (you)`],
+        ]),
+        ...between(start + 3000, live, [
+          ['system', 'No Dockerfile found; detecting the framework with Railpack'],
+          ['stdout', `Detected ${framework}`],
+          ['stdout', '#1 [internal] load build definition'],
+          ['stdout', '#2 [install] npm ci'],
+          ['stdout', '#2 added 312 packages in 9s'],
+          ['stdout', '#3 [build] npm run build'],
+          ['stdout', `#3 ${framework === 'Astro' ? 'astro build' : 'vite build'}`],
+          ['stdout', '#3 ✓ 214 modules transformed.'],
+          ['stdout', '#3 ✓ built in 3.81s'],
+          ['stdout', '#4 exporting to image'],
+          ['system', `Built hangar/${name}:${d.number}-${sha7}`],
+        ]),
+      ]
   if (d.status === 'failed') {
+    const failedAt = Date.parse(d.finishedAt ?? d.createdAt)
     return [
-      ...lines.slice(0, 8),
-      '#3 Error: Cannot find module "./routes/search.js"',
-      '#3 ERROR: process "npm run build" did not complete successfully: exit code: 1',
-      'Build failed. The version that was already running keeps running.',
+      ...source
+        .slice(0, 8)
+        .map(([at, stream, line]): TimedLine => [Math.min(at, failedAt - 1500), stream, line]),
+      [failedAt - 1000, 'stderr', '#3 Error: Cannot find module "./routes/search.js"'],
+      [
+        failedAt - 500,
+        'stderr',
+        '#3 ERROR: process "npm run build" did not complete successfully: exit code: 1',
+      ],
+      [failedAt, 'system', 'Failed: The build command exited with code 1.'],
     ]
   }
+  const seconds = Math.max(1, Math.round((end - live - 2500) / 1000))
   return [
-    ...lines,
-    '#4 exporting to image',
-    `Image hangar/${record?.view.name}:${d.number}-${d.commitSha.slice(0, 7)} built`,
-    'Starting the new version next to the old one',
-    `Waiting for it to answer on port ${d.port ?? 3000}`,
-    'It answered with 200 OK',
-    'Traffic moved to the new version',
-    'Stopped the previous version',
+    ...source,
+    ...between(live, end, [
+      ['system', `Starting the app (port ${d.port ?? 3000}, memory limit 512 MB)`],
+      ['stdout', `${name} listening on :${d.port ?? 3000}`],
+      ['system', `The app answered with HTTP 200 after ${seconds} s`],
+      ['system', 'Switching traffic to the new version'],
+    ]),
+    [end, 'system', `Deployment #${d.number} is live; stopping the previous version`],
   ]
 }
 
 export function demoLog(d: DeploymentView): LogLineView[] {
-  const start = Date.parse(d.startedAt ?? d.createdAt)
-  const lines = buildLog(d)
-  return lines.map((line, seq) => ({
-    seq,
-    stream: seq < 4 || seq >= lines.length - 6 ? 'system' : 'stdout',
-    line,
-    ts: iso(start + seq * 1500),
-  }))
+  return buildLog(d).map(([at, stream, line], seq) => ({ seq, stream, line, ts: iso(at) }))
 }
 
 // The live deploy: every so often one of the running apps gets a push and goes through
@@ -581,6 +617,7 @@ function runOnce() {
     isCurrent: false,
     createdAt: iso(now()),
     startedAt: null,
+    deployingAt: null,
     finishedAt: null,
   }
   record.deployments.push(d)
@@ -591,9 +628,9 @@ function runOnce() {
       then?.()
       emit(d)
     }, after)
-  step(2500, { status: 'building', startedAt: iso(now()) })
-  step(16_000, { status: 'deploying' })
-  step(22_000, { status: 'ready', finishedAt: iso(now()), isCurrent: true }, () => {
+  step(2500, { status: 'building', startedAt: iso(now() + 2500) })
+  step(16_000, { status: 'deploying', deployingAt: iso(now() + 16_000) })
+  step(22_000, { status: 'ready', finishedAt: iso(now() + 22_000), isCurrent: true }, () => {
     for (const other of record.deployments)
       if (other !== d && other.isCurrent) {
         other.isCurrent = false
@@ -610,14 +647,20 @@ export function startSimulation() {
   setInterval(runOnce, 60_000)
 }
 
-/** How far the live deploy's log has got: the lines written so far. */
+/** How far the live deploy's log has got: the lines whose time has come. */
 export function liveLogLines(d: DeploymentView): LogLineView[] {
-  const all = demoLog({ ...d, status: 'ready', startedAt: d.startedAt ?? d.createdAt })
-  if (d.status === 'ready') return all
   if (d.status === 'queued') return []
-  const elapsed = now() - Date.parse(d.startedAt ?? d.createdAt)
-  const shown = d.status === 'building' ? Math.min(11, Math.floor(elapsed / 1300)) : all.length - 2
-  return all.slice(0, Math.max(1, shown))
+  const started = Date.parse(d.startedAt ?? d.createdAt)
+  // The live deploy takes about 20 s: building until 16 s after it was queued, then live.
+  const all = demoLog({
+    ...d,
+    status: 'ready',
+    startedAt: d.startedAt ?? d.createdAt,
+    deployingAt: d.deployingAt ?? iso(started + 13_500),
+    finishedAt: d.finishedAt ?? iso(started + 19_500),
+  })
+  if (d.status === 'ready') return all
+  return all.filter((line) => Date.parse(line.ts) <= now())
 }
 
 // Readings for the flight deck and gauges: a laptop on a shelf, mostly idle.
@@ -648,7 +691,10 @@ export function demoSample(at = now()): MetricsSample {
       .map((p, i) => ({
         projectId: p.view.id,
         cpuPercent: Math.max(0.1, 0.8 + i * 0.6 + wave(7 + i * 3, 0.6)),
-        memoryUsedBytes: (60 + i * 45) * 1024 ** 2 + wave(30 + i, 6 * 1024 ** 2),
+        // Each well inside its memory limit, as a healthy app would be.
+        memoryUsedBytes:
+          Math.min(60 + i * 45, p.view.memoryLimitMb * 0.45) * 1024 ** 2 +
+          wave(30 + i, 6 * 1024 ** 2),
       })),
   }
 }
@@ -780,5 +826,106 @@ export function demoProjectVisitors(projectId: string, range: VisitorRange): Pro
         ]
       : [],
     consoleUrl: `http://umami.${LAN_DOMAIN}/websites/${projectId}`,
+  }
+}
+
+// Insight: a day of readings for each running sample, shaped like a real one (modules/insight).
+
+const BUCKET = 5 * 60_000
+const median = (values: number[]) => {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
+}
+
+export function demoInsight(projectId: string): ProjectInsight {
+  const record = projects.find((p) => p.view.id === projectId)
+  if (!record) throw Object.assign(new Error('Not found'), { status: 404, code: 'not_found' })
+  const running = projects.filter((p) => p.view.desiredState === 'running')
+  const index = running.indexOf(record)
+  const current = record.deployments.find((d) => d.isCurrent) ?? null
+  const up = index !== -1 && current !== null
+  const random = seeded(index + 11)
+  const last = Math.floor(now() / BUCKET) * BUCKET
+  const buckets = Array.from({ length: 288 }, (_, i) => last - (287 - i) * BUCKET)
+  // Readings only since the current version went live, at most a day.
+  const since = current?.finishedAt ? Date.parse(current.finishedAt) : now()
+  const shown = up ? buckets.filter((at) => at >= since) : []
+  const baseMb = Math.min(60 + Math.max(0, index) * 45, record.view.memoryLimitMb * 0.45)
+  const resources = shown.map((at) => {
+    const hour = new Date(at).getUTCHours()
+    const daytime = Math.max(0, Math.sin(((hour - 6) / 24) * 2 * Math.PI))
+    return {
+      at: iso(at),
+      cpuPercent: Math.max(0.1, 0.6 + index * 0.5 + daytime * 2.2 + random() * 1.4),
+      memoryUsedBytes: (baseMb + daytime * 14 + random() * 6) * 1024 ** 2,
+    }
+  })
+  const addresses = record.view.web
+    ? record.view.hostnames.map((hostname, h) => {
+        const series = shown.map((at, i) => {
+          // The blog had a short outage overnight; everything else answered every time.
+          const down = record.view.name === 'blog' && i >= 100 && i < 102
+          const ms = down
+            ? null
+            : Math.round(140 + h * 25 + random() * 90 + (i % 37 === 0 ? 260 : 0))
+          return { at: iso(at), live: !down, ms }
+        })
+        const checks = series.length * 5
+        const live = checks - series.filter((s) => !s.live).length * 5
+        return {
+          hostname,
+          checks,
+          live,
+          medianMs: median(series.flatMap((s) => (s.ms === null ? [] : [s.ms]))),
+          series,
+        }
+      })
+    : []
+  const firstDay = new Date(now() - 29 * DAY)
+  firstDay.setUTCHours(0, 0, 0, 0)
+  const days = Array.from({ length: 30 }, (_, i) => {
+    const date = iso(firstDay.getTime() + i * DAY).slice(0, 10)
+    const that = record.deployments.filter((d) => d.createdAt.slice(0, 10) === date)
+    return {
+      date,
+      ready: that.filter((d) => d.status === 'ready').length,
+      failed: that.filter((d) => d.status === 'failed').length,
+    }
+  })
+  const ready = record.deployments.filter((d) => d.status === 'ready' && d.finishedAt).slice(-30)
+  const span = (from: string | null, to: string | null) =>
+    from && to ? (Date.parse(to) - Date.parse(from)) / 1000 : null
+  const med = (values: (number | null)[]) => {
+    const m = median(values.filter((v): v is number => v !== null))
+    return m === null ? null : Math.round(m)
+  }
+  const failures = record.deployments.filter((d) => d.status === 'failed')
+  const template = demoTemplate(record)
+  return {
+    container: up
+      ? {
+          state: 'running',
+          startedAt: current.finishedAt,
+          restartCount: record.view.name === 'recipes-api' ? 1 : 0,
+          oomKilled: false,
+          health: template?.services?.length ? 'healthy' : null,
+          failingStreak: template?.services?.length ? 0 : null,
+        }
+      : null,
+    resources,
+    addresses,
+    deploys: {
+      days,
+      total: days.reduce((sum, d) => sum + d.ready + d.failed, 0),
+      ready: days.reduce((sum, d) => sum + d.ready, 0),
+      failed: days.reduce((sum, d) => sum + d.failed, 0),
+      medianBuildSeconds: med(ready.map((d) => span(d.startedAt, d.deployingAt))),
+      medianStartSeconds: med(ready.map((d) => span(d.deployingAt, d.finishedAt))),
+      medianTotalSeconds: med(ready.map((d) => span(d.startedAt, d.finishedAt))),
+      lastFailureAt: failures.at(-1)?.finishedAt ?? null,
+      lastReadyAt: ready.at(-1)?.finishedAt ?? null,
+    },
   }
 }

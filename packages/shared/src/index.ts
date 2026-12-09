@@ -8,7 +8,14 @@ export * from './statuses.ts'
 export * from './contract.ts'
 export * as schemas from './schemas.ts'
 export * from './validation.ts'
-export { GITHUB_PURPOSES, SERVICE_STATES, VISITOR_RANGES, VISITORS_STATES } from './schemas.ts'
+export {
+  GITHUB_PURPOSES,
+  INSIGHT_DAYS,
+  INSIGHT_HOURS,
+  SERVICE_STATES,
+  VISITOR_RANGES,
+  VISITORS_STATES,
+} from './schemas.ts'
 export type {
   AccessView,
   AccountView,
@@ -29,6 +36,7 @@ export type {
   GithubPurpose,
   LogLineView,
   MetricsSample,
+  ProjectInsight,
   ProjectView,
   ServiceView,
   Session,

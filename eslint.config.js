@@ -8,6 +8,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '.claude/**',
       '**/dist-site/**',
       '**/node_modules/**',
       'apps/server/drizzle/**',

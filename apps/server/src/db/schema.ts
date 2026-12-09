@@ -25,6 +25,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   unique,
@@ -279,6 +280,39 @@ export const addressChecks = pgTable(
   (t) => [index().on(t.projectId)],
 )
 
+/**
+ * What each running app used, once a minute, for the last day (modules/insight). Written by the
+ * worker, pruned as it goes.
+ */
+export const appSamples = pgTable(
+  'app_samples',
+  {
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    at: timestamp({ withTimezone: true }).notNull(),
+    cpuPercent: real().notNull(),
+    memoryBytes: bigint({ mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.at] })],
+)
+
+/** Every address check (D33) with how long the app took to answer, for the last day. */
+export const addressSamples = pgTable(
+  'address_samples',
+  {
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    hostname: text().notNull(),
+    at: timestamp({ withTimezone: true }).notNull(),
+    live: boolean().notNull(),
+    /** Milliseconds until the app's answer; null when it did not answer. */
+    responseMs: integer(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.hostname, t.at] })],
+)
+
 export const deployments = pgTable(
   'deployments',
   {
@@ -305,6 +339,8 @@ export const deployments = pgTable(
     }),
     createdAt: createdAt(),
     startedAt: timestamp({ withTimezone: true }),
+    /** When it moved to `deploying`: the build or download is done, starting begins. */
+    deployingAt: timestamp({ withTimezone: true }),
     finishedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
@@ -342,4 +378,24 @@ export const envVars = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [unique().on(t.projectId, t.key)],
+)
+
+/**
+ * A deleted app's generated secrets, kept with its kept data: a database inside that data was made
+ * with them, so reinstalling the app by the same name reuses them instead of new ones (D61).
+ * Encrypted like env vars, tied to the account and the app's name.
+ */
+export const keptSecrets = pgTable(
+  'kept_secrets',
+  {
+    id: id(),
+    ownerId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    appName: text().notNull(),
+    key: text().notNull(),
+    valueEncrypted: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.ownerId, t.appName, t.key)],
 )

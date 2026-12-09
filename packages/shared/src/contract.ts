@@ -349,6 +349,14 @@ export const contract = {
     query: s.visitorsQuery,
     response: s.projectVisitorsView,
   }),
+  /** How the app has been doing: its container, CPU and memory, addresses, and deploys. */
+  projectInsight: endpoint({
+    method: 'GET',
+    path: '/api/projects/:id/insight',
+    access: 'session',
+    params: s.idParams,
+    response: s.projectInsight,
+  }),
   listPorts: endpoint({
     method: 'GET',
     path: '/api/ports',

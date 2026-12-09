@@ -17,13 +17,21 @@ Hangar computer:
 
 ## 2. Invite them
 
-In the dashboard, open **People → Create invite link**. Send them the link; it works once, for 7 days.
-They choose a username and password, or continue with GitHub.
+1. In the dashboard, open **People**, optionally note who it is for, and press **Create invite
+   link**.
+2. Send them the link. It works once, for 7 days, and is shown only once.
+3. They open it with Tailscale on, and choose a username and password, or continue with GitHub.
+
+Their account then appears under **People**. To deploy their own code, they connect their own
+GitHub ([Connect GitHub](github.md)).
 
 ## Good to know
 
 - Everyone's apps run on the same computer, so invite people you trust. See
-  [Security](security.md).
+  [Security](security.md#who-can-do-what) for what members and admins can do.
+- To make someone an admin, change their role under **People**.
 - Forgotten password? An admin can create a reset link under **People**, or on the computer:
   `sudo hangar-admin reset-password <username>`.
-- People can delete their own accounts under **Account**.
+- People can delete their own accounts under **Account**. Their apps go with the account; their
+  kept data stays until an admin deletes it (see
+  [what is kept](updating.md#what-is-kept-when-you-delete)).

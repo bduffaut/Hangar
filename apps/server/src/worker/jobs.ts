@@ -14,6 +14,7 @@ import { pollProjects } from './poller.ts'
 import { reconcile, reconnectOwnerNetworks } from './reconciler.ts'
 import { removeStack } from './stack.ts'
 import { syncVisitorSites } from '../modules/visitors/service.ts'
+import { recordAppSamples } from '../modules/insight/service.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
 /** A deploy that a restart cut short this recently is tried again when Hangar starts. */
@@ -116,10 +117,12 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   })
   // Visitor tracking (D59): new public apps join Umami, and pages get its script.
   await ctx.queue.work('visitors', () => syncVisitorSites(ctx))
+  await ctx.queue.work('samples', () => recordAppSamples(ctx))
   await ctx.queue.schedule('gc', '17 * * * *')
   await ctx.queue.schedule('visitors', '* * * * *')
   await ctx.queue.schedule('poll', '* * * * *')
   await ctx.queue.schedule('addresses', '* * * * *')
+  await ctx.queue.schedule('samples', '* * * * *')
   ctx.log.info('Worker started')
 
   return {

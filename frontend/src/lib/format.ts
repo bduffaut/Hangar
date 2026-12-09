@@ -69,3 +69,25 @@ export const cleanCpuModel = (model: string) =>
     .replace(/\bCPU\b/g, '')
     .replace(/\s+/g, ' ')
     .trim()
+
+/** A typical time in words: "48 s", "2 min 5 s", "1 h 4 min". */
+export function formatSeconds(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  if (total < 60) return `${total} s`
+  const minutes = Math.floor(total / 60)
+  if (minutes < 60) return total % 60 ? `${minutes} min ${total % 60} s` : `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+/** A response time: "212 ms", "1.4 s". */
+export function formatMs(ms: number): string {
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
+}
+
+/** A share as a percentage that never rounds up to 100 unless it is: "99.9%", "100%". */
+export function formatShare(part: number, whole: number): string {
+  if (whole <= 0) return '–'
+  if (part === whole) return '100%'
+  const value = Math.floor((part / whole) * 1000) / 10
+  return `${value.toFixed(1)}%`
+}

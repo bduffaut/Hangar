@@ -4,6 +4,7 @@ import { z } from 'zod'
 import {
   demoAccount,
   demoDeployments,
+  demoInsight,
   demoLog,
   demoProjects,
   demoProjectVisitors,
@@ -32,6 +33,7 @@ describe('the sample hangar', () => {
       const list = demoDeployments(project.id)
       expect(() => contract.listDeployments.response.parse(list)).not.toThrow()
       for (const d of list) expect(() => z.array(schemas.logLine).parse(demoLog(d))).not.toThrow()
+      expect(() => contract.projectInsight.response.parse(demoInsight(project.id))).not.toThrow()
       for (const range of ['24h', '7d', '30d'] as const) {
         const visitors = demoProjectVisitors(project.id, range)
         expect(() => contract.projectVisitors.response.parse(visitors)).not.toThrow()

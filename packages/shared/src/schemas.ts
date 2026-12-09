@@ -607,6 +607,8 @@ export const deploymentView = z.object({
   isCurrent: z.boolean(),
   createdAt: timestamp,
   startedAt: timestamp.nullable(),
+  /** When the build (or download) ended and starting began; null before then and on old rows. */
+  deployingAt: timestamp.nullable(),
   finishedAt: timestamp.nullable(),
 })
 export type DeploymentView = z.infer<typeof deploymentView>
@@ -890,3 +892,60 @@ export const projectVisitorsView = z.object({
   consoleUrl: z.string().nullable(),
 })
 export type ProjectVisitorsView = z.infer<typeof projectVisitorsView>
+
+// Insight: how one app has been doing, from what Hangar measured (modules/insight).
+
+/** How long the readings on an app's page reach back. */
+export const INSIGHT_HOURS = 24
+export const INSIGHT_DAYS = 30
+
+export const projectInsight = z.object({
+  /** Its container right now, as Docker reports it; null when nothing is running. */
+  container: z
+    .object({
+      state: z.enum(['running', 'restarting', 'stopped']),
+      /** When the container last started: how long it has been up. */
+      startedAt: timestamp.nullable(),
+      /** Times Docker restarted it after it stopped on its own: crashes. */
+      restartCount: z.number().int(),
+      /** It last stopped because it ran out of memory. */
+      oomKilled: z.boolean(),
+      /** The image's own health check (D46), or null when the image declares none. */
+      health: z.enum(['starting', 'healthy', 'unhealthy']).nullable(),
+      /** Health checks failed in a row, when the image has one. */
+      failingStreak: z.number().int().nullable(),
+    })
+    .nullable(),
+  /** CPU and memory, averaged per 5 minutes over the last day, oldest first. */
+  resources: z.array(
+    z.object({ at: timestamp, cpuPercent: z.number(), memoryUsedBytes: z.number() }),
+  ),
+  /** Each public address over the last day, from the checks made every minute (D33). */
+  addresses: z.array(
+    z.object({
+      hostname: z.string(),
+      checks: z.number().int(),
+      /** Checks where the app answered. */
+      live: z.number().int(),
+      /** Median time to the app's answer, in milliseconds. */
+      medianMs: z.number().nullable(),
+      /** Per 5 minutes, oldest first: whether every check answered, and the mean answer time. */
+      series: z.array(z.object({ at: timestamp, live: z.boolean(), ms: z.number().nullable() })),
+    }),
+  ),
+  deploys: z.object({
+    /** The last 30 days, oldest first; `date` is YYYY-MM-DD in UTC. */
+    days: z.array(z.object({ date: z.string(), ready: z.number(), failed: z.number() })),
+    /** Finished deployments in those 30 days (cancelled and superseded ones left out). */
+    total: z.number().int(),
+    ready: z.number().int(),
+    failed: z.number().int(),
+    /** Medians, in seconds, over the last 30 successful deployments. Null without data. */
+    medianBuildSeconds: z.number().nullable(),
+    medianStartSeconds: z.number().nullable(),
+    medianTotalSeconds: z.number().nullable(),
+    lastFailureAt: timestamp.nullable(),
+    lastReadyAt: timestamp.nullable(),
+  }),
+})
+export type ProjectInsight = z.infer<typeof projectInsight>

@@ -77,11 +77,11 @@ test('create, deploy, configure, roll back, and delete a project', async ({ page
 
   // History, charts, and rolling back to the first deployment.
   await page.getByRole('link', { name }).first().click()
-  await expect(page.getByRole('tab', { name: 'Deployments' })).toBeVisible()
-  const history = page.locator('.hg-table')
-  await expect(history.locator('tbody tr')).toHaveCount(2)
-  await expect(page.getByRole('img', { name: 'Build time per deployment' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Live' }).first()).toBeVisible()
   await shot(page, `${device}-project`)
+  await page.getByRole('tab', { name: 'Deployments' }).click()
+  const history = page.locator('.hg-table')
+  await expect(history.locator('tbody tr[data-deployment]')).toHaveCount(2)
   await history.getByRole('row', { name: /#1/ }).getByRole('button', { name: 'Roll back' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Roll back' }).click()
   await expect(history.getByRole('row', { name: /#3/ })).toContainText('Airborne', {
