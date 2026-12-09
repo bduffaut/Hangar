@@ -70,8 +70,9 @@ that opens it.
 - **A bigger drive for big data.** By default an app's data is kept on the computer's main disk.
   An admin can set a drive aside for it: see [Keep big data on another drive](#keep-big-data-on-another-drive).
 - **Deleting an app keeps its data** unless you tick the box to delete it too. Install it again
-  with the same name and it picks the data back up. Data left by deleted apps is listed under
-  **Settings → Storage**.
+  with the same name and it picks the data back up, passwords included. Data left by deleted apps
+  is listed for admins under **Settings → Storage → Kept data**. Hangar does not back kept folders
+  up yet: see [Backups](updating.md#kept-folders).
 
 ## A private https:// address
 
