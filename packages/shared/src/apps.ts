@@ -375,6 +375,12 @@ export interface CatalogApp {
    */
   addressEnv?: string
   /**
+   * The app counts visits to every public site on this computer (D59): Umami. Hangar signs in to
+   * it with the `UMAMI_PASSWORD` secret, adds each public app as a website, and puts its script on
+   * their pages. One per computer.
+   */
+  visitorTracker?: true
+  /**
    * Whoever opens it first becomes its admin (or it starts with a well-known password). Such an
    * app gets no public address at install: its owner finishes the setup first, then adds one.
    */
@@ -1331,6 +1337,64 @@ export const CATALOG: CatalogApp[] = [
     ],
     tier: 'standard',
   },
+  {
+    id: 'umami',
+    name: 'Umami',
+    category: 'monitoring',
+    summary:
+      'See who visits your sites: pages, visitors, and where they came from, without cookies.',
+    description:
+      'Umami counts the visits to every app you put on the internet with Hangar: how many people, which pages, and which sites sent them. Hangar adds its small script to your public pages by itself, so there is nothing to change in your code, and shows the numbers on each app’s Visitors tab. It sets no cookies and keeps everything on this computer. It runs as two parts (the app and its database), and an admin installs it once for the whole computer.',
+    website: 'https://umami.is',
+    image:
+      'ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0',
+    port: 3000,
+    memoryLimitMb: 768,
+    volumes: [],
+    env: {
+      // `${NAME}` here is filled from the secrets at install (D59).
+      DATABASE_URL: 'postgresql://umami:${UMAMI_DBPASS}@database:5432/umami',
+      // Visits arrive through the Cloudflare tunnel, which names the visitor's address here.
+      CLIENT_IP_HEADER: 'cf-connecting-ip',
+      DISABLE_TELEMETRY: '1',
+      DISABLE_UPDATES: '1',
+      // No calls to other services, such as the one that fetches each website's icon.
+      PRIVATE_MODE: '1',
+    },
+    // UMAMI_PASSWORD becomes the admin's password: Hangar sets it once the app is live (D59).
+    secrets: ['UMAMI_DBPASS', 'APP_SECRET', 'UMAMI_PASSWORD'],
+    services: [
+      {
+        name: 'database',
+        image:
+          'postgres:18@sha256:f5cbc081c25690710f3fc6f4c61a7565382bae01ca0d0f2028a53d7926b85a20',
+        memoryLimitMb: 512,
+        env: {
+          POSTGRES_PASSWORD: '${UMAMI_DBPASS}',
+          POSTGRES_USER: 'umami',
+          POSTGRES_DB: 'umami',
+        },
+        volumes: [
+          {
+            name: 'database',
+            mountPath: '/var/lib/postgresql',
+            purpose: 'Every visit counted, and the websites',
+            backup: true,
+          },
+        ],
+        healthCommand: 'pg_isready -U umami -d umami',
+      },
+    ],
+    visitorTracker: true,
+    // It starts with a well-known password until Hangar replaces it, so it starts private.
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Nothing to set up: Hangar replaces Umami’s starting password with its own and adds every app that has a public address. Their numbers appear on each app’s Visitors tab within a minute of the first visit.',
+      'To open Umami’s full console, sign in as admin with the password in UMAMI_PASSWORD, under this app’s Environment tab.',
+      'Settings → Visitors turns tracking off for the whole computer; each app’s Settings turns it off for that app.',
+    ],
+    tier: 'elevated',
+  },
 ]
 
 /** The image a service runs for an app at `appImage`: `{version}` becomes the app's tag. */
@@ -1347,17 +1411,25 @@ export function addressEnvValue(own: string | undefined, hostnames: string[]): s
   return [...new Set(origins)].join(',')
 }
 
+/** Fills each `${NAME}` in `env`'s values from `values`; unknown names become empty. */
+export function fillEnv(
+  env: Record<string, string>,
+  values: Record<string, string>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).map(([key, value]) => [
+      key,
+      value.replace(/\$\{([A-Z0-9_]+)\}/g, (_, name: string) => values[name] ?? ''),
+    ]),
+  )
+}
+
 /** Fills `${NAME}` in a service's env from the app's env vars; unknown names become empty. */
 export function serviceEnv(
   service: CatalogService,
   appEnv: Record<string, string>,
 ): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(service.env).map(([key, value]) => [
-      key,
-      value.replace(/\$\{([A-Z0-9_]+)\}/g, (_, name: string) => appEnv[name] ?? ''),
-    ]),
-  )
+  return fillEnv(service.env, appEnv)
 }
 
 export function catalogApp(id: string): CatalogApp | null {

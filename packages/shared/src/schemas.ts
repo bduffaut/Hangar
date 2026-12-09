@@ -392,6 +392,8 @@ export const projectPatch = projectInput
     device: z.string().max(255).optional(),
     /** Turn private HTTPS on the Tailscale name on or off for the app (D57). */
     privateHttps: z.boolean().optional(),
+    /** Count visits to its public addresses with the computer's Umami (D59). */
+    trackVisitors: z.boolean().optional(),
     ...appStorage,
   })
   .partial()
@@ -600,6 +602,10 @@ export const projectView = z.object({
   httpsUrl: z.string().nullable(),
   /** What the computer's helper said went wrong serving it, in words; null when nothing did. */
   httpsProblem: z.string().nullable(),
+  /** The owner's choice to count visits to its public addresses (D59). */
+  trackVisitors: z.boolean(),
+  /** Whether they are counted right now: tracking on, a public address, and Umami ready. */
+  visitorsTracked: z.boolean(),
   /** USB sticks passed to the app (D55), by their stable path on the computer. */
   devices: z.array(z.object({ path: z.string(), name: z.string(), mountPath: z.string() })),
   /** Ports published on the computer's Tailscale address (D51), with the address to connect to. */
@@ -763,3 +769,83 @@ export const metricsSample = z.object({
   ),
 })
 export type MetricsSample = z.infer<typeof metricsSample>
+
+// Visitor tracking (D59): the computer's Umami counts the visits to every public site.
+
+/**
+ * `not_installed`: no Umami yet. `off`: an admin turned tracking off. `not_running`: Umami is
+ * stopped or has not gone live. `signin_failed`: its admin password is not the one Hangar has.
+ * `unreachable`: it did not answer. `plugin_missing`: the proxy has not loaded Hangar's middleware.
+ * `ready`: counting.
+ */
+export const VISITORS_STATES = [
+  'not_installed',
+  'off',
+  'not_running',
+  'signin_failed',
+  'unreachable',
+  'plugin_missing',
+  'ready',
+] as const
+export type VisitorsState = (typeof VISITORS_STATES)[number]
+
+export const visitorsSettingsView = z.object({
+  /** An admin's switch for the whole computer. */
+  on: z.boolean(),
+  /** The Umami app, with its private address, or null when none is installed. */
+  app: z.object({ id, name: z.string(), url: z.string().nullable() }).nullable(),
+  state: z.enum(VISITORS_STATES),
+  /** What is wrong and what to do, in words; null when nothing is. */
+  message: z.string().nullable(),
+  /** Every app with a public address, and whether its visits are counted. */
+  sites: z.array(
+    z.object({
+      app: z.string(),
+      owner: z.string(),
+      hostnames: z.array(z.string()),
+      tracked: z.boolean(),
+      /** Why not, when it is not. */
+      reason: z.string().nullable(),
+    }),
+  ),
+})
+export type VisitorsSettingsView = z.infer<typeof visitorsSettingsView>
+
+export const visitorsPatch = z.object({ on: z.boolean() })
+
+export const VISITOR_RANGES = ['24h', '7d', '30d'] as const
+export type VisitorRange = (typeof VISITOR_RANGES)[number]
+export const visitorsQuery = z.object({ range: z.enum(VISITOR_RANGES).default('24h') })
+
+const visitorTotals = z.object({
+  views: z.number().int(),
+  visitors: z.number().int(),
+  visits: z.number().int(),
+  /** Visits that saw one page and left, from 0 to 1. */
+  bounceRate: z.number(),
+  /** The average time a visit lasted, in seconds. */
+  averageSeconds: z.number(),
+})
+export type VisitorTotals = z.infer<typeof visitorTotals>
+
+export const projectVisitorsView = z.object({
+  tracked: z.boolean(),
+  /** Why its visits are not counted, in words, when they are not. */
+  reason: z.string().nullable(),
+  range: z.enum(VISITOR_RANGES),
+  /** People on it in the last five minutes. */
+  now: z.number().int(),
+  totals: visitorTotals,
+  /** The same totals for the period before, to compare. */
+  previous: visitorTotals,
+  /** Per hour (24h) or per day, oldest first, in UTC. */
+  series: z.array(
+    z.object({ at: z.string(), views: z.number().int(), visitors: z.number().int() }),
+  ),
+  pages: z.array(z.object({ path: z.string(), visitors: z.number().int() })),
+  /** Sites that sent visitors; direct visits are not listed. */
+  referrers: z.array(z.object({ source: z.string(), visitors: z.number().int() })),
+  /** Umami's own page for the site, for admins who sign in to it. */
+  consoleUrl: z.string().nullable(),
+})
+export type ProjectVisitorsView = z.infer<typeof projectVisitorsView>

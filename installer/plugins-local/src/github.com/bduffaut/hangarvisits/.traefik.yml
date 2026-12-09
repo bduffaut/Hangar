@@ -1,0 +1,7 @@
+# Hangar's own Traefik middleware (D59), loaded from this folder as a local plugin.
+displayName: Hangar visitor tracking
+type: middleware
+import: github.com/bduffaut/hangarvisits
+summary: Adds Umami's tracking script to the HTML pages of a site Hangar tracks.
+testData:
+  websiteId: 00000000-0000-4000-8000-000000000000

@@ -36,6 +36,8 @@ services:
     volumes:
       - ./traefik.yml:/etc/traefik/traefik.yml:ro
       - traefik-dynamic:/etc/traefik/dynamic:ro
+      # Hangar's visitor tracking middleware (D59), from the release.
+      - ./plugins-local:/plugins-local:ro
     networks: [hangar, hangar-apps]
 
   hangar-core:

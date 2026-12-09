@@ -606,3 +606,12 @@ describe('private https:// addresses (D57)', () => {
     void owner
   })
 })
+
+describe('visitor tracking (D59)', () => {
+  it('has a proxy that loaded Hangar’s own middleware from the release', async () => {
+    // Core writes a check router that uses the plugin; Traefik only enables it when the plugin
+    // compiled and loaded. A plugin Traefik cannot run must never reach a release.
+    await h.ctx.queue.send('reconcile', {})
+    await eventually(async () => expect(await h.ctx.proxy.visitsPluginReady()).toBe(true), 60_000)
+  })
+})

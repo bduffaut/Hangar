@@ -51,8 +51,9 @@ test('the tour shows the dashboard and sends actions to the install guide', asyn
   await expect(page.getByText('recipes-api').first()).toBeVisible()
   // The launcher: a tile per app, catalog apps first under their own name.
   const tiles = page.locator('.hg-launcher-tile')
-  await expect(tiles.nth(0)).toContainText('Immich')
-  await expect(tiles.nth(1)).toContainText('Jellyfin')
+  await expect(tiles.nth(0)).toContainText('Home Assistant')
+  await expect(tiles.nth(1)).toContainText('Immich')
+  await expect(tiles.nth(2)).toContainText('Jellyfin')
   await page.screenshot({ path: 'test-results/tour-home.png', fullPage: true })
 
   // An app made of several parts: Radio lists them and plays any one's output.
@@ -88,4 +89,24 @@ test('the tour shows the dashboard and sends actions to the install guide', asyn
   ).toBeVisible()
   await prompt.getByRole('button', { name: 'Read the install guide' }).click()
   await expect(page).toHaveURL(/\/docs\/install$/)
+})
+
+test('the tour shows visitor numbers for a public site (D59)', async ({ page }) => {
+  await page.goto('/tour/projects/portfolio/visitors')
+  await expect(page.getByRole('status').filter({ hasText: 'on it now' })).toBeVisible()
+  await expect(page.getByText('Top pages')).toBeVisible()
+  await expect(page.getByText('news.ycombinator.com')).toBeVisible()
+  await page.getByRole('button', { name: 'Last 7 days' }).click()
+  await expect(page.getByText('Visitors', { exact: true }).first()).toBeVisible()
+  await page.screenshot({ path: 'test-results/tour-visitors.png', fullPage: true })
+  // A private app has no Visitors tab.
+  await page.goto('/tour/projects/jellyfin')
+  await expect(page.getByRole('tab', { name: /Radio/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Visitors/ })).toHaveCount(0)
+  // The admin's switch, with every public site.
+  await page.goto('/tour/settings/visitors')
+  const sites = page.locator('table.hg-visitors-sites')
+  await expect(sites).toContainText('portfolio')
+  await expect(page.getByText(/Counting, with/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/tour-visitors-settings.png', fullPage: true })
 })

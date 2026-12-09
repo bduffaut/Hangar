@@ -9,8 +9,11 @@ export type NewProject = typeof projects.$inferInsert
 export async function listProjectRoutes(db: Db) {
   return db
     .select({
+      id: projects.id,
       name: projects.name,
       hostnames: projects.hostnames,
+      trackVisitors: projects.trackVisitors,
+      visitorsSiteId: projects.visitorsSiteId,
       desiredState: projects.desiredState,
       web: projects.web,
       hostNetwork: projects.hostNetwork,

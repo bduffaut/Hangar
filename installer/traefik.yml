@@ -88,6 +88,14 @@ api:
 ping:
   entryPoint: traefik
 
+# Visitor tracking (D59): Hangar's own middleware, read from /plugins-local (a folder of the
+# release, mounted read-only). It adds Umami's script to the pages of tracked public sites. Nothing
+# is downloaded: Traefik's plugin catalog is never contacted for a local plugin.
+experimental:
+  localPlugins:
+    hangarvisits:
+      moduleName: github.com/bduffaut/hangarvisits
+
 providers:
   file:
     directory: /etc/traefik/dynamic

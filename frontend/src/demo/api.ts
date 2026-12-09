@@ -7,6 +7,7 @@ import {
   demoLibraries,
   demoProject,
   demoProjects,
+  demoProjectVisitors,
   demoRepos,
   demoSession,
   demoServices,
@@ -15,6 +16,7 @@ import {
   demoStorage,
   demoUsers,
   demoSystemInfo,
+  demoVisitorsSettings,
   startSimulation,
 } from './data.ts'
 import { askToSignUp } from './mode.ts'
@@ -130,6 +132,10 @@ export async function demoCall(
       }
       return { key, value: values[key] ?? '' }
     }
+    case 'getVisitors':
+      return demoVisitorsSettings()
+    case 'projectVisitors':
+      return demoProjectVisitors(id, (input.query?.range as '24h' | '7d' | '30d') ?? '24h')
     case 'flightStats':
       return demoStats()
     case 'systemInfo':

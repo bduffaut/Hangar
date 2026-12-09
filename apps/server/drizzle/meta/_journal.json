@@ -127,6 +127,13 @@
       "when": 1796158449489,
       "tag": "0017_private_https",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796790326813,
+      "tag": "0018_visitor_tracking",
+      "breakpoints": true
     }
   ]
 }

@@ -6,12 +6,14 @@ import {
   demoDeployments,
   demoLog,
   demoProjects,
+  demoProjectVisitors,
   demoSample,
   demoSession,
   demoSettings,
   demoStats,
   demoUsers,
   demoSystemInfo,
+  demoVisitorsSettings,
 } from './data.ts'
 
 // The tour renders the real dashboard, so its sample data must match the API contract exactly.
@@ -25,10 +27,15 @@ describe('the sample hangar', () => {
     expect(() => contract.getSettings.response.parse(demoSettings)).not.toThrow()
     expect(() => contract.getAccount.response.parse(demoAccount)).not.toThrow()
     expect(() => schemas.metricsSample.parse(demoSample())).not.toThrow()
+    expect(() => contract.getVisitors.response.parse(demoVisitorsSettings())).not.toThrow()
     for (const project of demoProjects()) {
       const list = demoDeployments(project.id)
       expect(() => contract.listDeployments.response.parse(list)).not.toThrow()
       for (const d of list) expect(() => z.array(schemas.logLine).parse(demoLog(d))).not.toThrow()
+      for (const range of ['24h', '7d', '30d'] as const) {
+        const visitors = demoProjectVisitors(project.id, range)
+        expect(() => contract.projectVisitors.response.parse(visitors)).not.toThrow()
+      }
     }
   })
 

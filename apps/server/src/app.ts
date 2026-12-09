@@ -11,6 +11,7 @@ import { settingsRoutes } from './modules/settings/routes.ts'
 import { storageRoutes } from './modules/storage/routes.ts'
 import { systemRoutes } from './modules/system/routes.ts'
 import { userRoutes } from './modules/users/routes.ts'
+import { visitorRoutes } from './modules/visitors/routes.ts'
 import { webhookRoutes } from './modules/webhooks/routes.ts'
 
 export function buildApp(ctx: Ctx) {
@@ -28,6 +29,7 @@ export function buildApp(ctx: Ctx) {
     deploymentRoutes(scoped)
     envVarRoutes(scoped)
     storageRoutes(scoped)
+    visitorRoutes(scoped)
     metricsRoutes(scoped)
     webhookRoutes(scoped)
     await serveDashboard(scoped)

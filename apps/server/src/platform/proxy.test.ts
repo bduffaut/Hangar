@@ -142,6 +142,77 @@ describe('renderRouting', () => {
     })
   })
 
+  describe('visitor tracking (D59)', () => {
+    const site = '0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f'
+    const umami = { host: 'hangar-app-umami-1', port: 3000 }
+    const apps = [
+      {
+        name: 'blog',
+        hostnames: ['blog.example.com', 'example.com'],
+        target: lanOnly.apps[0]!.target,
+        visitorsSiteId: site,
+      },
+      { name: 'quiet', hostnames: ['quiet.example.com'], target: lanOnly.apps[0]!.target },
+      { name: 'home', hostnames: [], target: lanOnly.apps[0]!.target, visitorsSiteId: site },
+    ]
+    const tracked = { ...lanOnly, apps, visitors: { target: umami, pluginReady: true } }
+
+    it('adds the script to a tracked site and sends only its two paths to Umami', () => {
+      const { routers, middlewares, services } = renderRouting(tracked).http
+      expect(routers['public-blog']!.middlewares).toEqual(['visits-blog'])
+      expect(middlewares['visits-blog']).toEqual({
+        plugin: {
+          hangarvisits: { websiteId: site, scriptPath: '/_hangar/visits/script.js' },
+        },
+      })
+      expect(routers['visits-blog']).toEqual({
+        entryPoints: ['public'],
+        rule: '(Host(`blog.example.com`) || Host(`example.com`)) && (Path(`/_hangar/visits/script.js`) || Path(`/_hangar/visits/api/send`))',
+        priority: 10_000,
+        service: 'visits-collector',
+        middlewares: ['visits-strip'],
+      })
+      expect(middlewares['visits-strip']).toEqual({
+        stripPrefix: { prefixes: ['/_hangar/visits'] },
+      })
+      expect(services['visits-collector']).toEqual({
+        loadBalancer: { servers: [{ url: 'http://hangar-app-umami-1:3000' }] },
+      })
+      // Not tracked, or not public: nothing changes.
+      expect(routers['public-quiet']!.middlewares).toBeUndefined()
+      expect(routers['visits-quiet']).toBeUndefined()
+      expect(routers['visits-home']).toBeUndefined()
+      // Umami's console is never on a public entrypoint.
+      expect(
+        Object.values(routers).filter(
+          (r) => r.service === 'visits-collector' && !r.rule.includes('/_hangar/visits/'),
+        ),
+      ).toEqual([])
+    })
+
+    it('tracks nothing until the plugin loaded, or while Umami is not running', () => {
+      for (const visitors of [
+        { target: umami, pluginReady: false },
+        { target: null, pluginReady: true },
+      ]) {
+        const { routers, services } = renderRouting({ ...tracked, visitors }).http
+        expect(routers['public-blog']!.middlewares).toBeUndefined()
+        expect(routers['visits-blog']).toBeUndefined()
+        expect(services['visits-collector']).toBeUndefined()
+      }
+    })
+
+    it('always has the check router that tells core whether the plugin loaded', () => {
+      const { routers, middlewares } = renderRouting(lanOnly).http
+      expect(routers['hangar-visits-check']).toMatchObject({
+        entryPoints: ['traefik'],
+        service: 'noop@internal',
+        middlewares: ['hangar-visits-check'],
+      })
+      expect(middlewares['hangar-visits-check']).toHaveProperty('plugin.hangarvisits')
+    })
+  })
+
   it('tags every route to core with the entrypoint it came from', () => {
     const { routers } = renderRouting({ ...lanOnly, defaultDomain: 'example.com' }).http
     for (const router of Object.values(routers).filter((r) => r.service === 'core')) {

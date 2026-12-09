@@ -319,6 +319,28 @@ export const contract = {
     access: 'admin',
     response: z.array(s.deviceView),
   }),
+  // Visitor tracking (D59): the computer's switch, and each app's numbers.
+  getVisitors: endpoint({
+    method: 'GET',
+    path: '/api/visitors',
+    access: 'admin',
+    response: s.visitorsSettingsView,
+  }),
+  updateVisitors: endpoint({
+    method: 'PATCH',
+    path: '/api/visitors',
+    access: 'admin',
+    body: s.visitorsPatch,
+    response: s.visitorsSettingsView,
+  }),
+  projectVisitors: endpoint({
+    method: 'GET',
+    path: '/api/projects/:id/visitors',
+    access: 'session',
+    params: s.idParams,
+    query: s.visitorsQuery,
+    response: s.projectVisitorsView,
+  }),
   listPorts: endpoint({
     method: 'GET',
     path: '/api/ports',

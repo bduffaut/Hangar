@@ -39,15 +39,18 @@ staging=$(mktemp -d)
 container=$(docker create "$image")
 proxy_config_changed=0
 if docker cp "$container:/app/installer/." "$staging" >/dev/null 2>&1; then
+  # The new lib.sh knows how to set up private https:// addresses for apps (D57) and the proxy's
+  # middleware (D59).
+  install -m 0644 "$staging/lib.sh" "$HANGAR_DIR/lib.sh"
+  # shellcheck source=installer/lib.sh
+  . "$HANGAR_DIR/lib.sh"
   cmp -s "$staging/traefik.yml" "$HANGAR_DIR/traefik.yml" || proxy_config_changed=1
   install -m 0644 "$staging/docker-compose.yml" "$HANGAR_DIR/docker-compose.yml"
   install -m 0644 "$staging/traefik.yml" "$HANGAR_DIR/traefik.yml"
-  install -m 0644 "$staging/lib.sh" "$HANGAR_DIR/lib.sh"
+  # The proxy's own middleware (D59); Traefik reads it once, at start.
+  install_proxy_plugins "$staging" && proxy_config_changed=1
   install -m 0755 "$staging/update.sh" /usr/local/bin/hangar-update
   install -m 0755 "$staging/uninstall.sh" /usr/local/bin/hangar-uninstall
-  # The new lib.sh knows how to set up private https:// addresses for apps (D57).
-  # shellcheck source=installer/lib.sh
-  . "$HANGAR_DIR/lib.sh"
   install_https_helper "$staging"
   if [ -f "$staging/tailscale.sh" ]; then
     install -m 0755 "$staging/tailscale.sh" "$HANGAR_DIR/tailscale.sh"

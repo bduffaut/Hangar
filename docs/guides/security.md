@@ -26,6 +26,10 @@
   the computer only with people you would give an account.
 - **Published images are what their makers ship.** Install apps from projects you trust, pinned
   to a version.
+- **Visitor numbers are seen by Umami's admin.** When an admin installs Umami, every account's
+  public sites are counted by default, and whoever signs in to Umami's console sees every site's
+  numbers (names, public addresses, and visits; nothing private about the visitors). Each owner can
+  turn counting off for their app under its Settings. See [Count your visitors](visitors.md).
 
 The full model and its known limits are in
 [SECURITY.md](https://github.com/bduffaut/Hangar/blob/main/SECURITY.md). Found a problem? Report it

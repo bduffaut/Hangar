@@ -27,6 +27,7 @@ services:
     volumes:
       - ../installer/traefik.yml:/etc/traefik/traefik.yml:ro
       - traefik-dynamic:/etc/traefik/dynamic:ro
+      - ../installer/plugins-local:/plugins-local:ro
     ports:
       - 80:80
       - 127.0.0.1:8082:8082

@@ -19,9 +19,10 @@ choices already filled in.
 | **Vaultwarden**         | Your own password manager, for every device                 | [Passwords](apps-passwords.md)            | Everyone           |
 | **Mealie**              | Recipes, meal plans, and shopping lists                     | [Around the house](apps-home.md)          | Everyone           |
 | **Uptime Kuma**         | Watches your sites and tells you when one is down           | [Around the house](apps-home.md)          | Everyone           |
-| **AdGuard Home**        | Blocks ads and trackers on every device in your tailnet     | [Around the house](apps-home.md)          | Admins             |
+| **AdGuard Home**        | Blocks ads and trackers on every device in your tailnet     | [Ad blocking](apps-adblock.md)            | Admins             |
 | **ntfy**                | Notifications to your phone from scripts and apps           | [Around the house](apps-home.md)          | Everyone           |
 | **Actual Budget**       | A household budget, kept at home                            | [Around the house](apps-home.md)          | Everyone           |
+| **Umami**               | Counts the visitors of every site you put on the internet   | [Count your visitors](visitors.md)        | Admins             |
 | **Forgejo**             | Your own Git server, like a private GitHub                  | [Developer tools](apps-developer.md)      | Everyone           |
 | **code-server**         | VS Code in your browser                                     | [Developer tools](apps-developer.md)      | Everyone           |
 | **Home Assistant**      | Your lights, sensors, and thermostat in one app             | [Smart home](apps-smart-home.md)          | Everyone           |

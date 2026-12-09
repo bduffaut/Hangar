@@ -20,6 +20,10 @@ export const settingsSchema = {
       htmlUrl: z.string(),
     })
     .nullable(),
+  /** The Umami app that counts visits to every public site (D59); null when none is installed. */
+  visitorsApp: z.uuid().nullable(),
+  /** An admin's switch for visitor tracking on the whole computer. */
+  visitorsOn: z.boolean(),
 }
 
 export type SettingKey = keyof typeof settingsSchema
@@ -33,6 +37,8 @@ export const SETTING_DEFAULTS: Settings = {
   cloudflareTunnelToken: null,
   setupCodeHash: null,
   githubApp: null,
+  visitorsApp: null,
+  visitorsOn: true,
 }
 
 export const SETTING_KEYS = Object.keys(settingsSchema) as SettingKey[]
