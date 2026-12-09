@@ -603,23 +603,119 @@ export const errorCopy = {
 /** The public site's front page (hangar.benduffaut.com). */
 export const landingCopy = {
   title: 'Deploy from GitHub to a computer you own',
-  lede: 'Hangar turns a spare laptop, mini PC, or Raspberry Pi into your own deploy platform, like Vercel at home. Push to GitHub and your app builds and goes live on your own domain. The dashboard stays private to your own devices.',
+  lede: 'Hangar turns a spare laptop, mini PC, or Raspberry Pi into your own Vercel. Push to GitHub and your app builds and goes live on your domain. Install ready-made apps like Jellyfin or Immich next to it. The dashboard stays private to your own devices.',
   install: 'Install Hangar',
   tour: 'Take the tour',
-  tourNote: 'Free and open source. The tour runs in your browser: nothing to install.',
+  tourNote: 'Free and open source. The tour runs in your browser with a sample hangar.',
   commandLabel: 'Run this on the computer that will host your apps (Ubuntu or Debian):',
   commandNote: 'It downloads the latest release from GitHub and checks it before anything runs.',
   commandGuide: 'Read the install guide',
-  free: 'Free and open source. Your computer, your apps, your data.',
-  flightPlan: 'flight-plan',
-  plan: [
-    { label: 'Repository', value: 'you/portfolio' },
-    { label: 'Server', value: 'home-laptop' },
-    { label: 'Build', value: 'Vite detected, built in 41 s' },
-    { label: 'Address', value: 'portfolio.yourdomain.com' },
-  ],
-  planStatus: 'Live',
+  /** The hero: one deploy after another, as the dashboard shows them. */
+  demo: {
+    label: 'A deploy, from push to live',
+    pushed: 'pushed',
+    replay: 'Watch again',
+    pause: 'Pause',
+    play: 'Play',
+    legs: ['Download', 'Build', 'Start', 'Check', 'Switch'],
+    flights: [
+      {
+        app: 'portfolio',
+        repo: 'you/portfolio',
+        commit: 'Add the new case study',
+        sha: 'a41c9e2',
+        address: 'example.com',
+        log: [
+          'Fetching a41c9e2 from you/portfolio',
+          'Vite detected. npm ci, then npm run build',
+          'Starting the new version next to the old one',
+          'Answered on port 4173 in 1.2 s',
+          'example.com now points to deployment #48',
+        ],
+      },
+      {
+        app: 'recipes-api',
+        repo: 'you/recipes-api',
+        commit: 'Cache search results for a minute',
+        sha: '7f03b1d',
+        address: 'api.example.com',
+        log: [
+          'Fetching 7f03b1d from you/recipes-api',
+          'Dockerfile found. Building the image',
+          'Starting the new version next to the old one',
+          'Answered on port 3000 in 0.8 s',
+          'api.example.com now points to deployment #112',
+        ],
+      },
+      {
+        app: 'blog',
+        repo: 'you/blog',
+        commit: 'Write up the Lisbon trip',
+        sha: 'c58e40a',
+        address: 'blog.example.com',
+        log: [
+          'Fetching c58e40a from you/blog',
+          'Astro detected. pnpm install, then pnpm build',
+          'Starting the new version next to the old one',
+          'Answered on port 4321 in 0.6 s',
+          'blog.example.com now points to deployment #31',
+        ],
+      },
+    ],
+  },
+  features: {
+    push: {
+      title: 'Push to GitHub, and it goes live',
+      body: 'Hangar watches your branch. Each new commit is built on your computer, started next to the running version, checked, and only then switched in. If anything fails, the old version keeps serving and nobody notices.',
+      points: [
+        'Any repository with a Dockerfile, or Node.js, Vite, Next.js, Astro, Python, Go, and static sites detected for you',
+        'Build logs as they happen, and the app’s own output live',
+        'Roll back to an earlier version in seconds, without rebuilding',
+      ],
+      history: 'Recent deploys of portfolio',
+    },
+    catalog: {
+      title: 'Install ready-made apps',
+      body: 'A catalog of open-source apps that run well on a home server. Pick one, choose where it keeps its files, and press Install. Hangar tells you when a new version is out.',
+      more: (n: number) => `${n} apps in the catalog, and any Docker image if you are the admin.`,
+    },
+    storage: {
+      title: 'Your files stay on your drives',
+      body: 'Point apps at folders you already have, like the movies on an external drive. What each app keeps lives on this computer, survives updates and restarts, and is listed so you know what to back up.',
+      folders: [
+        { name: 'Movies', path: '/srv/media/movies', note: 'Jellyfin reads it' },
+        { name: 'Photos', path: '/mnt/hdd/photos', note: 'Immich keeps uploads here' },
+        { name: 'Documents', path: '/mnt/hdd/paperless', note: 'Paperless stores scans here' },
+      ],
+    },
+    reach: {
+      title: 'Private by default, public when you choose',
+      body: 'The dashboard and your apps answer only on your Tailscale network: your phone, your laptop, nobody else. When an app should be on the internet, a free Cloudflare Tunnel carries visitors to it on your own domain, with HTTPS. Your home address stays hidden and no router ports are opened.',
+      you: 'Your phone and laptop',
+      computer: 'Your Hangar computer',
+      world: 'Anyone on the internet',
+      tailscale: 'Tailscale',
+      tailscaleNote: 'Only your devices',
+      cloudflare: 'Cloudflare Tunnel',
+      cloudflareNote: 'Only the apps you publish',
+      privateAddress: 'hangar.tail1234.ts.net',
+      publicAddress: 'portfolio.example.com',
+    },
+    visitors: {
+      title: 'See who visits',
+      body: 'Install Umami from the catalog and every public site on your computer is counted: visitors, top pages, and where they came from. It uses no cookies, and the numbers stay with you.',
+      reading: 'Visitors to portfolio, last 14 days',
+      total: '2,318',
+      pages: [
+        { path: '/', count: '1,402' },
+        { path: '/work/lighthouse', count: '611' },
+        { path: '/about', count: '305' },
+      ],
+      from: 'Most came from news.ycombinator.com',
+    },
+  },
   stepsTitle: 'From a spare computer to a live app',
+  stepsIntro: 'About ten minutes, start to finish.',
   steps: [
     {
       title: 'Get Tailscale',
@@ -627,7 +723,7 @@ export const landingCopy = {
     },
     {
       title: 'Run one command',
-      body: 'On a spare computer, paste the install command. It sets up Docker, Hangar, and Tailscale, and prints your private address.',
+      body: 'On the spare computer, paste the command below. It sets up Docker, Hangar, and Tailscale, and prints your private address.',
     },
     {
       title: 'Open your dashboard',
@@ -635,40 +731,31 @@ export const landingCopy = {
     },
     {
       title: 'Publish a repository',
-      body: 'Pick a repo and press Publish. Add a free Cloudflare Tunnel to put it on your domain. Every push deploys by itself.',
-    },
-  ],
-  whereTitle: 'What runs where',
-  where: [
-    {
-      name: 'Your computer',
-      body: 'Everything: the dashboard, builds, your apps, logs, and settings. Nothing about your apps is stored anywhere else.',
-    },
-    {
-      name: 'Tailscale',
-      body: 'A private network between your own devices. The dashboard answers only there, so nobody else can even see its sign-in page.',
-    },
-    {
-      name: 'Cloudflare (optional)',
-      body: 'Carries visitors to the apps you choose to publish, with HTTPS. Your home address stays hidden and no router ports are opened.',
+      body: 'Pick a repository and press Publish. Every push after that deploys by itself.',
     },
   ],
   needsTitle: 'What your computer needs',
   needs: [
-    'Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13, on 64-bit Intel/AMD or ARM',
-    '2 GB of memory and 10 GB of free disk',
-    'An internet connection. Docker and Tailscale are installed for you.',
+    { label: 'System', value: 'Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13' },
+    { label: 'Processor', value: '64-bit Intel, AMD, or ARM (a Raspberry Pi 4 or 5 works)' },
+    { label: 'Memory', value: '2 GB, more for apps like Immich' },
+    { label: 'Disk', value: '10 GB free, plus room for what your apps keep' },
+    {
+      label: 'Network',
+      value: 'An internet connection. Docker and Tailscale are installed for you.',
+    },
   ],
   source: 'Source on GitHub',
   docs: 'Guides',
   privacy: 'Privacy',
+  license: 'MIT license',
   faqTitle: 'Questions',
   faqMore: 'Something else? The guides cover every step, from installing to sharing with family.',
   faqGuides: 'Open the guides',
   faq: [
     {
       q: 'What does it cost?',
-      a: 'Nothing. Hangar is free and open source under the MIT license. Tailscale is free for personal use, and so is a Cloudflare Tunnel. You only need a computer that stays on.',
+      a: 'Nothing. Hangar is free and open source under the MIT license. Tailscale is free for personal use, and so is a Cloudflare Tunnel. You need a computer that stays on, and a domain if you want public addresses.',
     },
     {
       q: 'Is my dashboard on the internet?',
@@ -676,7 +763,7 @@ export const landingCopy = {
     },
     {
       q: 'Do I need an account on this site?',
-      a: 'No. This site is just the guide and the installer. There are no accounts here, and it never connects to your computer. Your Hangar is entirely yours.',
+      a: 'No. This site is the guides and the tour. There are no accounts here, and it never connects to your computer. Your Hangar is entirely yours.',
     },
     {
       q: 'Do I need to open ports on my router?',
@@ -684,7 +771,7 @@ export const landingCopy = {
     },
     {
       q: 'What can I deploy?',
-      a: 'Any repository with a Dockerfile, or a common framework Hangar can detect: Node.js, Vite, Next.js, Astro, Python, Go, static sites, and more. One computer can run many apps.',
+      a: 'Any repository with a Dockerfile, or a common framework Hangar can detect: Node.js, Vite, Next.js, Astro, Python, Go, static sites, and more. Or an app from the catalog. One computer can run many apps.',
     },
     {
       q: 'Can my family or team use it?',
@@ -694,7 +781,13 @@ export const landingCopy = {
       q: 'What if my computer is off?',
       a: 'Your apps go offline until it is back: they run on it. Hangar starts them again by itself after a restart. A mini PC or an old laptop on a shelf is ideal.',
     },
+    {
+      q: 'Why not rent a server instead?',
+      a: 'You can, and for a busy site you probably should. Hangar is for the computer you already have: no monthly bill, your photos and files stay at home, and apps like Jellyfin can read the drives plugged into it. Your apps are only as available as that computer and your home internet.',
+    },
   ],
+  closer: 'Your computer, your apps, your data.',
+  closerNote: 'Free and open source. About ten minutes to install.',
 } as const
 
 /** The tour on the public site: the real dashboard with a sample hangar, in the browser only. */
@@ -719,6 +812,57 @@ export const demoCopy = {
   promptInstall: 'Read the install guide',
   promptHow: 'How it works',
   promptKeepLooking: 'Keep exploring',
+  /**
+   * The guided tour of the sample hangar, page by page. `route` is where the step happens (a
+   * dashboard route name and its params); `target` is a `data-tour` mark on that page to light up.
+   * Without a target the card sits at the side and leaves the page in view.
+   */
+  tour: [
+    {
+      route: { name: 'home' },
+      target: 'deck',
+      title: 'The flight deck',
+      body: 'This is the dashboard of a sample Hangar on a laptop called thinkpad: live readings from the computer, and how its deploys went over the last two weeks.',
+    },
+    {
+      route: { name: 'home' },
+      target: 'departures',
+      title: 'Departures',
+      body: 'Deploys under way move along this route, from waiting to building to live. In this sample a new one takes off every minute or so.',
+    },
+    {
+      route: { name: 'home' },
+      target: 'projects',
+      title: 'Your apps',
+      body: 'One row per app: its address, the commit it runs, and its status. The lights are its latest deploys, newest on the right.',
+    },
+    {
+      route: { name: 'project', params: { name: 'portfolio', tab: 'visitors' } },
+      title: 'One app up close',
+      body: 'Every app has its own page: its deploys and build logs, its live output, its settings, and for a public site, who visits. These numbers come from Umami, installed from the catalog.',
+    },
+    {
+      route: { name: 'apps' },
+      title: 'Ready-made apps',
+      body: 'Jellyfin, Immich, Vaultwarden, Home Assistant, and more, set up to run well at home. Pick one, choose where it keeps its files, and press Install.',
+    },
+    {
+      route: { name: 'settings', params: { section: 'public' } },
+      title: 'Public addresses',
+      body: 'Connect a free Cloudflare Tunnel and add your domain here. Every app stays private to your devices until you give it a public address.',
+    },
+    {
+      route: { name: 'home' },
+      target: 'publish',
+      title: 'Publish a repository',
+      body: 'Pick any of your GitHub repositories and Hangar builds it on this computer and gives it an address. That is the tour. Look around as much as you like.',
+    },
+  ],
+  tourBack: 'Back',
+  tourProgress: (n: number, total: number) => `Step ${n} of ${total}`,
+  tourResume: (n: number, total: number) => `Resume the tour (${n} of ${total})`,
+  tourRestart: 'Start the tour',
+  tourKeys: 'Arrow keys move between steps. Escape closes the tour.',
   /** What a visitor tried to do, by endpoint; anything else is "do that". */
   actions: {
     createProject: 'publish an app',
