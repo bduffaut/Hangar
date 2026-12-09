@@ -35,8 +35,10 @@ const anchor = (text: string) =>
 
 /** The order of the guides in the side menu; anything not listed comes after, by name. */
 const ORDER = [
+  'getting-started',
   'install',
   'how-it-works',
+  'github',
   'tailscale',
   'go-public',
   'visitors',
@@ -51,7 +53,6 @@ const ORDER = [
   'apps-smart-home',
   'apps-games',
   'apps-developer',
-  'github',
   'sharing',
   'updating',
   'troubleshooting',
