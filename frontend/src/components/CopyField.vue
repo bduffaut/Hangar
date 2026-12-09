@@ -38,7 +38,7 @@ const copy = useClipboard()
   padding: var(--hg-space-1) var(--hg-space-1) var(--hg-space-1) var(--hg-space-3);
   border: 1px solid var(--hg-line);
   border-radius: var(--hg-radius-md);
-  background: var(--hg-raised);
+  background: color-mix(in srgb, var(--hg-canvas) 55%, transparent);
   min-width: 0;
 }
 .hg-copy-value {
@@ -46,5 +46,6 @@ const copy = useClipboard()
   overflow-x: auto;
   white-space: nowrap;
   font-size: var(--hg-size-sm);
+  scrollbar-width: thin;
 }
 </style>

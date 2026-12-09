@@ -94,6 +94,7 @@ defineExpose({
           :title="titleOf(widget)"
           :editable="editing"
           :fit="!!widget.sizeToContent"
+          :surface="widgetById(widget.id)!.surface ?? 'glass'"
           :data-widget="widget.id"
           @remove="remove"
         >

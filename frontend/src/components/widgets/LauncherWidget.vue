@@ -106,7 +106,7 @@ const iconOf = (href: string | null, id: string) =>
 
 <style scoped>
 .hg-launcher-wrap {
-  padding: var(--hg-space-1) var(--hg-space-3) var(--hg-space-3);
+  padding: var(--hg-space-1) var(--hg-widget-inset, var(--hg-space-3)) var(--hg-space-3);
 }
 .hg-launcher-empty {
   margin: 0;
@@ -118,9 +118,10 @@ const iconOf = (href: string | null, id: string) =>
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: var(--hg-space-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(6.75rem, 30%), 1fr));
+  gap: var(--hg-space-3);
 }
+/* Each tile is a small pane of glass; its status light sits in the corner like an annunciator. */
 .hg-launcher-tile {
   --light: var(--hg-status-cancelled);
   position: relative;
@@ -128,10 +129,12 @@ const iconOf = (href: string | null, id: string) =>
   flex-direction: column;
   align-items: center;
   gap: var(--hg-space-2);
-  padding: var(--hg-space-3) var(--hg-space-2) var(--hg-space-2);
-  border: 1px solid var(--hg-line);
+  padding: var(--hg-space-4) var(--hg-space-2) var(--hg-space-3);
+  border: 1px solid var(--hg-glass-edge);
   border-radius: var(--hg-radius-md);
-  background: color-mix(in srgb, var(--hg-raised) 55%, var(--hg-panel));
+  background: var(--hg-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   color: var(--hg-ink);
   text-decoration: none;
   /* Also a button, for apps whose tile copies an address. */
@@ -139,12 +142,12 @@ const iconOf = (href: string | null, id: string) =>
   font: inherit;
   cursor: pointer;
   transition:
-    transform var(--hg-motion-base) var(--hg-motion-easing),
+    border-color var(--hg-motion-fast) var(--hg-motion-easing),
     background-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-launcher-tile:hover {
-  transform: translateY(-2px);
-  background: var(--hg-raised);
+  border-color: color-mix(in srgb, var(--hg-accent) 60%, var(--hg-glass-edge));
+  background: color-mix(in srgb, var(--hg-raised) 85%, transparent);
 }
 .hg-launcher-tile:focus-visible {
   outline: 2px solid var(--hg-accent);
@@ -153,19 +156,20 @@ const iconOf = (href: string | null, id: string) =>
 .hg-launcher-icon {
   display: grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: var(--hg-radius-md);
-  background: var(--hg-panel);
+  background: color-mix(in srgb, var(--hg-canvas) 55%, transparent);
   border: 1px solid var(--hg-line);
-  font-weight: var(--hg-weight-bold);
-  font-size: var(--hg-size-md);
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-lg);
   color: var(--hg-ink-muted);
   overflow: hidden;
 }
 .hg-launcher-icon img {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.9rem;
+  height: 1.9rem;
   object-fit: contain;
 }
 .hg-launcher-name {
@@ -184,6 +188,9 @@ const iconOf = (href: string | null, id: string) =>
   border-radius: 50%;
   background: var(--light);
 }
+.is-live .hg-launcher-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--light) 22%, transparent);
+}
 .is-live {
   --light: var(--hg-status-ready);
 }
@@ -196,10 +203,5 @@ const iconOf = (href: string | null, id: string) =>
 .is-none .hg-launcher-name,
 .is-stopped .hg-launcher-name {
   color: var(--hg-ink-muted);
-}
-@media (prefers-reduced-motion: reduce) {
-  .hg-launcher-tile:hover {
-    transform: none;
-  }
 }
 </style>
