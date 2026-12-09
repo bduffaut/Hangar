@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import {
-  addressCopy,
   catalogApp,
   confirmCopy,
+  type ProjectInsight,
   projectTabsCopy,
   toastCopy,
-  triggerModeCopy,
 } from '@hangar/shared'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import CopyField from '../components/CopyField.vue'
@@ -15,15 +14,14 @@ import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
 import EnvEditor from '../components/project/EnvEditor.vue'
 import ProjectDeployments from '../components/project/ProjectDeployments.vue'
+import ProjectInstruments from '../components/project/ProjectInstruments.vue'
+import ProjectOverview from '../components/project/ProjectOverview.vue'
 import ProjectRadio from '../components/project/ProjectRadio.vue'
 import ProjectSettingsForm from '../components/project/ProjectSettingsForm.vue'
 import ProjectVisitors from '../components/project/ProjectVisitors.vue'
 import UpdateNotice from '../components/project/UpdateNotice.vue'
-import RunwayLights from '../components/RunwayLights.vue'
-import StatusBadge from '../components/StatusBadge.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
-import { useNow } from '../composables/useNow.ts'
-import { relativeTime, shortSha } from '../lib/format.ts'
+import { useLiveStore } from '../stores/live.ts'
 import { useProjectsStore } from '../stores/projects.ts'
 import {
   BaseButton,
@@ -34,13 +32,14 @@ import {
   useNotify,
 } from '../ui/index.ts'
 
-type Tab = 'deployments' | 'radio' | 'environment' | 'visitors' | 'settings'
+type Tab = 'overview' | 'deployments' | 'radio' | 'environment' | 'visitors' | 'settings'
 const VISITORS_TAB = {
   value: 'visitors' as const,
   label: projectTabsCopy.visitors,
   hint: projectTabsCopy.visitorsMeaning,
 }
 const ALL_TABS: { value: Tab; label: string; hint?: string }[] = [
+  { value: 'overview', label: projectTabsCopy.overview, hint: projectTabsCopy.overviewMeaning },
   { value: 'deployments', label: projectTabsCopy.deployments },
   { value: 'radio', label: projectTabsCopy.radio, hint: projectTabsCopy.radioMeaning },
   { value: 'environment', label: projectTabsCopy.environment },
@@ -53,7 +52,7 @@ const router = useRouter()
 const projects = useProjectsStore()
 const notify = useNotify()
 const confirm = useConfirmAction()
-const now = useNow()
+const live = useLiveStore()
 
 const name = computed(() => String(route.params.name))
 const project = computed(() => projects.byName.get(name.value) ?? null)
@@ -87,14 +86,52 @@ watch(
 // The tab lives in the address, so links and the back button work.
 const tab = computed<Tab>({
   get: () => {
-    const value = String(route.params.tab ?? 'deployments')
-    return (TABS.value.some((t) => t.value === value) ? value : 'deployments') as Tab
+    const value = String(route.params.tab ?? 'overview')
+    return (TABS.value.some((t) => t.value === value) ? value : 'overview') as Tab
   },
   set: (value) =>
     void router.replace({
       name: 'project',
-      params: { name: name.value, tab: value === 'deployments' ? undefined : value },
+      params: { name: name.value, tab: value === 'overview' ? undefined : value },
     }),
+})
+
+// Insight (modules/insight): read when the page opens, every minute after, and when a deployment
+// of this app finishes. Shared by the instrument panel and the Overview tab.
+const INSIGHT_REFRESH_MS = 60_000
+const insight = ref<ProjectInsight | null>(null)
+let insightFor: string | null = null
+async function loadInsight() {
+  const id = project.value?.id
+  if (!id) return
+  try {
+    const found = await api('projectInsight', { params: { id } })
+    if (project.value?.id === id) insight.value = found
+  } catch {
+    // The instruments say "Reading…" and try again in a minute.
+  }
+}
+watch(
+  () => project.value?.id,
+  (id) => {
+    if (!id || id === insightFor) return
+    insightFor = id
+    insight.value = null
+    void loadInsight()
+  },
+  { immediate: true },
+)
+const insightTimer = setInterval(() => {
+  if (document.visibilityState === 'visible') void loadInsight()
+}, INSIGHT_REFRESH_MS)
+const stopDeployments = live.onDeployment((d) => {
+  if (d.projectId === project.value?.id && ['ready', 'failed'].includes(d.status)) {
+    void loadInsight()
+  }
+})
+onBeforeUnmount(() => {
+  clearInterval(insightTimer)
+  stopDeployments()
 })
 
 const busy = ref<string | null>(null)
@@ -161,97 +198,36 @@ function dismissFirstSteps() {
     // Private browsing: the steps show again next time, which is harmless.
   }
 }
-const storageSummary = computed(() => {
-  const p = project.value
-  if (!p) return ''
-  const kept = p.volumes.length
-    ? `${p.volumes.length} kept ${p.volumes.length === 1 ? 'folder' : 'folders'}`
-    : ''
-  const parts = [kept, ...p.libraries.map((l) => l.name)].filter(Boolean)
-  return parts.length ? parts.join(', ') : 'None'
-})
-
 const running = computed(
   () => project.value?.desiredState === 'running' && project.value.current !== null,
 )
+/** One line under the title: what the app is, in words. */
+const context = computed(() => {
+  const p = project.value
+  if (!p) return ''
+  const kind = template.value
+    ? template.value.name
+    : p.kind === 'image'
+      ? 'An app from a published image'
+      : 'Built from its repository'
+  const memory = `${p.memoryLimitMb} MB of memory`
+  return p.web ? `${kind}, with ${memory}.` : `${kind}, not a web page, with ${memory}.`
+})
 </script>
 
 <template>
   <template v-if="project">
-    <PageHeader :title="project.name">
-      <template #meta>
-        <div class="hg-project-meta">
-          <StatusBadge v-if="project.latest" :status="project.latest.status" />
-          <a
-            v-if="project.url && running"
-            :href="project.url"
-            target="_blank"
-            rel="noopener"
-            class="hg-project-link"
-          >
-            {{ project.url.replace(/^https?:\/\//, '') }}
-            <BaseIcon name="external" :size="14" />
-          </a>
-          <span v-else-if="!project.web && running && !project.ports.length" class="hg-muted">
-            Other apps reach it at <code>{{ project.name }}:{{ project.port }}</code>
-          </span>
-          <template v-else-if="!project.web && running">
-            <span
-              v-for="p in project.ports.filter((p) => p.address)"
-              :key="`${p.port}/${p.protocol}`"
-              class="hg-project-link"
-            >
-              <BaseIcon name="server" :size="14" />
-              <code>{{ p.address }}</code
-              ><span v-if="p.protocol === 'udp'" class="hg-muted"> (UDP)</span>
-            </span>
-          </template>
-          <span v-else-if="project.desiredState === 'stopped'" class="hg-muted">Stopped</span>
-          <template v-if="running">
-            <a
-              v-for="address in project.addresses"
-              :key="address.hostname"
-              v-hint.bottom="addressCopy[address.status].label"
-              :href="address.url"
-              target="_blank"
-              rel="noopener"
-              class="hg-project-link"
-            >
-              <span class="hg-address-dot" :class="`is-${address.status}`" aria-hidden="true" />
-              {{ address.hostname }}
-              <span class="hg-visually-hidden">: {{ addressCopy[address.status].label }}</span>
-              <BaseIcon name="globe" :size="14" />
-            </a>
-          </template>
-          <span v-for="d in project.devices" :key="d.path" class="hg-muted">
-            USB: {{ d.name }}
-          </span>
-          <span
-            v-if="project.hostNetwork"
-            v-hint.bottom="'It runs on the computer’s own network, to find devices there'"
-            class="hg-muted"
-          >
-            Also on your home network, port {{ project.port }}
-          </span>
-          <span v-if="project.kind === 'image'" class="hg-muted hg-project-repo">
-            <BaseIcon name="server" :size="14" />
-            <code>{{ project.image }}</code>
-          </span>
-          <span v-else class="hg-muted hg-project-repo">
-            <BaseIcon name="branch" :size="14" />
-            {{ project.repoUrl.replace(/^https:\/\/(www\.)?/, '') }}, {{ project.branch }}
-          </span>
-        </div>
-      </template>
+    <PageHeader :title="project.name" :subtitle="context">
       <template #actions>
-        <BaseButton
-          variant="primary"
-          :icon="project.kind === 'image' ? 'download' : 'rocket'"
-          :label="project.kind === 'image' ? 'Update' : 'Deploy'"
-          :loading="busy === 'deploy'"
-          :disabled="busy !== null"
-          @click="deploy"
-        />
+        <a
+          v-if="project.url && running"
+          :href="project.url"
+          target="_blank"
+          rel="noopener"
+          class="hg-open-app"
+        >
+          Open <BaseIcon name="external" :size="14" />
+        </a>
         <BaseButton
           v-if="running"
           icon="restart"
@@ -268,38 +244,18 @@ const running = computed(
           :disabled="busy !== null"
           @click="toggleRunning"
         />
+        <BaseButton
+          variant="primary"
+          :icon="project.kind === 'image' ? 'download' : 'rocket'"
+          :label="project.kind === 'image' ? 'Update' : 'Deploy'"
+          :loading="busy === 'deploy'"
+          :disabled="busy !== null"
+          @click="deploy"
+        />
       </template>
     </PageHeader>
 
-    <section class="hg-project-summary" aria-label="Summary">
-      <div class="hg-summary-item">
-        <span class="hg-summary-label">Live version</span>
-        <span v-if="project.current">
-          #{{ project.current.number }}, <code>{{ shortSha(project.current.commitSha) }}</code
-          >{{ ' ' }}
-          <span class="hg-muted"> {{ project.current.commitMessage }}</span>
-        </span>
-        <span v-else class="hg-muted">Nothing live yet</span>
-      </div>
-      <div class="hg-summary-item">
-        <span class="hg-summary-label">Went live</span>
-        <span>{{
-          project.current?.finishedAt ? relativeTime(project.current.finishedAt, now) : '–'
-        }}</span>
-      </div>
-      <div v-if="project.kind === 'image'" class="hg-summary-item">
-        <span class="hg-summary-label">Storage</span>
-        <span>{{ storageSummary }}</span>
-      </div>
-      <div v-else class="hg-summary-item">
-        <span class="hg-summary-label">New commits</span>
-        <span>{{ triggerModeCopy[project.triggerMode].label }}</span>
-      </div>
-      <div class="hg-summary-item hg-summary-runway">
-        <span class="hg-summary-label">Recent deployments</span>
-        <RunwayLights :recent="project.recent" />
-      </div>
-    </section>
+    <ProjectInstruments :key="`instruments-${project.id}`" :project="project" :insight="insight" />
 
     <UpdateNotice
       v-if="project.kind === 'image'"
@@ -309,7 +265,7 @@ const running = computed(
 
     <section
       v-if="template && project.current && !firstStepsDone"
-      class="hg-first-steps"
+      class="hg-first-steps hg-glass"
       aria-labelledby="first-steps-title"
     >
       <div class="hg-first-steps-head">
@@ -329,6 +285,7 @@ const running = computed(
     </section>
 
     <BaseTabs :key="project.id" v-model="tab" :tabs="TABS">
+      <template #overview><ProjectOverview :project="project" :insight="insight" /></template>
       <template #deployments><ProjectDeployments :project="project" /></template>
       <template #radio><ProjectRadio :project="project" /></template>
       <template #environment><EnvEditor :project="project" @deploy="deploy" /></template>
@@ -355,66 +312,20 @@ const running = computed(
 </template>
 
 <style scoped>
-.hg-address-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--hg-caution);
-}
-.hg-address-dot.is-live {
-  background: var(--hg-status-ready);
-}
-.hg-address-dot.is-checking,
-.hg-address-dot.is-not_running {
-  background: var(--hg-ink-muted);
-}
-.hg-project-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--hg-space-2) var(--hg-space-4);
-  font-size: var(--hg-size-sm);
-}
-.hg-project-link,
-.hg-project-repo {
+.hg-open-app {
   display: inline-flex;
   align-items: center;
   gap: var(--hg-space-1);
-  overflow-wrap: anywhere;
-}
-.hg-project-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.6fr);
-  gap: var(--hg-space-5);
-  padding: var(--hg-space-4) var(--hg-space-5);
-  margin-bottom: var(--hg-space-5);
-  border: 1px solid var(--hg-line);
-  border-radius: var(--hg-radius-lg);
-  background: var(--hg-panel);
-}
-.hg-summary-item {
-  display: grid;
-  gap: var(--hg-space-1);
-  align-content: start;
-  font-size: var(--hg-size-sm);
-  min-width: 0;
-}
-.hg-summary-item > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hg-summary-label {
-  color: var(--hg-ink-muted);
-  font-size: var(--hg-size-xs);
+  align-self: center;
+  padding: 0 var(--hg-space-2);
+  min-height: 2.5rem;
 }
 .hg-first-steps {
   display: grid;
   gap: var(--hg-space-3);
   padding: var(--hg-space-4) var(--hg-space-5);
   margin-bottom: var(--hg-space-5);
-  border: 1px solid color-mix(in srgb, var(--hg-accent) 40%, var(--hg-line));
   border-left: 2px solid var(--hg-accent);
-  background: var(--hg-panel);
 }
 .hg-first-steps-head {
   display: flex;
@@ -434,6 +345,7 @@ const running = computed(
   display: grid;
   gap: var(--hg-space-2);
   font-size: var(--hg-size-sm);
+  max-width: 72ch;
 }
 .hg-first-steps a {
   display: inline-flex;
@@ -445,15 +357,5 @@ const running = computed(
 .hg-project-loading {
   display: grid;
   gap: var(--hg-space-4);
-}
-@media (max-width: 60rem) {
-  .hg-project-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 36rem) {
-  .hg-project-summary {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

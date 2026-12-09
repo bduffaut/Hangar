@@ -331,6 +331,8 @@ async function signOut() {
   right: clamp(var(--hg-space-4), 3.5vw, 3.5rem);
   height: 2px;
   pointer-events: none;
+  /* The aircraft flies to the end of the line and stays there: never let it widen the page. */
+  overflow-x: clip;
   opacity: 0;
   animation: hg-course-fade var(--hg-motion-route) linear;
 }

@@ -4,6 +4,9 @@ import {
   deploymentDuration,
   formatBytes,
   formatDuration,
+  formatMs,
+  formatSeconds,
+  formatShare,
   formatUptime,
   relativeTime,
 } from './format.ts'
@@ -45,5 +48,19 @@ describe('format', () => {
     expect(cleanCpuModel('Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz')).toBe(
       'Intel Core i7-9750H @ 2.60GHz',
     )
+  })
+})
+
+describe('insight formats', () => {
+  it('reads times, response times, and shares', () => {
+    expect(formatSeconds(48)).toBe('48 s')
+    expect(formatSeconds(125)).toBe('2 min 5 s')
+    expect(formatSeconds(120)).toBe('2 min')
+    expect(formatSeconds(3840)).toBe('1 h 4 min')
+    expect(formatMs(212.4)).toBe('212 ms')
+    expect(formatMs(1400)).toBe('1.4 s')
+    expect(formatShare(0, 0)).toBe('–')
+    expect(formatShare(5, 5)).toBe('100%')
+    expect(formatShare(1439, 1440)).toBe('99.9%')
   })
 })

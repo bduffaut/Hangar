@@ -219,6 +219,8 @@ export const dashboardCopy = {
 } as const
 
 export const projectTabsCopy = {
+  overview: 'Overview',
+  overviewMeaning: 'How the app has been doing over the last day',
   deployments: 'Deployments',
   radio: 'Radio',
   radioMeaning: 'Live output from the running app',
