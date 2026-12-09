@@ -49,12 +49,12 @@ async function signIn() {
 
 <template>
   <main class="hg-login">
-    <form class="hg-login-card" @submit.prevent="signIn">
+    <div class="hg-login-intro">
       <BrandMark :size="34" />
-      <div class="hg-login-heading">
-        <h1>{{ authCopy.signInTitle }}</h1>
-        <p class="hg-muted">{{ brand.tagline }}</p>
-      </div>
+      <h1 class="hg-display">{{ authCopy.signInTitle }}</h1>
+      <p class="hg-muted">{{ brand.tagline }}</p>
+    </div>
+    <form class="hg-login-card hg-glass" @submit.prevent="signIn">
       <BaseField :label="authCopy.username" for="login-username">
         <BaseInput id="login-username" v-model="username" autocomplete="username" />
       </BaseField>
@@ -81,32 +81,32 @@ async function signIn() {
 </template>
 
 <style scoped>
+/* The title sits straight on the chart; only the form, the instrument, gets glass. */
 .hg-login {
   min-height: 100dvh;
   display: grid;
-  place-items: center;
-  padding: var(--hg-space-5);
-  background:
-    linear-gradient(
-      180deg,
-      transparent 0 calc(100% - 3rem),
-      var(--hg-line) calc(100% - 3rem) calc(100% - 3rem + 1px),
-      transparent 0
-    ),
-    var(--hg-canvas);
+  grid-template-columns: minmax(0, 30rem) minmax(0, 24rem);
+  align-content: center;
+  justify-content: center;
+  align-items: center;
+  gap: var(--hg-space-7) clamp(var(--hg-space-6), 8vw, 8rem);
+  padding: var(--hg-space-6) var(--hg-space-5);
+}
+.hg-login-intro {
+  display: grid;
+  gap: var(--hg-space-4);
+  justify-items: start;
+}
+.hg-login-intro .hg-display {
+  font-size: clamp(var(--hg-size-xxl), 1.5rem + 3vw, var(--hg-size-hero));
+}
+.hg-login-intro p {
+  font-size: var(--hg-size-md);
 }
 .hg-login-card {
-  width: min(24rem, 100%);
   display: grid;
   gap: var(--hg-space-5);
   padding: var(--hg-space-6);
-  background: var(--hg-panel);
-  border: 1px solid var(--hg-line);
-  border-radius: var(--hg-radius-lg);
-}
-.hg-login-heading {
-  display: grid;
-  gap: var(--hg-space-2);
 }
 .hg-login-or {
   display: grid;
@@ -120,9 +120,21 @@ async function signIn() {
 .hg-login-or::before,
 .hg-login-or::after {
   content: '';
-  border-top: 1px solid var(--hg-line);
+  border-top: 1px solid var(--hg-glass-edge);
 }
-.hg-login-heading h1 {
-  font-size: var(--hg-size-xl);
+@media (max-width: 52rem) {
+  .hg-login {
+    grid-template-columns: minmax(0, 26rem);
+    gap: var(--hg-space-6);
+  }
+}
+@media (max-width: 30rem) {
+  .hg-login {
+    padding: var(--hg-space-6) var(--hg-space-4);
+    align-content: start;
+  }
+  .hg-login-card {
+    padding: var(--hg-space-5) var(--hg-space-4);
+  }
 }
 </style>

@@ -128,6 +128,13 @@ export const navCopy = {
   switchServer: 'Switch server',
   offline: 'Offline',
   online: 'Online',
+  live: 'Live',
+  reconnecting: 'Reconnecting',
+  liveLong: 'Live updates connected',
+  reconnectingLong: 'Reconnecting to live updates',
+  themeDark: 'Dark theme',
+  themeLight: 'Light theme',
+  themeSystem: 'Theme matches system',
   notPaired: 'Waiting to connect',
 } as const
 

@@ -37,10 +37,24 @@ defineProps<{ tabs: { value: T; label: string; hint?: string }[] }>()
 :deep(.p-tabpanels) {
   padding: var(--hg-space-5) 0 0;
 }
+:deep(.p-tablist-tab-list) {
+  border-color: var(--hg-glass-edge);
+}
 :deep(.p-tab) {
   font-weight: var(--hg-weight-regular);
   padding-inline: 0;
   margin-right: var(--hg-space-5);
+  color: var(--hg-ink-muted);
+  border-color: transparent;
+}
+:deep(.p-tab:not(.p-disabled):hover),
+:deep(.p-tab.p-tab-active) {
+  color: var(--hg-ink);
+}
+@media (pointer: coarse) {
+  :deep(.p-tab) {
+    min-height: 2.75rem;
+  }
 }
 :deep(.p-tablist-active-bar) {
   height: 2px;

@@ -4,6 +4,10 @@ export type IconName = keyof typeof paths
 
 const paths = {
   plus: 'M12 5v14M5 12h14',
+  home: 'M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9',
+  people:
+    'M15 20a5.5 5.5 0 0 0-11 0M9.5 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM21 20a5.5 5.5 0 0 0-3.5-5.1M15.5 5.2a3.5 3.5 0 0 1 0 6.6',
+  flag: 'M5 21V4M5 4h12l-2 4 2 4H5',
   server: 'M3 4h18v7H3zM3 13h18v7H3zM7 7.5h.01M7 16.5h.01',
   chevron: 'm6 9 6 6 6-6',
   user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z',

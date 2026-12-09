@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppShell from './components/AppShell.vue'
+import ChartBackdrop from './components/fx/ChartBackdrop.vue'
 import { setShowAdminWidgets } from './dashboard/index.ts'
 import { IS_SITE, TOUR_BASE } from './demo/mode.ts'
 import { useLiveStore } from './stores/live.ts'
@@ -55,9 +56,32 @@ const stop = live.onDeployment((deployment, firstLive) => {
 onBeforeUnmount(stop)
 
 const reload = () => window.location.reload()
+
+// The living chart: the person's apps are its waypoints; a deploy under way flies in magenta.
+const chartApps = computed(() =>
+  receiving.value
+    ? projects.projects.map((p) => ({
+        name: p.name,
+        active: ['queued', 'building', 'deploying'].includes(p.latest?.status ?? ''),
+      }))
+    : [],
+)
+/** Each page has its own place on the chart; an app's page flies to that app's waypoint. */
+const chartStation = computed(() => {
+  const params = route.params
+  return [String(route.name ?? route.path), params.name, params.id, params.slug]
+    .filter((part) => typeof part === 'string' && part)
+    .join('/')
+})
+const chartFocus = computed(() => {
+  if (route.name === 'home' || route.name === 'welcome') return '@home'
+  if (route.name === 'project' && typeof route.params.name === 'string') return route.params.name
+  return null
+})
 </script>
 
 <template>
+  <ChartBackdrop :apps="chartApps" :station="chartStation" :focus="chartFocus" />
   <main v-if="session.unreachable" class="hg-unreachable" role="alert">
     <h1>{{ authCopy.unreachableTitle }}</h1>
     <p class="hg-muted">{{ errorCopy.network }}</p>

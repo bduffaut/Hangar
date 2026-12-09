@@ -1,19 +1,30 @@
 <script setup lang="ts">
-// A primary surface: a notched panel with a title bar. `live` puts a status dot before the title,
-// for panels that show something reporting right now.
+// An instrument: a pane of glass over the chart with an optional title bar. `live` puts a status
+// dot before the title, for panels that show something reporting right now. `surface="solid"`
+// drops the blur (long scrolling content); `surface="bare"` sits straight on the chart, for
+// secondary readings that need a title but no surface.
 withDefaults(
   defineProps<{
     title?: string
     description?: string
     padded?: boolean
     live?: 'on' | 'off' | 'warn' | null
+    surface?: 'glass' | 'solid' | 'bare'
   }>(),
-  { padded: true, live: null },
+  { padded: true, live: null, surface: 'glass' },
 )
 </script>
 
 <template>
-  <section class="hg-panel hg-notched" :class="{ 'is-flush': padded === false }">
+  <section
+    class="hg-panel"
+    :class="{
+      'hg-glass': surface !== 'bare',
+      'is-solid': surface === 'solid',
+      'is-bare': surface === 'bare',
+      'is-flush': padded === false,
+    }"
+  >
     <header v-if="title || $slots.actions" class="hg-panel-header">
       <div class="hg-panel-heading">
         <h2 v-if="title" class="hg-panel-title">
@@ -35,9 +46,6 @@ withDefaults(
 
 <style scoped>
 .hg-panel {
-  background: color-mix(in srgb, var(--hg-panel) 92%, transparent);
-  border: 1px solid var(--hg-line);
-  border-radius: 0;
   min-width: 0;
 }
 .hg-panel-header {
@@ -45,9 +53,8 @@ withDefaults(
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--hg-space-3);
-  padding: var(--hg-space-3) var(--hg-space-5);
-  border-bottom: 1px solid var(--hg-line);
-  background: color-mix(in srgb, var(--hg-raised) 35%, transparent);
+  padding: var(--hg-space-4) var(--hg-space-5) var(--hg-space-3);
+  border-bottom: 1px solid var(--hg-glass-edge);
 }
 .hg-panel-heading {
   display: grid;
@@ -75,11 +82,21 @@ withDefaults(
 .is-flush .hg-panel-body {
   padding: 0;
 }
+/* On the chart itself: no surface, the title rule is the only structure. */
+.is-bare .hg-panel-header {
+  padding-inline: 0;
+}
+.is-bare .hg-panel-body {
+  padding-inline: 0;
+}
 @media (max-width: 44rem) {
-  .hg-panel-header,
-  .hg-panel-body {
+  .hg-panel:not(.is-bare) .hg-panel-header,
+  .hg-panel:not(.is-bare) .hg-panel-body {
     padding-left: var(--hg-space-4);
     padding-right: var(--hg-space-4);
+  }
+  .is-flush .hg-panel-body {
+    padding: 0;
   }
 }
 </style>

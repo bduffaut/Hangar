@@ -330,11 +330,13 @@ watch(step, async () => {
   align-content: start;
   gap: var(--hg-space-4);
   padding: var(--hg-space-7) var(--hg-space-6);
-  background: var(--hg-panel);
-  border-right: 1px solid var(--hg-line);
+  background: var(--hg-glass);
+  border-right: 1px solid var(--hg-glass-edge);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
 }
 .hg-setup-aside h1 {
-  font-size: var(--hg-size-xl);
+  font-size: var(--hg-size-xxxl);
   margin-top: var(--hg-space-5);
 }
 .hg-setup-steps {
@@ -346,6 +348,7 @@ watch(step, async () => {
   position: relative;
 }
 .hg-setup-steps li {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--hg-space-3);
@@ -365,6 +368,7 @@ watch(step, async () => {
   border: 1px solid var(--hg-line);
   font-size: var(--hg-size-sm);
   font-weight: var(--hg-weight-bold);
+  background: var(--hg-canvas);
 }
 .is-current .hg-setup-marker {
   border-color: var(--hg-accent);
@@ -376,12 +380,19 @@ watch(step, async () => {
   color: var(--hg-on-accent);
 }
 .hg-setup-main {
-  padding: var(--hg-space-7) var(--hg-space-6);
+  padding: var(--hg-space-7) clamp(var(--hg-space-5), 5vw, 5rem);
 }
 .hg-setup-panel {
   max-width: var(--hg-width-narrow);
   display: grid;
   gap: var(--hg-space-4);
+}
+.hg-setup-panel h2 {
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-xxl);
+  line-height: var(--hg-lh-display);
+  letter-spacing: -0.01em;
 }
 .hg-setup-form {
   display: grid;
@@ -401,8 +412,9 @@ watch(step, async () => {
   display: grid;
   gap: var(--hg-space-3);
   padding: var(--hg-space-4);
-  border-radius: var(--hg-radius-md);
-  background: var(--hg-raised);
+  border-radius: var(--hg-radius-sm);
+  background: var(--hg-glass);
+  border: 1px solid var(--hg-glass-edge);
 }
 .hg-setup-preview dt {
   font-size: var(--hg-size-sm);
@@ -417,8 +429,9 @@ watch(step, async () => {
   gap: var(--hg-space-2);
   justify-items: start;
   padding: var(--hg-space-4);
-  border-radius: var(--hg-radius-md);
-  border: 1px solid var(--hg-line);
+  border-radius: var(--hg-radius-sm);
+  border: 1px solid var(--hg-glass-edge);
+  background: var(--hg-glass);
 }
 @media (max-width: 48rem) {
   .hg-setup {
@@ -427,10 +440,11 @@ watch(step, async () => {
   .hg-setup-aside {
     padding: var(--hg-space-5) var(--hg-space-4);
     border-right: 0;
-    border-bottom: 1px solid var(--hg-line);
+    border-bottom: 1px solid var(--hg-glass-edge);
   }
   .hg-setup-aside h1 {
     margin-top: var(--hg-space-2);
+    font-size: var(--hg-size-xxl);
   }
   .hg-setup-steps {
     grid-auto-flow: column;

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+// The top of every page: the title in the display face, one line of context under it, and the
+// page's actions on the right (below the title on phones). Slots: `before` (above the title, e.g.
+// a back link), `meta` (readings under the context line), `actions`.
 defineProps<{ title: string; subtitle?: string }>()
 </script>
 
@@ -6,9 +9,9 @@ defineProps<{ title: string; subtitle?: string }>()
   <header class="hg-page-header">
     <div class="hg-page-heading">
       <slot name="before" />
-      <h1>{{ title }}</h1>
-      <p v-if="subtitle" class="hg-muted">{{ subtitle }}</p>
-      <slot name="meta" />
+      <h1 class="hg-page-title">{{ title }}</h1>
+      <p v-if="subtitle" class="hg-page-context">{{ subtitle }}</p>
+      <div v-if="$slots.meta" class="hg-page-meta"><slot name="meta" /></div>
     </div>
     <div v-if="$slots.actions" class="hg-page-actions"><slot name="actions" /></div>
   </header>
@@ -20,17 +23,45 @@ defineProps<{ title: string; subtitle?: string }>()
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--hg-space-4);
+  gap: var(--hg-space-4) var(--hg-space-6);
   margin-bottom: var(--hg-space-6);
+  padding-top: var(--hg-space-3);
 }
 .hg-page-heading {
   display: grid;
   gap: var(--hg-space-2);
   min-width: 0;
+  flex: 1 1 24rem;
+}
+.hg-page-title {
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: clamp(var(--hg-size-xxl), 1.5rem + 2vw, var(--hg-size-xxxl));
+  line-height: var(--hg-lh-display);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.hg-page-context {
+  max-width: 65ch;
+  color: var(--hg-ink-muted);
+  font-size: var(--hg-size-md);
+}
+.hg-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hg-space-2) var(--hg-space-4);
+  margin-top: var(--hg-space-1);
 }
 .hg-page-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--hg-space-2);
+}
+@media (max-width: 44rem) {
+  .hg-page-header {
+    margin-bottom: var(--hg-space-5);
+    padding-top: var(--hg-space-2);
+  }
 }
 </style>
