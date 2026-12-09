@@ -12,10 +12,11 @@ import { getSettings } from '../modules/settings/repo.ts'
 import { getTunnelToken } from '../modules/settings/secrets.ts'
 import { writeHttpsPorts } from '../modules/https/service.ts'
 import { needsAdmin } from '../modules/storage/service.ts'
+import { visitsPluginReady } from '../modules/visitors/service.ts'
 import { getUser } from '../modules/users/repo.ts'
 import { LABELS } from '../platform/docker.ts'
 import { appContainerName } from '../platform/names.ts'
-import { renderRouting, type AppRoute } from '../platform/proxy.ts'
+import { renderRouting } from '../platform/proxy.ts'
 import { ensureOwnerNetwork, startAppContainer, upstreamHost } from './app-container.ts'
 import { ensureStack, stopStack } from './stack.ts'
 
@@ -63,7 +64,7 @@ async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {
   }
 
   const rows = await listProjectRoutes(ctx.db)
-  const apps: AppRoute[] = await Promise.all(
+  const apps = await Promise.all(
     rows.map(async (row) => {
       const override = overrides[row.name]
       const number = override?.deploymentNumber ?? row.deploymentNumber
@@ -74,13 +75,23 @@ async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {
       // On the computer's own network (D54), the app is reached at the computer's address.
       const host = routed ? await upstreamHost(ctx, row, number).catch(() => null) : null
       return {
+        id: row.id,
         name: row.name,
         hostnames: row.hostnames,
         httpsPort: row.httpsPort,
         target: host && port !== null ? { host, port } : null,
+        // Visitor tracking (D59): the computer's switch, the owner's, and its website in Umami.
+        visitorsSiteId:
+          settings.visitorsOn && row.trackVisitors && row.id !== settings.visitorsApp
+            ? row.visitorsSiteId
+            : null,
       }
     }),
   )
+  const tracker = settings.visitorsApp ? apps.find((a) => a.id === settings.visitorsApp) : null
+  const visitors = tracker?.target
+    ? { target: tracker.target, pluginReady: await visitsPluginReady(ctx) }
+    : undefined
 
   const changed = await ctx.proxy.apply(
     renderRouting({
@@ -91,6 +102,7 @@ async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {
       coreUrl: ctx.config.coreUrl,
       proxyApiKey: ctx.config.proxyApiKey,
       apps,
+      visitors,
     }),
   )
   if (changed) ctx.log.info({ apps: apps.length }, 'Routing updated')

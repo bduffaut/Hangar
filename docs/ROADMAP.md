@@ -3,16 +3,16 @@
 Each phase ends with something you can use on your own server, and each one becomes Decisions
 rows in [ARCHITECTURE.md](ARCHITECTURE.md) when it lands.
 
-## Where things stand (updated 2026-12-01)
+## Where things stand (updated 2026-12-08)
 
-| Phase                               | State                                                                                                                                                       |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Apps with storage                | **Built and released in v0.4.0**, running on the maintainer's server.                                                                                       |
-| 2. The app catalog                  | **Built** (D43–D49, D56): 19 templates including the Immich and Paperless-ngx stacks, the launcher, update checks, a guide per category.                    |
-| 3. Smart home, games, private HTTPS | **In progress** ([plan](#phase-3-plan)): steps 1–7 built (D50–D55, D57), with Vaultwarden and Node-RED; left: ESPHome, Bedrock, and the real-server checks. |
-| 4. For students and projects        | Planned.                                                                                                                                                    |
-| 5. See everything                   | Planned.                                                                                                                                                    |
-| 6. Bring your own setup             | Planned.                                                                                                                                                    |
+| Phase                               | State                                                                                                                                        |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Apps with storage                | **Built and released in v0.4.0**, running on the maintainer's server.                                                                        |
+| 2. The app catalog                  | **Built** (D43–D49, D56): 19 templates including the Immich and Paperless-ngx stacks, the launcher, update checks, a guide per category.     |
+| 3. Smart home, games, private HTTPS | **Built** ([plan](#phase-3-plan)): steps 1–7 (D50–D55, D57) and every planned app but Valheim (waits until asked); left: real-server checks. |
+| 4. For students and projects        | Planned.                                                                                                                                     |
+| 5. See everything                   | Planned.                                                                                                                                     |
+| 6. Bring your own setup             | Planned.                                                                                                                                     |
 
 ### What phase 1 delivered (D42)
 
@@ -116,52 +116,36 @@ keep running; a warning before starting says what may slow down.
 
 Where it lives (a dashboard page, `hangar-admin stress`, or both) is to be decided.
 
-### To do: visitor tracking with Umami
+### Visitor tracking with Umami: built (D59), not yet run on the real server
 
-See who is using your apps, with live data, inside Hangar. [Umami](https://umami.is) is
-self-hosted web analytics: it runs as a container with its own Postgres, sets no cookies, and has
-its own dashboard and an API. It counts visits to web pages whose pages load its tracking script.
+What the plan above asked for, and how it was done:
 
-**Step 1: Umami in the catalog (the console).** A stack template (D44) like Paperless: the app
-(port 3000, health check `/api/heartbeat`) and Postgres, with `APP_SECRET` and the database
-password made at install. Pin a release (v3.5.0 when this was written). Its dashboard is the
-console, at the app's private address. Turn its telemetry off (`DISABLE_TELEMETRY=1`).
+- **Umami in the catalog** (3.5.1, elevated, one per computer): the app and Postgres, with
+  `DATABASE_URL` built from a secret at install (template env may use `${SECRET}` now),
+  telemetry, update checks, and outside calls off (`PRIVATE_MODE`). It installs privately; Hangar
+  replaces the `admin` / `umami` starting password with the app's `UMAMI_PASSWORD` the first time
+  it signs in, so there is no window where a guessable password matters beyond the private address.
+- **Every public site, with no change to its code.** Rather than handing owners a script tag,
+  Hangar's own Traefik middleware (a local plugin in `installer/plugins-local`) adds it to each
+  tracked page as it passes. The script and the collect path are served on the site's own address
+  under `/_hangar/visits/`, so nothing else of Umami is public and pages need no other origin.
+  The plan's question of "publishing only two paths" is answered by those two exact-path routes.
+- **On by default.** Installing Umami turns tracking on for every app with a public address;
+  Settings → Visitors is the admin's switch, each app's Settings the owner's.
+- **Live data in Hangar.** Each tracked app has a **Visitors** tab: people on it now, visitors,
+  views, visits, bounce rate, typical visit length (each compared with the period before), a
+  chart per hour or day, top pages, and referrers, refreshing every 30 seconds. Admins get a link
+  to the site in Umami's console. The tour has sample numbers.
 
-- Umami takes its database as one `DATABASE_URL`. Hangar fills `${NAME}` secrets into a
-  service's env only, so the app's own env needs the same.
-- A new install signs in as `admin` / `umami`. Install it privately (`firstVisitorIsAdmin`), and
-  better, have Hangar set a generated password before showing the app as ready.
+Open items:
 
-**Step 2: collect visits.** An app's owner turns on **Track visitors**. Hangar creates the
-website in Umami and gives them the script tag to add to their app. Adding the tag without any
-change to the app (rewriting pages in Traefik) is not planned for the first version.
-
-- Visitors from the internet must reach Umami's script and collect paths (`/script.js` and
-  `/api/send`, both renameable). A public address today publishes the whole app, console and sign
-  in included, so Hangar needs a way to publish only those two paths.
-- Behind the Cloudflare tunnel, tell Umami which header holds the visitor's address
-  (`CLIENT_IP_HEADER`), or every visit looks like it comes from one place.
-- Apps with no public address can only be tracked from your own devices. A page on `https://`
-  cannot send to an `http://` address.
-
-**Step 3: live data in Hangar.** A **Visitors** panel on each tracked app's page and a home
-screen widget: people on it now, then views, visitors, top pages, and referrers, refreshing on
-their own. Core reads Umami's API and passes on what the panel needs, through `contract.ts` like
-any endpoint, with a demo answer for the tour. Umami's API key or password is stored encrypted and
-never reaches the browser. Each account sees only its own apps.
-
-- Showing Umami's own dashboard in a frame is not the plan: its docs describe the setting that
-  allows framing (`ALLOWED_FRAME_URLS`) as set when the image is built, and Hangar's content
-  security policy would have to allow the frame too. A link opens the full console.
-
-**To check first, on a real Umami:** the API calls for creating a website, stats, active visitors,
-and realtime data; whether a new install's password can be changed through the API; whether one
-Umami serves the whole Hangar or each account runs its own (an app reaches only its own account's
-apps by name, D50, though core joins every account's network); and how often the panel can
-refresh without loading a small computer.
-
-**Done when:** a public app on the real server shows a visit from a phone in its Visitors panel
-within seconds, and the Umami console is not reachable from the internet.
+- Not yet run against the real server: the plugin was checked by its Go tests and, in CI, by
+  Traefik loading it; the whole path (a public page through the tunnel, the visit in Umami, the
+  numbers on the tab) needs the maintainer's server.
+- A home screen widget (visitors across your apps) was in the plan and is not built yet.
+- Pages with a strict Content Security Policy (nonces, `strict-dynamic`) block the script;
+  Hangar does not change a page's headers. Most sites allow `'self'`, which covers it.
+- Deleting an app keeps its website (and history) in Umami; remove it there if wanted.
 
 ### Phase 2 so far (D43)
 
@@ -394,9 +378,10 @@ new published ports and `tailscale serve` changes happen on that machine.
   needs the app's `https://` address (documented, not required); its board discovery needs the home
   network option. Neither has run on the real server, and ESPHome has not built firmware for a
   real board.
-- **Left in phase 3:** the real-server checks above (private HTTPS needs the tailnet's HTTPS
-  certificates), "Ad blocking for all your devices" as a guide of its own (today it is a section
-  of the "Around the house" guide), and a sample Home Assistant in the tour.
+- **Done (2026-12-08):** "Ad blocking for all your devices" is a guide of its own
+  (`apps-adblock.md`), and the tour has a sample Home Assistant on the computer's own network.
+- **Left in phase 3:** only the real-server checks above (private HTTPS needs the tailnet's HTTPS
+  certificates; Zigbee2MQTT needs a stick).
 
 **Needs from the maintainer:** a Zigbee (or Z-Wave) USB stick on the server for step 5, and the
 tailnet's HTTPS certificates turned on for step 6 (Tailscale admin → DNS → HTTPS Certificates,

@@ -141,6 +141,13 @@ export const projects = pgTable(
     hostNetwork: boolean().notNull().default(false),
     /** The port of its private HTTPS on the Tailscale name (D57), unique among apps; null: none. */
     httpsPort: integer().unique(),
+    /**
+     * Count visits to its public addresses with the computer's Umami (D59). On by default; the
+     * owner may turn it off. Only applies while an admin has visitor tracking on.
+     */
+    trackVisitors: boolean().notNull().default(true),
+    /** Its website in Umami, an id Hangar chose when it created it; null until then. */
+    visitorsSiteId: uuid().unique(),
     repoUrl: text().notNull(),
     branch: text().notNull(),
     rootDir: text().notNull().default(''),

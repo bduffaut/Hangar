@@ -13,11 +13,14 @@ import {
   type LogLineView,
   type MetricsSample,
   type ProjectView,
+  type ProjectVisitorsView,
   type Session,
   type SettingsView,
   type ServiceView,
   type StorageView,
   type SystemInfo,
+  type VisitorRange,
+  type VisitorsSettingsView,
 } from '@hangar/shared'
 
 const HOUR = 3_600_000
@@ -59,6 +62,8 @@ interface Seed {
   /** An app from the catalog: runs this image, with the template's storage and parts. */
   image?: string
   catalogId?: string
+  /** On the computer's own network (D54), as an admin can choose for Home Assistant. */
+  hostNetwork?: boolean
 }
 
 const LIBRARY_ID = uuid(9, 1)
@@ -82,6 +87,10 @@ export const demoLibraries: LibraryView[] = [
     createdAt: iso(now() - 6 * DAY),
   },
 ]
+
+/** The sample Home Assistant runs the catalog's own version. */
+const HOME_ASSISTANT_IMAGE = catalogApp('home-assistant')!.image
+const UMAMI_IMAGE = catalogApp('umami')!.image
 
 const SEEDS: Seed[] = [
   {
@@ -170,6 +179,27 @@ const SEEDS: Seed[] = [
     image: 'vaultwarden/server:1.37.5',
     catalogId: 'vaultwarden',
   },
+  // The smart home (D54): on the computer's own network, so it finds devices there.
+  {
+    name: 'home-assistant',
+    repo: '',
+    hostnames: [],
+    framework: 'Image',
+    commits: [HOME_ASSISTANT_IMAGE],
+    image: HOME_ASSISTANT_IMAGE,
+    catalogId: 'home-assistant',
+    hostNetwork: true,
+  },
+  // Counts the visits to the public samples (D59).
+  {
+    name: 'umami',
+    repo: '',
+    hostnames: [],
+    framework: 'Image',
+    commits: [UMAMI_IMAGE],
+    image: UMAMI_IMAGE,
+    catalogId: 'umami',
+  },
 ]
 
 interface ProjectRecord {
@@ -239,10 +269,13 @@ function buildProjects(): ProjectRecord[] {
         strategy: seed.image ? 'recreate' : 'rolling',
         gpu: Boolean(template?.gpu),
         web: template?.web !== false,
-        hostNetwork: false,
+        hostNetwork: seed.hostNetwork ?? false,
         httpsPort: template?.privateHttps ? 8401 : null,
         httpsUrl: template?.privateHttps ? 'https://hangar.tail1234.ts.net:8401' : null,
         httpsProblem: null,
+        // Public sites are counted by the sample Umami (D59).
+        trackVisitors: true,
+        visitorsTracked: seed.hostnames.length > 0,
         devices: [],
         ports: (template?.ports ?? []).map((p) => ({
           port: p.port,
@@ -639,11 +672,20 @@ const PART_LINES: Record<string, string[]> = {
   ],
 }
 
+/** What the sample Home Assistant prints: devices found on the home network and automations. */
+const HOME_LINES = [
+  'INFO (MainThread) [homeassistant.components.zeroconf] Discovered Hue Bridge at 192.168.1.40',
+  'INFO (MainThread) [homeassistant.components.automation.hallway_lights] Hallway lights at sunset: Running automation actions',
+  'INFO (MainThread) [homeassistant.components.mqtt] Connected to MQTT server mosquitto:1883',
+  'INFO (SyncWorker_3) [homeassistant.components.sensor] Living room temperature: 20.5 °C',
+]
+
 /** Requests an app answers, for its Radio (runtime log), or a line from one of its parts. */
 export function demoRuntimeLine(projectId: string, random = Math.random, part?: string): string {
   const pick = (lines: string[]) => lines[Math.floor(random() * lines.length)]!
   if (part && PART_LINES[part]) return `${new Date().toISOString()} ${pick(PART_LINES[part])}`
   const name = projects.find((p) => p.view.id === projectId)?.view.name ?? 'app'
+  if (name === 'home-assistant') return `${new Date().toISOString()} ${pick(HOME_LINES)}`
   const paths =
     name === 'recipes-api'
       ? ['/recipes?page=2', '/recipes/314', '/search?q=pasta', '/health']
@@ -651,4 +693,92 @@ export function demoRuntimeLine(projectId: string, random = Math.random, part?: 
   const path = paths[Math.floor(random() * paths.length)]!
   const ms = Math.floor(2 + random() * 40)
   return `${new Date().toISOString()} GET ${path} 200 ${ms}ms`
+}
+
+// Visitor tracking (D59): a sample Umami counts the public samples, busiest on the portfolio.
+
+export function demoVisitorsSettings(on = true): VisitorsSettingsView {
+  const umami = projects.find((p) => p.seed.catalogId === 'umami')!
+  return {
+    on,
+    app: { id: umami.view.id, name: 'umami', url: `http://umami.${LAN_DOMAIN}` },
+    state: on ? 'ready' : 'off',
+    message: null,
+    sites: projects
+      .filter((p) => p.view.hostnames.length)
+      .map((p) => ({
+        app: p.view.name,
+        owner: 'you',
+        hostnames: p.view.hostnames,
+        tracked: on,
+        reason: on ? null : 'An admin turned visitor tracking off under Settings.',
+      })),
+  }
+}
+
+const VISITS_PER_DAY: Record<string, number> = { portfolio: 140, blog: 85, 'recipes-api': 12 }
+const SPAN: Record<VisitorRange, { buckets: number; step: number }> = {
+  '24h': { buckets: 24, step: HOUR },
+  '7d': { buckets: 7, step: DAY },
+  '30d': { buckets: 30, step: DAY },
+}
+
+export function demoProjectVisitors(projectId: string, range: VisitorRange): ProjectVisitorsView {
+  const record = projects.find((p) => p.view.id === projectId)
+  const name = record?.view.name ?? ''
+  const daily = VISITS_PER_DAY[name] ?? 0
+  const random = seeded(daily + range.length)
+  const { buckets, step } = SPAN[range]
+  const last = Math.floor(now() / step) * step
+  const series = Array.from({ length: buckets }, (_, i) => {
+    const at = last - (buckets - 1 - i) * step
+    // Busier in the day and early evening (UTC here), quieter at night.
+    const hour = new Date(at).getUTCHours()
+    const shape = step === HOUR ? 0.3 + Math.max(0, Math.sin(((hour - 6) / 24) * 2 * Math.PI)) : 1
+    const base = step === HOUR ? daily / 24 : daily
+    const visitors = Math.round(base * shape * (0.6 + random() * 0.8))
+    return { at: iso(at), views: Math.round(visitors * (1.6 + random())), visitors }
+  })
+  const sum = (key: 'views' | 'visitors') => series.reduce((total, b) => total + b[key], 0)
+  const visitors = sum('visitors')
+  const views = sum('views')
+  const totals = {
+    views,
+    visitors,
+    visits: Math.round(visitors * 1.2),
+    bounceRate: 0.41,
+    averageSeconds: 96,
+  }
+  const pages =
+    name === 'blog'
+      ? ['/', '/posts/a-year-with-a-home-server', '/posts/what-i-learned-self-hosting', '/rss.xml']
+      : name === 'recipes-api'
+        ? ['/recipes', '/search', '/recipes/314']
+        : ['/', '/work/case-study', '/about', '/contact']
+  return {
+    tracked: daily > 0,
+    reason:
+      daily > 0 ? null : 'It has no public address. Visits are counted on public addresses only.',
+    range,
+    now: daily ? 2 + Math.round(daily / 60) : 0,
+    totals,
+    previous: {
+      ...totals,
+      views: Math.round(views * 0.88),
+      visitors: Math.round(visitors * 0.9),
+      bounceRate: 0.45,
+      averageSeconds: 88,
+    },
+    series,
+    pages: pages.map((path, i) => ({ path, visitors: Math.round(visitors / (i + 1.6)) })),
+    referrers: daily
+      ? [
+          { source: 'news.ycombinator.com', visitors: Math.round(visitors * 0.22) },
+          { source: 'google.com', visitors: Math.round(visitors * 0.18) },
+          { source: 'github.com', visitors: Math.round(visitors * 0.09) },
+          { source: 'linkedin.com', visitors: Math.round(visitors * 0.04) },
+        ]
+      : [],
+    consoleUrl: `http://umami.${LAN_DOMAIN}/websites/${projectId}`,
+  }
 }

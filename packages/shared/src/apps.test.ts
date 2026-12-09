@@ -163,7 +163,19 @@ describe('the catalog', () => {
           }
         }
       }
+      // The app's own env is filled at install, from its secrets only (D59).
+      for (const value of Object.values(app.env)) {
+        for (const [, name] of value.matchAll(/\$\{([A-Z0-9_]+)\}/g)) {
+          expect([app.id, name, app.secrets?.includes(name!)]).toEqual([app.id, name, true])
+        }
+      }
     }
+  })
+  it('has one visitor tracker, which Hangar can sign in to (D59)', () => {
+    const trackers = CATALOG.filter((app) => app.visitorTracker)
+    expect(trackers.map((app) => app.id)).toEqual(['umami'])
+    expect(trackers[0]!.secrets).toContain('UMAMI_PASSWORD')
+    expect(trackers[0]!.tier).toBe('elevated')
   })
   it('has consistent ports and questions (D51, D52)', () => {
     for (const app of CATALOG) {

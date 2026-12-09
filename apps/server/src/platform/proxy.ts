@@ -16,6 +16,8 @@ export interface AppRoute {
   target: { host: string; port: number } | null
   /** Its private HTTPS port on the Tailscale name (D57): `tailscale serve` passes to it on loopback. */
   httpsPort?: number | null
+  /** Its website in Umami, when its public addresses are counted (D59). */
+  visitorsSiteId?: string | null
 }
 
 export interface RoutingInput {
@@ -32,6 +34,11 @@ export interface RoutingInput {
   /** Traefik's API answers only requests carrying this key, so apps cannot read the routing table. */
   proxyApiKey: string
   apps: AppRoute[]
+  /**
+   * Visitor tracking (D59): where Umami answers, and whether Traefik loaded Hangar's middleware.
+   * Sites are only tracked when both are there, so a broken plugin never takes a site down.
+   */
+  visitors?: { target: { host: string; port: number } | null; pluginReady: boolean }
 }
 
 interface Router {
@@ -50,13 +57,36 @@ interface HeaderMiddleware {
   headers: { customRequestHeaders: Record<string, string> }
 }
 
+type Middleware =
+  | HeaderMiddleware
+  | { stripPrefix: { prefixes: string[] } }
+  | { plugin: { [VISITS_PLUGIN]: { websiteId: string; scriptPath: string } } }
+
 export interface DynamicConfig {
   http: {
     routers: Record<string, Router>
     services: Record<string, Service>
-    middlewares: Record<string, HeaderMiddleware>
+    middlewares: Record<string, Middleware>
   }
 }
+
+/**
+ * Visitor tracking (D59). A tracked site serves Umami's script and takes its visits on its own
+ * address, under this path, so pages need no other origin and the rest of Umami stays private.
+ */
+export const VISITS_PREFIX = '/_hangar/visits'
+export const VISITS_SCRIPT = `${VISITS_PREFIX}/script.js`
+export const VISITS_COLLECT = `${VISITS_PREFIX}/api/send`
+/** The local plugin's name in Traefik's static config (`installer/traefik.yml`). */
+export const VISITS_PLUGIN = 'hangarvisits'
+/**
+ * A router that never matches, using the plugin: Traefik reports it enabled only when the plugin
+ * loaded, which is how core knows it may track sites.
+ */
+export const VISITS_CHECK_ROUTER = 'hangar-visits-check'
+const VISITS_CHECK_SITE = '00000000-0000-4000-8000-000000000000'
+const VISITS_SERVICE = 'visits-collector'
+const VISITS_STRIP = 'visits-strip'
 
 /** Set by Traefik on every request to core, overwriting anything the client sent. */
 export const ENTRYPOINT_HEADER = 'X-Hangar-Entrypoint'
@@ -86,14 +116,14 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
   const { lanIp, lanDomain, defaultDomain } = input
   const routers: Record<string, Router> = {}
   const services: Record<string, Service> = { [CORE]: loadBalancer(input.coreUrl) }
-  const middlewares = {
+  const middlewares: Record<string, Middleware> = {
     [FROM_WEB]: entrypointHeader('web'),
     [FROM_PUBLIC]: entrypointHeader('public'),
     [FROM_PRIVATE]: entrypointHeader('private'),
     // Tailscale ends TLS before the request reaches the proxy, so the app is told it was https.
     [HTTPS_PROTO]: {
       headers: { customRequestHeaders: { 'X-Forwarded-Proto': 'https' } },
-    } as HeaderMiddleware,
+    },
   }
 
   routers['proxy-api'] = {
@@ -149,6 +179,17 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
     }
   }
 
+  middlewares[VISITS_CHECK_ROUTER] = {
+    plugin: { [VISITS_PLUGIN]: { websiteId: VISITS_CHECK_SITE, scriptPath: VISITS_SCRIPT } },
+  }
+  routers[VISITS_CHECK_ROUTER] = {
+    entryPoints: ['traefik'],
+    rule: host('visits-check.invalid'),
+    service: 'noop@internal',
+    middlewares: [VISITS_CHECK_ROUTER],
+  }
+  const collector = input.visitors?.pluginReady ? input.visitors.target : null
+
   const apps = [...input.apps].sort((a, b) => a.name.localeCompare(b.name))
   for (const app of apps) {
     if (!app.target) continue
@@ -171,10 +212,29 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
     }
     if (app.hostnames?.length) {
       // A prefix of its own: `app-<name>-public` would collide with a project named `<name>-public`.
-      routers[`public-${app.name}`] = {
+      const publicRouter: Router = {
         entryPoints: ['public'],
         rule: app.hostnames.map(host).join(' || '),
         service,
+      }
+      routers[`public-${app.name}`] = publicRouter
+      if (collector && app.visitorsSiteId) {
+        // The page gets Umami's script; the script and its visits go to Umami, nothing else does.
+        services[VISITS_SERVICE] = loadBalancer(appUpstreamUrl(collector))
+        middlewares[VISITS_STRIP] = { stripPrefix: { prefixes: [VISITS_PREFIX] } }
+        middlewares[`visits-${app.name}`] = {
+          plugin: {
+            [VISITS_PLUGIN]: { websiteId: app.visitorsSiteId, scriptPath: VISITS_SCRIPT },
+          },
+        }
+        publicRouter.middlewares = [`visits-${app.name}`]
+        routers[`visits-${app.name}`] = {
+          entryPoints: ['public'],
+          rule: `(${app.hostnames.map(host).join(' || ')}) && (Path(\`${VISITS_SCRIPT}\`) || Path(\`${VISITS_COLLECT}\`))`,
+          priority: 10_000,
+          service: VISITS_SERVICE,
+          middlewares: [VISITS_STRIP],
+        }
       }
     }
   }
@@ -199,6 +259,18 @@ export function createProxy(options: { dynamicDir: string; apiUrl: string; apiKe
       await writeFile(temp, content)
       await rename(temp, file)
       return true
+    },
+
+    /** Whether Traefik loaded Hangar's visitor tracking middleware (D59). */
+    async visitsPluginReady(): Promise<boolean> {
+      const endpoint = `${options.apiUrl}/api/http/routers/${VISITS_CHECK_ROUTER}@file`
+      const response = await fetch(endpoint, {
+        headers: { [PROXY_API_KEY_HEADER]: options.apiKey },
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => null)
+      if (!response?.ok) return false
+      const body = (await response.json().catch(() => null)) as { status?: string } | null
+      return body?.status === 'enabled'
     },
 
     /** Resolves once Traefik reports that `service` forwards to `url`. */

@@ -51,6 +51,8 @@ export function createHarness() {
     HANGAR_TRAEFIK_DYNAMIC_DIR: mkdtempSync(path.join(tmpdir(), 'hangar-it-routing-')),
     // The list of https ports for the computer's helper (D57) goes to a folder of its own too.
     HANGAR_STATE_DIR: mkdtempSync(path.join(tmpdir(), 'hangar-it-state-')),
+    // Traefik's API, as the dev stack publishes it on this machine's loopback.
+    HANGAR_TRAEFIK_API_URL: 'http://127.0.0.1:8082',
   })
   const { ctx, close } = createContext(config, createLogger({ ...config, logLevel: 'warn' }))
   const runId = Date.now().toString(36).slice(-5)

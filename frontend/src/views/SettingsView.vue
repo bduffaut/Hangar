@@ -17,6 +17,7 @@ import CopyField from '../components/CopyField.vue'
 import HgPanel from '../components/HgPanel.vue'
 import LibrariesPanel from '../components/LibrariesPanel.vue'
 import PortsPanel from '../components/PortsPanel.vue'
+import VisitorsPanel from '../components/VisitorsPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { cleanCpuModel, formatBytes } from '../lib/format.ts'
@@ -366,6 +367,8 @@ const saveTunnel = (token: string | null) =>
       </HgPanel>
 
       <LibrariesPanel v-if="section === 'storage'" />
+
+      <VisitorsPanel v-if="section === 'visitors'" />
 
       <template v-if="section === 'system'">
         <HgPanel title="This machine" :live="info ? 'on' : 'off'">

@@ -108,6 +108,8 @@ fi
 install -m 0644 "$SCRIPT_DIR/docker-compose.yml" "$HANGAR_DIR/docker-compose.yml"
 install -m 0644 "$SCRIPT_DIR/traefik.yml" "$HANGAR_DIR/traefik.yml"
 install -m 0644 "$SCRIPT_DIR/lib.sh" "$HANGAR_DIR/lib.sh"
+# The proxy's own middleware for visitor tracking (D59).
+install_proxy_plugins "$SCRIPT_DIR" && proxy_config_changed=1
 install -m 0755 "$SCRIPT_DIR/tailscale.sh" "$HANGAR_DIR/tailscale.sh"
 
 detect_ip() {

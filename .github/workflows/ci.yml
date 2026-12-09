@@ -22,6 +22,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Traefik runs this from source (D59); the runner's own Go checks and tests it.
+      - name: Test the proxy's visitor tracking middleware
+        working-directory: installer/plugins-local/src/github.com/bduffaut/hangarvisits
+        run: go vet ./... && go test ./...
 
   integration:
     runs-on: ubuntu-latest
@@ -44,6 +48,9 @@ jobs:
       - name: Core logs
         if: failure()
         run: docker logs hangar-core
+      - name: Proxy logs
+        if: failure()
+        run: docker logs hangar-proxy
 
   site:
     runs-on: ubuntu-latest

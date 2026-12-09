@@ -39,6 +39,7 @@ import AddressStatus from './AddressStatus.vue'
 import HgPanel from '../HgPanel.vue'
 import DeviceEditor from './DeviceEditor.vue'
 import HttpsEditor from './HttpsEditor.vue'
+import VisitorsSwitch from './VisitorsSwitch.vue'
 import StorageEditor from './StorageEditor.vue'
 
 const props = defineProps<{ project: ProjectView }>()
@@ -297,6 +298,7 @@ async function remove() {
     <DeviceEditor v-if="session.isAdmin && project.devices.length" :project="project" />
 
     <HttpsEditor :project="project" />
+    <VisitorsSwitch :project="project" />
 
     <!-- An app that is not a web page (D51): its ports instead of web addresses. -->
     <HgPanel

@@ -10,6 +10,7 @@ import {
   checkPublicHostname,
   CONTAINER_STOP_GRACE_SECONDS,
   defaultDomain,
+  fillEnv,
   githubRepoSlug,
   hooksHostname,
   isValidBranchName,
@@ -55,6 +56,7 @@ import { cancelAllActive } from '../deployments/service.ts'
 import { deploymentView } from '../deployments/views.ts'
 import { getSettings } from '../settings/repo.ts'
 import { getGithubToken } from '../settings/secrets.ts'
+import { adoptTracker, forgetTracker, notTrackedReason } from '../visitors/service.ts'
 import { setEnv } from '../env-vars/service.ts'
 import {
   insertServiceVolumes,
@@ -104,7 +106,13 @@ export interface ProjectSettings {
 
 /** The settings an update may also change: storage, hardware, and an image app's image. */
 export type ProjectPatch = ProjectSettings &
-  StorageInput & { image?: string; device?: string; privateHttps?: boolean }
+  StorageInput & {
+    image?: string
+    device?: string
+    privateHttps?: boolean
+    /** Count visits to its public addresses (D59). */
+    trackVisitors?: boolean
+  }
 
 const IMAGE_PROBLEM =
   'Enter an image like jellyfin/jellyfin:12.4 or ghcr.io/owner/app:1.2 (lowercase, with a version tag).'
@@ -350,13 +358,27 @@ export async function installCatalogApp(
     throw new ProjectError(`${unanswered.label} first.`, unanswered.hint)
   }
   const answers = Object.fromEntries((template.questions ?? []).map((q) => [q.env, q.value]))
+  // One Umami counts the visits of every site on the computer (D59).
+  if (template.visitorTracker) {
+    const existing = (await listProjects(ctx.db)).find(
+      (p) => p.catalogId && findTemplate(ctx, p.catalogId)?.visitorTracker,
+    )
+    if (existing) {
+      throw new UserError(
+        409,
+        'tracker_exists',
+        `${template.name} is already installed as ${existing.name}, and one counts the visits of every site on this computer.`,
+        `Open ${existing.name} instead.`,
+      )
+    }
+  }
   if (template.firstVisitorIsAdmin && input.hostnames?.length) {
     throw new ProjectError(
       `Finish setting up ${template.name} before putting it on the internet: whoever opens it first becomes its admin.`,
       'Install it privately, complete its setup, then add a public address under its Settings.',
     )
   }
-  return insertImageApp(ctx, owner, {
+  const project = await insertImageApp(ctx, owner, {
     name: input.name,
     image: template.image,
     port: template.port,
@@ -379,6 +401,8 @@ export async function installCatalogApp(
     hostNetwork: Boolean(template.hostNetwork && input.hostNetwork),
     ...(template.device && input.device ? { device: input.device } : {}),
   })
+  if (template.visitorTracker) await adoptTracker(ctx, project)
+  return project
 }
 
 async function insertImageApp(
@@ -503,12 +527,11 @@ async function insertImageApp(
       service.volumes.map((v) => ({ service: service.name, name: v.name, mountPath: v.mountPath })),
     ),
   )
-  const env = {
-    ...input.env,
-    ...Object.fromEntries(
-      (template?.secrets ?? []).map((key) => [key, randomBytes(24).toString('hex')]),
-    ),
-  }
+  const secrets = Object.fromEntries(
+    (template?.secrets ?? []).map((key) => [key, randomBytes(24).toString('hex')]),
+  )
+  // A template's own values may be built from its secrets, like a database address (D59).
+  const env = { ...(template ? fillEnv(input.env ?? {}, secrets) : input.env), ...secrets }
   if (Object.keys(env).length) await setEnv(ctx, project.id, env)
   if (template?.privateHttps) {
     await setPrivateHttps(ctx, project, true)
@@ -524,7 +547,7 @@ export async function updateProjectSettings(
   project: Project,
   patch: ProjectPatch,
 ): Promise<Project> {
-  const { volumes, libraries, gpu, image, device, privateHttps, ...settings } = patch
+  const { volumes, libraries, gpu, image, device, privateHttps, trackVisitors, ...settings } = patch
   // Another USB stick (D55), for an app whose template needs one: an admin's to give.
   const deviceTemplate = project.catalogId ? findTemplate(ctx, project.catalogId)?.device : null
   if (device !== undefined) {
@@ -587,6 +610,7 @@ export async function updateProjectSettings(
   const row = {
     ...clean,
     ...(image !== undefined ? { image } : {}),
+    ...(trackVisitors !== undefined ? { trackVisitors } : {}),
     ...(storage.gpu !== undefined ? { gpu: storage.gpu } : {}),
   }
   // A change of storage or device alone leaves nothing to set on the project itself.
@@ -609,6 +633,8 @@ export async function updateProjectSettings(
     await pruneAddressChecks(ctx, project.id, clean.hostnames)
     await ctx.queue.send('addresses', { projectId: project.id })
   }
+  // A new public address joins Umami, and the page script follows the owner's choice (D59).
+  if (clean.hostnames || trackVisitors !== undefined) await ctx.queue.send('visitors', {})
   return (await getProject(ctx.db, project.id))!
 }
 
@@ -646,6 +672,8 @@ export async function deleteProject(
     // A stack's services stop gracefully: a database whose data is kept must shut down cleanly.
     await removeStack(ctx, project.id)
     if (data === 'delete') await deleteAppVolumes(ctx, project)
+    // Deleting Umami stops visitor tracking until another is installed (D59).
+    await forgetTracker(ctx, project.id)
     await deleteProjectRow(ctx.db, project.id)
   })
   await syncRouting(ctx)
@@ -757,6 +785,8 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
       httpsPort: p.httpsPort,
       httpsUrl: httpsUrlOf(ctx, p.httpsPort),
       httpsProblem: httpsProblemOf(p.httpsPort, httpsStatus),
+      trackVisitors: p.trackVisitors,
+      visitorsTracked: notTrackedReason(settings, p) === null,
       devices: devices
         .filter((d) => d.projectId === p.id)
         .map((d) => ({ path: d.path, name: serialDeviceName(d.path), mountPath: d.mountPath })),

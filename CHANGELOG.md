@@ -17,6 +17,14 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   https:// address when installing, and tells you what to turn on first if your tailnet has not.
   Open to every account. Guide: [Passwords with Vaultwarden](docs/guides/apps-passwords.md).
 - **Node-RED:** drag-and-drop automations, next to Home Assistant and Mosquitto.
+- **Count your visitors with Umami (D59).** Install Umami from Apps once, and every app with a
+  public address is counted, with nothing to change in its code: Hangar adds Umami's script to its
+  pages as they are served. Each app gets a **Visitors** tab (people on it now, visitors, views,
+  top pages, where they came from), owners can turn it off per app, and admins for the whole
+  computer under **Settings → Visitors**. No cookies, and everything stays on your computer.
+  Guide: [Count your visitors](docs/guides/visitors.md).
+- **Ad blocking for all your devices** is now a guide of its own
+  ([apps-adblock.md](docs/guides/apps-adblock.md)), and the tour has a sample Home Assistant.
 
 ### Fixed
 

@@ -65,3 +65,19 @@ install_https_helper() {
   systemctl enable hangar-https.service >/dev/null 2>&1 || true
   systemctl enable --now hangar-https.path >/dev/null 2>&1 || warn "Could not start the helper for https:// app addresses (systemctl enable --now hangar-https.path)."
 }
+
+# Copies the proxy's local plugins (D59) from a release folder to $HANGAR_DIR/plugins-local.
+# Succeeds (0) only when they changed, so the caller knows to restart the proxy.
+install_proxy_plugins() {
+  from="$1/plugins-local"
+  [ -d "$from" ] || return 1
+  if [ -d "$HANGAR_DIR/plugins-local" ] && diff -r "$from" "$HANGAR_DIR/plugins-local" >/dev/null 2>&1; then
+    return 1
+  fi
+  rm -rf "$HANGAR_DIR/plugins-local.new"
+  cp -R "$from" "$HANGAR_DIR/plugins-local.new"
+  chmod -R a+rX,go-w "$HANGAR_DIR/plugins-local.new"
+  rm -rf "$HANGAR_DIR/plugins-local"
+  mv "$HANGAR_DIR/plugins-local.new" "$HANGAR_DIR/plugins-local"
+  return 0
+}

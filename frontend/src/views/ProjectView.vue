@@ -17,6 +17,7 @@ import EnvEditor from '../components/project/EnvEditor.vue'
 import ProjectDeployments from '../components/project/ProjectDeployments.vue'
 import ProjectRadio from '../components/project/ProjectRadio.vue'
 import ProjectSettingsForm from '../components/project/ProjectSettingsForm.vue'
+import ProjectVisitors from '../components/project/ProjectVisitors.vue'
 import UpdateNotice from '../components/project/UpdateNotice.vue'
 import RunwayLights from '../components/RunwayLights.vue'
 import StatusBadge from '../components/StatusBadge.vue'
@@ -33,11 +34,17 @@ import {
   useNotify,
 } from '../ui/index.ts'
 
-type Tab = 'deployments' | 'radio' | 'environment' | 'settings'
-const TABS: { value: Tab; label: string; hint?: string }[] = [
+type Tab = 'deployments' | 'radio' | 'environment' | 'visitors' | 'settings'
+const VISITORS_TAB = {
+  value: 'visitors' as const,
+  label: projectTabsCopy.visitors,
+  hint: projectTabsCopy.visitorsMeaning,
+}
+const ALL_TABS: { value: Tab; label: string; hint?: string }[] = [
   { value: 'deployments', label: projectTabsCopy.deployments },
   { value: 'radio', label: projectTabsCopy.radio, hint: projectTabsCopy.radioMeaning },
   { value: 'environment', label: projectTabsCopy.environment },
+  VISITORS_TAB,
   { value: 'settings', label: projectTabsCopy.settings },
 ]
 
@@ -52,6 +59,17 @@ const name = computed(() => String(route.params.name))
 const project = computed(() => projects.byName.get(name.value) ?? null)
 const loading = ref(true)
 useDocumentTitle(name)
+
+// Visitors (D59) is for web apps on the internet; Umami itself has its own console.
+const TABS = computed(() =>
+  ALL_TABS.filter(
+    (t) =>
+      t !== VISITORS_TAB ||
+      (project.value?.web &&
+        project.value.hostnames.length > 0 &&
+        project.value.catalogId !== 'umami'),
+  ),
+)
 
 // A project created moments ago elsewhere (another tab, the CLI) may not be in the list yet, so a
 // missing name gets one fresh look before the page says it does not exist.
@@ -70,7 +88,7 @@ watch(
 const tab = computed<Tab>({
   get: () => {
     const value = String(route.params.tab ?? 'deployments')
-    return (TABS.some((t) => t.value === value) ? value : 'deployments') as Tab
+    return (TABS.value.some((t) => t.value === value) ? value : 'deployments') as Tab
   },
   set: (value) =>
     void router.replace({
@@ -314,6 +332,7 @@ const running = computed(
       <template #deployments><ProjectDeployments :project="project" /></template>
       <template #radio><ProjectRadio :project="project" /></template>
       <template #environment><EnvEditor :project="project" @deploy="deploy" /></template>
+      <template #visitors><ProjectVisitors :project="project" /></template>
       <template #settings><ProjectSettingsForm :project="project" /></template>
     </BaseTabs>
   </template>

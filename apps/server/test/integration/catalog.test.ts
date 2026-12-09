@@ -14,6 +14,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { queueBranchHead } from '../../src/modules/deployments/service.ts'
 import { getProject } from '../../src/modules/projects/repo.ts'
 import { installCatalogApp } from '../../src/modules/projects/service.ts'
+import { getEnv } from '../../src/modules/env-vars/service.ts'
+import { getSettings } from '../../src/modules/settings/repo.ts'
+import { appHostname } from '@hangar/shared'
+import { request } from 'node:http'
+import { randomUUID } from 'node:crypto'
+import { createUmami } from '../../src/platform/umami.ts'
 import { createHarness, docker } from './harness.ts'
 
 const ids = (process.env.HANGAR_TEST_CATALOG ?? '')
@@ -60,6 +66,55 @@ describe.skipIf(ids.length === 0)('catalog templates, for real', () => {
     // Through Traefik, like a visitor: a 400 would be an app refusing Hangar's proxy (D53).
     const res = await h.fetchApp(project.name)
     expect(res.status).toBeLessThan(400)
+    // Umami (D59) becomes the computer's tracker, and hangar-core's minute job signs in to it,
+    // replacing its well-known starting password with the app's UMAMI_PASSWORD.
+    if (template.visitorTracker) {
+      expect((await getSettings(h.ctx.db)).visitorsApp).toBe(project.id)
+      const password = (await getEnv(h.ctx, project.id)).UMAMI_PASSWORD!
+      const { lanDomain } = await getSettings(h.ctx.db)
+      const login = (pass: string) =>
+        postJson(appHostname(project.name, lanDomain!), '/api/auth/login', {
+          username: 'admin',
+          password: pass,
+        })
+      const replaced = await eventuallyValue(async () => (await login(password)) === 200, 40)
+      expect(replaced).toBe(true)
+      expect(await login('umami')).toBe(401)
+      // Hangar's client against the real API: a website with an id Hangar picks, a visit sent the
+      // way the script sends it, and the numbers read back in the shapes the Visitors tab uses.
+      const umami = createUmami(`http://${appHostname(project.name, lanDomain!)}`)
+      const token = (await umami.login('admin', password))!
+      const site = randomUUID()
+      await umami.createWebsite(token, { id: site, name: 'it-site', domain: 'site.example.com' })
+      expect(await umami.website(token, site)).toEqual({
+        name: 'it-site',
+        domain: 'site.example.com',
+      })
+      expect(await umami.website(token, randomUUID())).toBeNull()
+      const sent = await postJson(appHostname(project.name, lanDomain!), '/api/send', {
+        type: 'event',
+        payload: {
+          website: site,
+          hostname: 'site.example.com',
+          url: '/hello',
+          referrer: 'https://news.ycombinator.com/',
+          language: 'en',
+          screen: '1920x1080',
+        },
+      })
+      expect(sent).toBe(200)
+      const range = { startAt: Date.now() - 3_600_000, endAt: Date.now() + 60_000 }
+      const stats = await umami.stats(token, site, range)
+      expect(stats.pageviews).toBe(1)
+      expect(stats.visitors).toBe(1)
+      expect(await umami.active(token, site)).toBe(1)
+      const series = await umami.series(token, site, range, 'hour')
+      expect(series.pageviews.reduce((n, p) => n + p.y, 0)).toBe(1)
+      expect((await umami.top(token, site, range, 'path', 8))[0]).toMatchObject({ x: '/hello' })
+      expect((await umami.top(token, site, range, 'referrer', 8))[0]).toMatchObject({
+        x: 'news.ycombinator.com',
+      })
+    }
     // An app that needs https:// (D57) got a port on the Tailscale name, and answers there too.
     if (template.privateHttps) {
       const fresh = (await getProject(h.ctx.db, project.id))!
@@ -114,9 +169,38 @@ function raknetPing(host: string, port: number): Promise<boolean> {
   })
 }
 
+/** POSTs JSON through Traefik to an app's private address; resolves to the status code. */
+function postJson(host: string, path: string, body: unknown): Promise<number> {
+  const data = JSON.stringify(body)
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: '127.0.0.1',
+        port: 80,
+        path,
+        method: 'POST',
+        headers: {
+          host,
+          'content-type': 'application/json',
+          'content-length': data.length,
+          // Umami ignores visits from clients that look like bots.
+          'user-agent':
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36',
+        },
+      },
+      (res) => {
+        res.resume()
+        res.on('end', () => resolve(res.statusCode ?? 0))
+      },
+    )
+    req.on('error', reject)
+    req.end(data)
+  })
+}
+
 /** Tries a check every few seconds for a minute: a server needs a moment after it is healthy. */
-async function eventuallyValue(check: () => Promise<boolean>): Promise<boolean> {
-  for (let i = 0; i < 20; i++) {
+async function eventuallyValue(check: () => Promise<boolean>, tries = 20): Promise<boolean> {
+  for (let i = 0; i < tries; i++) {
     if (await check()) return true
     await new Promise((resolve) => setTimeout(resolve, 3000))
   }

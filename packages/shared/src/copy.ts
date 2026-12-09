@@ -216,6 +216,8 @@ export const projectTabsCopy = {
   radio: 'Radio',
   radioMeaning: 'Live output from the running app',
   environment: 'Environment',
+  visitors: 'Visitors',
+  visitorsMeaning: 'Who opens its public addresses, counted by Umami',
   settings: 'Settings',
 } as const
 
@@ -822,6 +824,7 @@ export const settingsCopy = {
     network: { label: 'Network', description: 'How devices at home reach this server.' },
     public: { label: 'Public access', description: 'Your domains, through a Cloudflare Tunnel.' },
     storage: { label: 'Storage', description: 'Folders apps may use, and the data they keep.' },
+    visitors: { label: 'Visitors', description: 'Who opens your public sites, counted by Umami.' },
     system: { label: 'System', description: 'The machine and the Hangar running on it.' },
   },
 } as const
