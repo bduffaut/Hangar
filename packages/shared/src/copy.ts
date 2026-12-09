@@ -111,6 +111,24 @@ export const triggerModeCopy = {
   manual: { label: 'Only by hand', meaning: 'Nothing deploys until you press Deploy.' },
 } as const
 
+/** The summary beside the new project form: what will be created, as it is filled in. */
+export const flightPlanCopy = {
+  title: 'Flight plan',
+  description: 'What Hangar will set up, as you fill in the form.',
+  repository: 'Repository',
+  branch: 'Branch',
+  defaultBranch: "The repository's default",
+  name: 'Name',
+  network: 'On your network',
+  internet: 'On the internet',
+  networkOnly: 'Network only',
+  variables: 'Variables',
+  none: 'None',
+  notYet: 'Not chosen yet',
+  deploys: 'Builds and goes live as soon as you create it.',
+  waits: 'Waits for you to deploy it from its page.',
+} as const
+
 export const navCopy = {
   overview: 'Overview',
   publish: 'Publish',
@@ -190,6 +208,13 @@ export const dashboardCopy = {
     /** Live, but reached only by other apps (Mosquitto): its tile opens its page. */
     liveHere: 'Live: opens its page',
   },
+  visitors: {
+    empty: 'No public site counts its visitors yet.',
+    setUp: 'Count visitors',
+    week: 'visitors in the last 7 days',
+    change: 'Against the week before',
+    now: 'On your sites now',
+  },
   widgets: {
     departures: {
       title: 'Departures',
@@ -204,6 +229,10 @@ export const dashboardCopy = {
       description: 'Open any of your apps in one click, like a folder of bookmarks.',
     },
     activity: { title: 'Latest activity', description: 'The newest deployment of each project.' },
+    visitors: {
+      title: 'Visitors',
+      description: 'People opening your public sites this week, site by site.',
+    },
     outcomes: {
       title: 'Deployment results',
       description: 'How recent deployments ended, per project.',
@@ -908,6 +937,8 @@ export const startCopy = {
   done: 'Done',
   next: 'Up next',
   optional: 'Optional',
+  allDone: 'All set. Your hangar is ready.',
+  publishNext: 'Publish another app',
   steps: {
     github: {
       title: 'Connect GitHub',
@@ -965,6 +996,18 @@ export const publishCopy = {
   connect: 'Connect GitHub',
   advanced: 'More options',
   published: (name: string) => `Publishing ${name}. Watch it build.`,
+  ready: 'Ready to publish',
+  running: 'Already on this server',
+  how: {
+    title: 'What publishing does',
+    steps: [
+      'Hangar reads the repository and works out how to build it, like a Node, Python, or static site.',
+      'It builds the default branch on this server and starts it. You watch the build as it runs.',
+      'The app gets its own address, and every push to the branch deploys again.',
+    ],
+  },
+  byHand: 'Set up a project by hand',
+  byHandBody: 'Any Git address, another branch, or a ready-made image.',
 } as const
 
 export const settingsCopy = {

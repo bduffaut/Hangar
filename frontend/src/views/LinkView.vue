@@ -76,7 +76,7 @@ async function submit() {
 
 <template>
   <main class="hg-link">
-    <form v-if="info" class="hg-link-card" @submit.prevent="submit">
+    <form v-if="info" class="hg-link-card hg-glass" @submit.prevent="submit">
       <BrandMark :size="34" />
       <div class="hg-link-heading">
         <h1>{{ title }}</h1>
@@ -130,10 +130,13 @@ async function submit() {
   place-items: center;
   padding: var(--hg-space-4);
 }
+/* A single pane of instrument glass over the chart, the course line along its top. */
 .hg-link-card {
-  width: min(24rem, 100%);
+  width: min(26rem, 100%);
   display: grid;
   gap: var(--hg-space-4);
+  padding: var(--hg-space-6) var(--hg-space-5);
+  border-top: 2px solid var(--hg-accent);
 }
 .hg-link-heading {
   display: grid;
@@ -156,6 +159,6 @@ async function submit() {
   border-top: 1px solid var(--hg-line);
 }
 .hg-link-heading h1 {
-  font-size: var(--hg-size-lg);
+  font-size: var(--hg-size-xxl);
 }
 </style>

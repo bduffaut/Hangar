@@ -46,7 +46,7 @@ const stripTags = (html: string) =>
  * "More", so nothing written is ever unreachable.
  */
 const GROUPS: { title: string; slugs: string[] }[] = [
-  { title: 'Get started', slugs: ['install', 'how-it-works', 'github'] },
+  { title: 'Get started', slugs: ['getting-started', 'install', 'how-it-works', 'github'] },
   { title: 'Reach and share', slugs: ['tailscale', 'go-public', 'visitors', 'sharing'] },
   {
     title: 'Apps',
@@ -57,6 +57,7 @@ const GROUPS: { title: string; slugs: string[] }[] = [
       'apps-passwords',
       'apps-documents',
       'apps-home',
+      'apps-notes',
       'apps-adblock',
       'apps-smart-home',
       'apps-games',

@@ -38,14 +38,14 @@ onMounted(async () => {
       </thead>
       <tbody>
         <tr v-for="p in ports" :key="`${p.hostPort}/${p.protocol}`">
-          <td>
+          <td data-label="Port">
             <code>{{ portLabel(p) }}</code>
           </td>
-          <td>
+          <td data-label="App">
             <RouterLink :to="{ name: 'project', params: { name: p.app } }">{{ p.app }}</RouterLink>
           </td>
-          <td>{{ p.owner }}</td>
-          <td>
+          <td data-label="Owner">{{ p.owner }}</td>
+          <td data-label="Connect to">
             <code v-if="p.address">{{ p.address }}</code>
           </td>
         </tr>
@@ -67,10 +67,43 @@ onMounted(async () => {
 .hg-ports td {
   text-align: left;
   padding: var(--hg-space-2) var(--hg-space-3) var(--hg-space-2) 0;
-  border-bottom: 1px solid var(--hg-line);
+  border-bottom: 1px solid var(--hg-glass-edge);
 }
 .hg-ports th {
   color: var(--hg-ink-muted);
-  font-weight: 500;
+  font-weight: var(--hg-weight-regular);
+}
+.hg-ports code {
+  overflow-wrap: anywhere;
+}
+/* Phones: each port becomes a small card of label and value, no sideways scrolling. */
+@media (max-width: 40rem) {
+  .hg-ports thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .hg-ports tr {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--hg-space-1) var(--hg-space-3);
+    padding: var(--hg-space-3) 0;
+    border-bottom: 1px solid var(--hg-glass-edge);
+  }
+  .hg-ports td {
+    padding: 0;
+    border: 0;
+  }
+  .hg-ports td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--hg-size-xs);
+    color: var(--hg-ink-muted);
+  }
+  .hg-ports td:last-child {
+    grid-column: 1 / -1;
+  }
 }
 </style>

@@ -62,6 +62,8 @@ const current = computed(
 )
 const expanded = (key: Key) => (open.value ?? current.value) === key
 
+const doneCount = computed(() => rows.value.filter((r) => r.done).length)
+
 const chooseRepos = () =>
   account.value?.githubApp && window.open(account.value.githubApp.installUrl, '_blank', 'noopener')
 </script>
@@ -73,105 +75,128 @@ const chooseRepos = () =>
     <BaseSkeleton v-for="n in 5" :key="n" height="4rem" />
   </div>
 
-  <ol v-else class="hg-start">
-    <li
-      v-for="(row, i) in rows"
-      :key="row.key"
-      class="hg-step"
-      :class="{
-        'is-done': row.done,
-        'is-current': current === row.key,
-        'is-open': expanded(row.key),
-      }"
-    >
-      <button
-        type="button"
-        class="hg-step-head"
-        :aria-expanded="expanded(row.key)"
-        @click="open = expanded(row.key) ? '' : row.key"
+  <div v-else class="hg-start-layout">
+    <!-- How far along you are, as a course: one waypoint per step, flown ones in magenta. -->
+    <aside class="hg-start-progress" aria-label="Progress">
+      <p class="hg-start-count">
+        <span class="hg-display">{{ doneCount }}</span>
+        <span class="hg-muted">of {{ rows.length }} steps done</span>
+      </p>
+      <ol class="hg-start-course" aria-hidden="true">
+        <li
+          v-for="row in rows"
+          :key="row.key"
+          :class="{ 'is-done': row.done, 'is-current': current === row.key }"
+        />
+      </ol>
+      <p v-if="current" class="hg-muted hg-start-next">
+        {{ startCopy.next }}: {{ steps[current].title }}
+      </p>
+      <template v-else>
+        <p class="hg-start-next">{{ startCopy.allDone }}</p>
+        <RouterLink :to="{ name: 'publish' }">{{ startCopy.publishNext }}</RouterLink>
+      </template>
+    </aside>
+    <ol class="hg-start">
+      <li
+        v-for="(row, i) in rows"
+        :key="row.key"
+        class="hg-step"
+        :class="{
+          'is-done': row.done,
+          'is-current': current === row.key,
+          'is-open': expanded(row.key),
+        }"
       >
-        <span class="hg-step-mark" aria-hidden="true">
-          <BaseIcon v-if="row.done" name="check" :size="14" />
-          <template v-else>{{ i + 1 }}</template>
-        </span>
-        <span class="hg-step-title">{{ steps[row.key].title }}</span>
-        <span class="hg-step-state">
-          {{
-            row.done
-              ? startCopy.done
-              : current === row.key
-                ? startCopy.next
-                : row.optional
-                  ? startCopy.optional
-                  : ''
-          }}
-        </span>
-      </button>
+        <button
+          type="button"
+          class="hg-step-head"
+          :aria-expanded="expanded(row.key)"
+          @click="open = expanded(row.key) ? '' : row.key"
+        >
+          <span class="hg-step-mark" aria-hidden="true">
+            <BaseIcon v-if="row.done" name="check" :size="14" />
+            <template v-else>{{ i + 1 }}</template>
+          </span>
+          <span class="hg-step-title">{{ steps[row.key].title }}</span>
+          <span class="hg-step-state">
+            {{
+              row.done
+                ? startCopy.done
+                : current === row.key
+                  ? startCopy.next
+                  : row.optional
+                    ? startCopy.optional
+                    : ''
+            }}
+          </span>
+        </button>
 
-      <div v-if="expanded(row.key)" class="hg-step-body">
-        <p class="hg-muted">{{ steps[row.key].body }}</p>
+        <div v-if="expanded(row.key)" class="hg-step-body">
+          <p class="hg-muted">{{ steps[row.key].body }}</p>
 
-        <template v-if="row.key === 'github' && !row.done">
-          <BaseButton
-            v-if="account?.githubApp"
-            variant="primary"
-            icon="github"
-            :label="steps.github.action"
-            @click="goToGithub({ purpose: 'link' })"
-          />
-          <p v-else>
-            {{ steps.github.tokenInstead }}
-            <RouterLink :to="{ name: 'account' }">{{ steps.github.toAccount }}</RouterLink>
-          </p>
-        </template>
-
-        <template v-if="row.key === 'devices'">
-          <template v-if="settings?.privateUrl">
-            <CopyField :value="settings.privateUrl" :label="steps.devices.label" />
-            <ol class="hg-step-list">
-              <li v-for="line in steps.devices.how" :key="line">{{ line }}</li>
-            </ol>
-          </template>
-          <p v-else class="hg-muted">{{ steps.devices.noTailscale }}</p>
-        </template>
-
-        <div v-if="row.key === 'repos'" class="hg-step-actions">
-          <p v-if="row.done" class="hg-step-ok">{{ steps.repos.found(repoCount ?? 0) }}</p>
-          <BaseButton
-            v-if="account?.githubApp"
-            :variant="row.done ? 'secondary' : 'primary'"
-            icon="github"
-            :label="steps.repos.action"
-            @click="chooseRepos"
-          />
-          <BaseButton variant="ghost" icon="restart" :label="steps.repos.check" @click="check" />
-        </div>
-
-        <div v-if="row.key === 'internet' && !row.done" class="hg-step-actions">
-          <RouterLink
-            v-slot="{ navigate }"
-            :to="{ name: 'settings', params: { section: 'public' } }"
-            custom
-          >
-            <BaseButton icon="cloud" :label="steps.internet.action" @click="navigate" />
-          </RouterLink>
-          <p class="hg-muted hg-step-note">{{ steps.internet.skip }}</p>
-        </div>
-
-        <div v-if="row.key === 'publish' && !row.done" class="hg-step-actions">
-          <RouterLink v-slot="{ navigate }" :to="{ name: 'publish' }" custom>
+          <template v-if="row.key === 'github' && !row.done">
             <BaseButton
+              v-if="account?.githubApp"
               variant="primary"
-              icon="upload"
-              :label="steps.publish.action"
-              :disabled="!account?.github.connected"
-              @click="navigate"
+              icon="github"
+              :label="steps.github.action"
+              @click="goToGithub({ purpose: 'link' })"
             />
-          </RouterLink>
+            <p v-else>
+              {{ steps.github.tokenInstead }}
+              <RouterLink :to="{ name: 'account' }">{{ steps.github.toAccount }}</RouterLink>
+            </p>
+          </template>
+
+          <template v-if="row.key === 'devices'">
+            <template v-if="settings?.privateUrl">
+              <CopyField :value="settings.privateUrl" :label="steps.devices.label" />
+              <ol class="hg-step-list">
+                <li v-for="line in steps.devices.how" :key="line">{{ line }}</li>
+              </ol>
+            </template>
+            <p v-else class="hg-muted">{{ steps.devices.noTailscale }}</p>
+          </template>
+
+          <div v-if="row.key === 'repos'" class="hg-step-actions">
+            <p v-if="row.done" class="hg-step-ok">{{ steps.repos.found(repoCount ?? 0) }}</p>
+            <BaseButton
+              v-if="account?.githubApp"
+              :variant="row.done ? 'secondary' : 'primary'"
+              icon="github"
+              :label="steps.repos.action"
+              @click="chooseRepos"
+            />
+            <BaseButton variant="ghost" icon="restart" :label="steps.repos.check" @click="check" />
+          </div>
+
+          <div v-if="row.key === 'internet' && !row.done" class="hg-step-actions">
+            <RouterLink
+              v-slot="{ navigate }"
+              :to="{ name: 'settings', params: { section: 'public' } }"
+              custom
+            >
+              <BaseButton icon="cloud" :label="steps.internet.action" @click="navigate" />
+            </RouterLink>
+            <p class="hg-muted hg-step-note">{{ steps.internet.skip }}</p>
+          </div>
+
+          <div v-if="row.key === 'publish' && !row.done" class="hg-step-actions">
+            <RouterLink v-slot="{ navigate }" :to="{ name: 'publish' }" custom>
+              <BaseButton
+                variant="primary"
+                icon="upload"
+                :label="steps.publish.action"
+                :disabled="!account?.github.connected"
+                @click="navigate"
+              />
+            </RouterLink>
+          </div>
         </div>
-      </div>
-    </li>
-  </ol>
+      </li>
+    </ol>
+  </div>
 </template>
 
 <style scoped>
@@ -179,6 +204,88 @@ const chooseRepos = () =>
   display: grid;
   gap: var(--hg-space-3);
   max-width: 52rem;
+}
+/* The steps on the left; on the right, straight on the chart, how far along you are. */
+.hg-start-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 52rem) minmax(14rem, 20rem);
+  align-items: start;
+  gap: var(--hg-space-6) clamp(var(--hg-space-5), 4vw, 5rem);
+}
+.hg-start-progress {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: var(--hg-space-6);
+  display: grid;
+  gap: var(--hg-space-3);
+  justify-items: start;
+}
+.hg-start-count {
+  display: grid;
+  gap: var(--hg-space-1);
+}
+.hg-start-count .hg-display {
+  font-size: var(--hg-size-hero);
+}
+.hg-start-course {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.hg-start-course li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.hg-start-course li::before {
+  content: '';
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  transform: rotate(45deg);
+  border: 1.5px solid var(--hg-ink-muted);
+  background: var(--hg-canvas);
+}
+.hg-start-course li:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  margin-inline: 0.2rem;
+  background: var(--hg-line);
+}
+.hg-start-course li:last-child {
+  flex: none;
+}
+.hg-start-course li.is-done::before {
+  background: var(--hg-accent);
+  border-color: var(--hg-accent);
+}
+.hg-start-course li.is-done:not(:last-child)::after {
+  background: var(--hg-accent);
+}
+.hg-start-course li.is-current::before {
+  border-color: var(--hg-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--hg-accent) 22%, transparent);
+}
+.hg-start-next {
+  font-size: var(--hg-size-sm);
+}
+@media (max-width: 64rem) {
+  .hg-start-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hg-start-progress {
+    grid-column: auto;
+    grid-row: auto;
+    position: static;
+  }
+  .hg-start-count .hg-display {
+    font-size: var(--hg-size-xxxl);
+  }
 }
 .hg-start {
   list-style: none;

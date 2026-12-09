@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { checkProjectName } from './hostnames.ts'
 import {
   addressEnvValue,
+  catalogApp,
+  catalogImage,
+  IMAGE_TAG_PATTERN,
   newerVersion,
+  releaseVersions,
+  reservedInstallEnv,
   CATALOG,
   checkLibraryPath,
   driveFolder,
@@ -256,6 +261,46 @@ describe('newer versions (D47)', () => {
     expect(newerVersion('v3.10.0', tags)).toBeNull()
     expect(newerVersion('latest', tags)).toBeNull()
     expect(newerVersion('9-alpine', ['10-alpine'])).toBeNull()
+  })
+})
+
+describe('versions offered at install (D60)', () => {
+  it('lists releases in the same style, newest first', () => {
+    expect(
+      releaseVersions('v3.4.2', [
+        'v3.4.1',
+        'v3.10.0',
+        'v3.4.2',
+        '3.11.0',
+        'v4.0.0-rc1',
+        'latest',
+        'v3.4.2',
+      ]),
+    ).toEqual(['v3.10.0', 'v3.4.2', 'v3.4.1'])
+    expect(releaseVersions('12.4', ['12.3', '12.5.1', '12.10', '13'], 2)).toEqual(['12.10', '12.3'])
+    expect(releaseVersions('2024.10.22-7ca5933', ['2024.10.22-7ca5933'])).toEqual([])
+  })
+  it('installs the template’s own image unless another version of it is asked for', () => {
+    const pinned = { image: `ghcr.io/o/app:1.2.3@sha256:${'a'.repeat(64)}` }
+    expect(catalogImage(pinned)).toBe(pinned.image)
+    expect(catalogImage(pinned, '1.2.3')).toBe(pinned.image)
+    expect(catalogImage(pinned, '1.3.0')).toBe('ghcr.io/o/app:1.3.0')
+    for (const tag of ['1.3.0', 'v2', 'latest', '2024.10.22-7ca5933']) {
+      expect(IMAGE_TAG_PATTERN.test(tag)).toBe(true)
+      expect(imageRepository(catalogImage(pinned, tag))).toBe('ghcr.io/o/app')
+    }
+    for (const tag of ['', '-x', '1.0/../evil', 'a:b', 'x@sha256:1', ' 1', '.1']) {
+      expect([tag, IMAGE_TAG_PATTERN.test(tag)]).toEqual([tag, false])
+    }
+  })
+  it('keeps secrets, answers, and Hangar’s own variables out of the installer’s hands', () => {
+    const umami = catalogApp('umami')!
+    expect([...reservedInstallEnv(umami)]).toEqual(
+      expect.arrayContaining(['PORT', 'UMAMI_DBPASS', 'APP_SECRET', 'UMAMI_PASSWORD']),
+    )
+    expect(reservedInstallEnv(catalogApp('minecraft')!).has('EULA')).toBe(true)
+    expect(reservedInstallEnv(catalogApp('vaultwarden')!).has('DOMAIN')).toBe(true)
+    expect(reservedInstallEnv(catalogApp('vaultwarden')!).has('SIGNUPS_ALLOWED')).toBe(false)
   })
 })
 

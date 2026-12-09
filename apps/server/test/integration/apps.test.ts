@@ -615,3 +615,22 @@ describe('visitor tracking (D59)', () => {
     await eventually(async () => expect(await h.ctx.proxy.visitsPluginReady()).toBe(true), 60_000)
   })
 })
+
+describe('reinstalling over kept data (D61)', () => {
+  it('reuses the secrets the kept data was made with, and forgets them with the data', async () => {
+    const owner = { id: await h.ownerId(), role: 'admin' as const }
+    const name = h.appName('kept')
+    const first = await installCatalogApp(h.ctx, owner, 'stack-test', { name })
+    const secret = (await getEnv(h.ctx, first.id)).TEST_SECRET
+    expect(secret).toMatch(/^[0-9a-f]{48}$/)
+    await deleteProject(h.ctx, first, 'keep')
+
+    const again = await installCatalogApp(h.ctx, owner, 'stack-test', { name })
+    expect((await getEnv(h.ctx, again.id)).TEST_SECRET).toBe(secret)
+    await deleteProject(h.ctx, again, 'delete')
+
+    const fresh = await installCatalogApp(h.ctx, owner, 'stack-test', { name })
+    h.adopt(fresh)
+    expect((await getEnv(h.ctx, fresh.id)).TEST_SECRET).not.toBe(secret)
+  })
+})

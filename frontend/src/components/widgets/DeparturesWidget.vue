@@ -97,7 +97,7 @@ const lastLanded = computed(
 <style scoped>
 .hg-departures {
   container-type: inline-size;
-  padding: 0 var(--hg-space-4) var(--hg-space-4);
+  padding: 0 var(--hg-widget-inset, var(--hg-space-4)) var(--hg-space-4);
 }
 .hg-departures-quiet {
   font-size: var(--hg-size-sm);

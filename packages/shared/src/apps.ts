@@ -105,6 +105,8 @@ export function foldersOverlap(a: string, b: string): boolean {
 }
 
 export const MAX_APP_VOLUMES = 8
+/** Env vars an installer may add to a catalog app while installing it (D60). */
+export const MAX_INSTALL_ENV = 50
 export const MAX_APP_LIBRARIES = 8
 export const MAX_LIBRARIES = 32
 
@@ -174,6 +176,34 @@ export function newerVersion(current: string, tags: string[]): string | null {
     if (!best || compare(v.parts, best.parts) > 0) best = { tag, parts: v.parts }
   }
   return best?.tag ?? null
+}
+
+/** A version tag on its own, as Docker accepts it: `v3.4.2`, `35.0.3`, `2024.10.22-7ca5933`. */
+export const IMAGE_TAG_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/
+
+/**
+ * The releases among `tags` in the same style as `current` (see `newerVersion`), newest first, at
+ * most `limit`: the versions offered when installing a catalog app. Empty when `current` is not a
+ * plain version.
+ */
+export function releaseVersions(current: string, tags: string[], limit = 12): string[] {
+  const shape = /^(v?)(\d+(?:\.\d+){0,2})$/
+  const now = shape.exec(current)
+  if (!now) return []
+  const size = now[2]!.split('.').length
+  const parts = (tag: string) => shape.exec(tag)![2]!.split('.').map(Number)
+  const releases = [...new Set(tags)].filter((tag) => {
+    const v = shape.exec(tag)
+    return v && v[1] === now[1] && v[2]!.split('.').length === size
+  })
+  return releases
+    .sort((a, b) => {
+      const pa = parts(a)
+      const pb = parts(b)
+      for (let i = 0; i < pa.length; i++) if (pa[i] !== pb[i]) return pb[i]! - pa[i]!
+      return 0
+    })
+    .slice(0, limit)
 }
 
 // Storage
@@ -1395,6 +1425,376 @@ export const CATALOG: CatalogApp[] = [
     ],
     tier: 'elevated',
   },
+  {
+    id: 'nextcloud',
+    name: 'Nextcloud',
+    category: 'files',
+    summary: 'Your files, calendar, and contacts on every device, like your own Google Drive.',
+    description:
+      'Nextcloud keeps your files on this computer and syncs them with its apps for phones and computers, with sharing links, a calendar, contacts, and hundreds of add-ons. It runs as three parts on this computer (the app, its database, and a cache), and Hangar keeps them together. Its admin account is made while installing, with a password only you can see.',
+    website: 'https://nextcloud.com',
+    image:
+      'nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f',
+    port: 80,
+    memoryLimitMb: 1024,
+    volumes: [
+      {
+        name: 'html',
+        mountPath: '/var/www/html',
+        purpose: 'The app, its settings, and its add-ons',
+        backup: true,
+      },
+      {
+        name: 'data',
+        mountPath: '/var/www/html/data',
+        purpose: 'Your files',
+        backup: true,
+        bulk: true,
+      },
+    ],
+    // Installed on first start with these, so nobody can claim it. Traefik only sends it the
+    // app's own addresses, so any name is trusted; the proxies are the private networks.
+    env: {
+      POSTGRES_HOST: 'database',
+      POSTGRES_DB: 'nextcloud',
+      POSTGRES_USER: 'nextcloud',
+      REDIS_HOST: 'redis',
+      NEXTCLOUD_ADMIN_USER: 'admin',
+      NEXTCLOUD_TRUSTED_DOMAINS: '*',
+      TRUSTED_PROXIES: '10.0.0.0/8 172.16.0.0/12 192.168.0.0/16',
+    },
+    secrets: ['POSTGRES_PASSWORD', 'NEXTCLOUD_ADMIN_PASSWORD'],
+    services: [
+      {
+        name: 'database',
+        image:
+          'postgres:18@sha256:f5cbc081c25690710f3fc6f4c61a7565382bae01ca0d0f2028a53d7926b85a20',
+        memoryLimitMb: 512,
+        env: {
+          POSTGRES_PASSWORD: '${POSTGRES_PASSWORD}',
+          POSTGRES_USER: 'nextcloud',
+          POSTGRES_DB: 'nextcloud',
+        },
+        volumes: [
+          {
+            name: 'database',
+            mountPath: '/var/lib/postgresql',
+            purpose: 'Accounts, shares, and where each file is',
+            backup: true,
+          },
+        ],
+        healthCommand: 'pg_isready -U nextcloud -d nextcloud',
+      },
+      {
+        name: 'redis',
+        image:
+          'valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd',
+        memoryLimitMb: 256,
+        env: {},
+        volumes: [],
+        healthCommand: 'valkey-cli ping | grep -q PONG',
+      },
+    ],
+    firstVisitorIsAdmin: false,
+    firstSteps: [
+      'Find the admin password under Environment (NEXTCLOUD_ADMIN_PASSWORD), then open the app and sign in as admin.',
+      'Make an account for each person under Accounts, so the admin account stays for settings.',
+      'Install the Nextcloud app on your phone and computer and sign in with this address.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'stirling-pdf',
+    name: 'Stirling-PDF',
+    category: 'files',
+    summary: 'Merge, split, sign, compress, and convert PDFs, without uploading them anywhere.',
+    description:
+      'Stirling-PDF does almost anything to a PDF from your browser: merge, split, rotate, compress, sign, add a password, recognize the text in a scan, or convert to and from Word and images. Files are worked on here and never leave this computer. It is a large download and uses about 1 GB of memory.',
+    website: 'https://www.stirlingpdf.com',
+    image:
+      'stirlingtools/stirling-pdf:3.5.0@sha256:f5a38801f2dd551c26d0089ee3ea48d86a565e3adb414cb31e974bc9562cb48a',
+    port: 8080,
+    memoryLimitMb: 2048,
+    buildTimeoutMinutes: 30,
+    volumes: [
+      {
+        name: 'configs',
+        mountPath: '/configs',
+        purpose: 'Settings and accounts',
+        backup: true,
+      },
+    ],
+    // It starts with an admin account; this makes its password one only you can see.
+    env: { SECURITY_INITIALLOGIN_USERNAME: 'admin' },
+    secrets: ['SECURITY_INITIALLOGIN_PASSWORD'],
+    firstVisitorIsAdmin: false,
+    firstSteps: [
+      'Find the password under Environment (SECURITY_INITIALLOGIN_PASSWORD), then open the app and sign in as admin.',
+      'Pick a tool, drop a PDF on the page, and download the result.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'it-tools',
+    name: 'IT-Tools',
+    category: 'developer',
+    summary: 'Handy tools for developers in one page: converters, generators, and formatters.',
+    description:
+      'IT-Tools gathers more than 80 small tools: format JSON, decode a JWT, make a UUID or a strong password, convert dates and colors, build a cron line, and more. Everything runs in your browser; it keeps nothing and needs no account.',
+    website: 'https://it-tools.tech',
+    image:
+      'corentinth/it-tools:2024.10.22-7ca5933@sha256:8b8128748339583ca951af03dfe02a9a4d7363f61a216226fc28030731a5a61f',
+    port: 80,
+    memoryLimitMb: 128,
+    volumes: [],
+    env: {},
+    firstVisitorIsAdmin: false,
+    firstSteps: ['Open the app and search for a tool, or star the ones you use most.'],
+    tier: 'standard',
+  },
+  {
+    id: 'linkding',
+    name: 'linkding',
+    category: 'home',
+    summary: 'Save and tag your bookmarks, and find them from any browser.',
+    description:
+      'linkding keeps your bookmarks in one place, with tags, notes, and a search that reads the pages you saved. Browser extensions add the page you are on with one click, and it can keep a copy of each page in case it disappears.',
+    website: 'https://linkding.link',
+    image:
+      'sissbruecker/linkding:1.47.0@sha256:e35cb50e0581178f245125ffaa909c565416c94c9f22ace305a7d234a4345522',
+    port: 9090,
+    memoryLimitMb: 512,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/etc/linkding/data',
+        purpose: 'Bookmarks, accounts, and saved pages',
+        backup: true,
+      },
+    ],
+    // Its admin account is made on first start, with a password only you can see.
+    env: { LD_SUPERUSER_NAME: 'admin' },
+    secrets: ['LD_SUPERUSER_PASSWORD'],
+    // Its sign-in form checks where requests come from.
+    addressEnv: 'LD_CSRF_TRUSTED_ORIGINS',
+    firstVisitorIsAdmin: false,
+    firstSteps: [
+      'Find the password under Environment (LD_SUPERUSER_PASSWORD), then open the app and sign in as admin.',
+      'Install the linkding extension for your browser (Settings → Integrations) to save pages with one click.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'freshrss',
+    name: 'FreshRSS',
+    category: 'home',
+    summary: 'Follow your favorite sites and blogs in one place, without an algorithm.',
+    description:
+      'FreshRSS collects the new articles of the sites, blogs, and podcasts you follow (anything with an RSS feed) and shows them in one list, in order, marked as read once you have seen them. It checks for new articles twice an hour, and phone apps can read from it.',
+    website: 'https://freshrss.org',
+    image:
+      'freshrss/freshrss:1.31.0@sha256:31b0acfcb8e11600aa6ce697ff8d9d7ea620c85d766e5e764f487b433d20d066',
+    port: 80,
+    memoryLimitMb: 256,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/var/www/FreshRSS/data',
+        purpose: 'Feeds, articles, and accounts',
+        backup: true,
+      },
+      {
+        name: 'extensions',
+        mountPath: '/var/www/FreshRSS/extensions',
+        purpose: 'Add-ons you install',
+        backup: true,
+      },
+    ],
+    // Fetches new articles at 3 and 33 minutes past each hour.
+    env: { CRON_MIN: '3,33' },
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Open the app and follow its setup: keep SQLite as the database and create your account.',
+      'Add a feed with the + button, or import your list from another reader (OPML).',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'memos',
+    name: 'Memos',
+    category: 'home',
+    summary: 'Jot down notes and ideas as quickly as writing a tweet.',
+    description:
+      'Memos is a light notebook: write a short note in Markdown, tag it, and find it later on a timeline. It is quick to open on a phone, and notes stay private unless you share them.',
+    website: 'https://usememos.com',
+    image:
+      'ghcr.io/usememos/memos:26.11.3@sha256:544d36b5f2a0747addb16e320bd601fddf626e29d71ddcbd371c3443c2636274',
+    port: 5230,
+    memoryLimitMb: 256,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/var/opt/memos',
+        purpose: 'Your notes, files, and accounts',
+        backup: true,
+      },
+    ],
+    env: {},
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Open the app and sign up: the first account becomes its admin.',
+      'Under Settings, turn off sign-ups if only you will use it.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'trilium',
+    name: 'Trilium Notes',
+    category: 'home',
+    summary: 'A notebook for everything you learn, organized as a tree of notes.',
+    description:
+      'Trilium Notes keeps long notes in a tree you can arrange as you like, with links between notes, code, tables, diagrams, and full-text search. It suits course notes and a personal knowledge base, and its desktop app can sync with it.',
+    website: 'https://triliumnotes.org',
+    image:
+      'ghcr.io/triliumnext/trilium:v0.108.0@sha256:2d4031c311d6395efddd29a006f2c4fab6b785aea35773ad0357d74c5fe90c43',
+    port: 8080,
+    memoryLimitMb: 512,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/home/node/trilium-data',
+        purpose: 'Your notes and settings',
+        backup: true,
+      },
+    ],
+    env: {},
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Open the app, choose a new document, and set its password.',
+      'To sync with the desktop app, pick "I have a server" in it and enter this address.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'homebox',
+    name: 'Homebox',
+    category: 'home',
+    summary: 'Keep track of what you own, where it is, and when its warranty ends.',
+    description:
+      'Homebox is an inventory for your home: list your things by room and box, with photos, receipts, serial numbers, and warranty dates, and print labels with QR codes to find what is in each box.',
+    website: 'https://homebox.software',
+    image:
+      'ghcr.io/sysadminsmedia/homebox:0.27.1@sha256:9d0b64776c694f018c0ca06faf52105a33ca376024f46bb58e6ab0e2b728bb61',
+    port: 7745,
+    memoryLimitMb: 256,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/data',
+        purpose: 'Your items, photos, and accounts',
+        backup: true,
+      },
+    ],
+    env: {},
+    // It refuses to start without this; it protects the API keys it gives out.
+    secrets: ['HBOX_AUTH_API_KEY_PEPPER'],
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Open the app and register your account.',
+      'Close sign-ups once your household has accounts: add HBOX_OPTIONS_ALLOW_REGISTRATION with the value false under Environment, and press Update.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'grafana',
+    name: 'Grafana',
+    category: 'monitoring',
+    summary: 'Charts and dashboards for any numbers you collect.',
+    description:
+      'Grafana draws dashboards from your data: a database, Prometheus, InfluxDB, Home Assistant, or a spreadsheet online. Build charts by hand or import one of thousands of ready-made dashboards. Its admin account is made while installing, with a password only you can see.',
+    website: 'https://grafana.com/oss/grafana',
+    image:
+      'grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64',
+    port: 3000,
+    memoryLimitMb: 512,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/var/lib/grafana',
+        purpose: 'Dashboards, data sources, and accounts',
+        backup: true,
+      },
+    ],
+    env: { GF_ANALYTICS_REPORTING_ENABLED: 'false' },
+    secrets: ['GF_SECURITY_ADMIN_PASSWORD'],
+    firstVisitorIsAdmin: false,
+    firstSteps: [
+      'Find the password under Environment (GF_SECURITY_ADMIN_PASSWORD), then open the app and sign in as admin.',
+      'Add a data source under Connections, then build a dashboard or import one from grafana.com/dashboards.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'n8n',
+    name: 'n8n',
+    category: 'developer',
+    summary: 'Automate tasks between your apps and services, like your own Zapier.',
+    description:
+      'n8n connects hundreds of services (email, calendars, GitHub, spreadsheets, chat, AI models) into workflows you draw on a page: when something happens in one, do something in another. Workflows run on this computer, on a schedule or when called.',
+    website: 'https://n8n.io',
+    image:
+      'n8nio/n8n:3.5.4@sha256:711ef4abc9c40831af146ee4ee462761af299e24b204d05544f1f95acb325da2',
+    port: 5678,
+    memoryLimitMb: 1536,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/home/node/.n8n',
+        purpose: 'Workflows, credentials, and their key',
+        backup: true,
+      },
+    ],
+    // Its private address is http://, where a secure-only cookie would keep you signed out.
+    env: { N8N_SECURE_COOKIE: 'false', N8N_DIAGNOSTICS_ENABLED: 'false' },
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Open the app and create the owner account.',
+      'For workflows that other services call (webhooks), give n8n a public address under Settings, then add WEBHOOK_URL with that address under Environment and press Update.',
+    ],
+    tier: 'standard',
+  },
+  {
+    id: 'open-webui',
+    name: 'Open WebUI',
+    category: 'developer',
+    summary: 'A ChatGPT-style page for the AI models you choose, kept at home.',
+    description:
+      'Open WebUI is a chat page for AI models: connect it to OpenAI or any service with the same kind of API (OpenRouter, Groq, and others), or to a model running on your own computer with Ollama. Your conversations, uploaded documents, and prompts stay on this computer, and each person gets an account. It is a large download, and its first start takes a few minutes.',
+    website: 'https://openwebui.com',
+    image:
+      'ghcr.io/open-webui/open-webui:v0.13.5@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22',
+    port: 8080,
+    memoryLimitMb: 2048,
+    buildTimeoutMinutes: 30,
+    volumes: [
+      {
+        name: 'data',
+        mountPath: '/app/backend/data',
+        purpose: 'Conversations, accounts, documents, and models it downloaded',
+        backup: true,
+      },
+    ],
+    env: { ANONYMIZED_TELEMETRY: 'false', DO_NOT_TRACK: 'true', SCARF_NO_ANALYTICS: 'true' },
+    // Keeps people signed in across updates; without it a new one is made at every start.
+    secrets: ['WEBUI_SECRET_KEY'],
+    firstVisitorIsAdmin: true,
+    firstSteps: [
+      'Open the app and create the admin account: the first one gets it.',
+      'Under Admin Panel → Settings → Connections, add your AI provider’s address and API key, or the address of your Ollama server.',
+      'New sign-ups wait for an admin’s approval, under Admin Panel → Users.',
+    ],
+    tier: 'standard',
+  },
 ]
 
 /** The image a service runs for an app at `appImage`: `{version}` becomes the app's tag. */
@@ -1434,6 +1834,28 @@ export function serviceEnv(
 
 export function catalogApp(id: string): CatalogApp | null {
   return CATALOG.find((app) => app.id === id) ?? null
+}
+
+/**
+ * The image a template installs at `version` (D60): the template's own reference, digest and all,
+ * for its own version or none; otherwise the same repository at that tag. Never another repository.
+ */
+export function catalogImage(template: Pick<CatalogApp, 'image'>, version?: string): string {
+  if (!version || version === imageTag(template.image)) return template.image
+  return `${imageRepository(template.image)}:${version}`
+}
+
+/**
+ * Env var names an installer may not set at install (D60): the template's generated secrets and
+ * question answers, the address Hangar gives it, and `PORT`, which Hangar sets itself.
+ */
+export function reservedInstallEnv(template: CatalogApp): Set<string> {
+  return new Set([
+    'PORT',
+    ...(template.secrets ?? []),
+    ...(template.questions ?? []).map((q) => q.env),
+    ...(template.privateHttps?.env ? [template.privateHttps.env] : []),
+  ])
 }
 
 /**

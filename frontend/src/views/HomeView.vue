@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { dashboardCopy, navCopy } from '@hangar/shared'
+import { dashboardCopy, deckCopy, navCopy } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import DashboardBoard from '../components/dashboard/DashboardBoard.vue'
 import FlightDeck from '../components/FlightDeck.vue'
+import PageHeader from '../components/PageHeader.vue'
+import { useMachine } from '../composables/useMachine.ts'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { useTour } from '../composables/useTour.ts'
 import { useDashboardLayout } from '../dashboard/index.ts'
+import { formatUptime } from '../lib/format.ts'
+import { useLiveStore } from '../stores/live.ts'
+import { useMetricsStore } from '../stores/metrics.ts'
 import { useProjectsStore } from '../stores/projects.ts'
+import { useSessionStore } from '../stores/session.ts'
 import { BaseButton, BaseSkeleton, useConfirmAction, useNotify } from '../ui/index.ts'
 
 useDocumentTitle(navCopy.overview)
@@ -19,13 +25,18 @@ const layout = useDashboardLayout()
 const board = useTemplateRef<InstanceType<typeof DashboardBoard>>('board')
 const editing = ref(false)
 
-const live = computed(
-  () => projects.projects.filter((p) => p.current && p.desiredState === 'running').length,
-)
-const summary = computed(() => {
-  const total = projects.projects.length
-  if (total === 0) return navCopy.projectCount(0)
-  return `${navCopy.projectCount(total)}, ${live.value} live`
+const session = useSessionStore()
+const live = useLiveStore()
+const metrics = useMetricsStore()
+
+// The page is named after the machine, like a tower after its airfield. Its name and system are
+// for admins; members see the server's generic name.
+const info = useMachine(session.isAdmin)
+const name = computed(() => info.value?.hostname ?? navCopy.thisServer)
+const system = computed(() => info.value?.os ?? null)
+const uptime = computed(() => {
+  const host = metrics.latest?.host
+  return host ? `Up for ${formatUptime(host.uptimeSeconds)}` : null
 })
 
 onMounted(async () => {
@@ -50,54 +61,64 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <FlightDeck />
-  <header class="hg-home-head">
-    <p class="hg-muted hg-home-summary">{{ summary }}</p>
-    <div v-if="!editing" class="hg-home-actions">
-      <BaseButton
-        variant="ghost"
-        icon="layout"
-        :label="dashboardCopy.customize"
-        data-tour="customize"
-        :disabled="!layout.loaded.value"
-        @click="editing = true"
-      />
-      <RouterLink v-slot="{ navigate }" :to="{ name: 'new-project' }" custom>
-        <BaseButton icon="plus" :label="navCopy.newProject" @click="navigate" />
-      </RouterLink>
-      <RouterLink v-slot="{ navigate }" :to="{ name: 'publish' }" custom>
+  <PageHeader :title="name">
+    <template #meta>
+      <span class="hg-home-status" :class="{ 'is-offline': !live.connected }" role="status">
+        <span class="hg-live-dot" :class="{ 'is-off': !live.connected }" aria-hidden="true" />
+        {{ live.connected ? 'Online' : deckCopy.offline }}
+      </span>
+      <span v-if="system" class="hg-muted hg-home-fact">{{ system }}</span>
+      <span v-if="uptime" class="hg-muted hg-home-fact">{{ uptime }}</span>
+    </template>
+    <template #actions>
+      <div v-if="!editing" class="hg-home-actions">
         <BaseButton
-          variant="primary"
-          icon="upload"
-          :label="navCopy.publish"
-          data-tour="new-project"
-          @click="navigate"
+          variant="ghost"
+          icon="layout"
+          :label="dashboardCopy.customize"
+          data-tour="customize"
+          :disabled="!layout.loaded.value"
+          @click="editing = true"
         />
-      </RouterLink>
-    </div>
-    <div v-else class="hg-home-actions" role="toolbar" aria-label="Customize the home screen">
-      <BaseButton
-        v-hint.bottom="dashboardCopy.undo"
-        variant="ghost"
-        size="sm"
-        icon="undo"
-        :aria-label="dashboardCopy.undo"
-        :disabled="!board?.canUndo"
-        @click="board?.undo()"
-      />
-      <BaseButton
-        v-hint.bottom="dashboardCopy.redo"
-        variant="ghost"
-        size="sm"
-        icon="redo"
-        :aria-label="dashboardCopy.redo"
-        :disabled="!board?.canRedo"
-        @click="board?.redo()"
-      />
-      <BaseButton variant="ghost" :label="dashboardCopy.reset" @click="reset" />
-      <BaseButton variant="primary" icon="check" :label="dashboardCopy.done" @click="finish" />
-    </div>
-  </header>
+        <RouterLink v-slot="{ navigate }" :to="{ name: 'new-project' }" custom>
+          <BaseButton icon="plus" :label="navCopy.newProject" @click="navigate" />
+        </RouterLink>
+        <RouterLink v-slot="{ navigate }" :to="{ name: 'publish' }" custom>
+          <BaseButton
+            variant="primary"
+            icon="upload"
+            :label="navCopy.publish"
+            data-tour="new-project"
+            @click="navigate"
+          />
+        </RouterLink>
+      </div>
+      <div v-else class="hg-home-actions" role="toolbar" aria-label="Customize the home screen">
+        <BaseButton
+          v-hint.bottom="dashboardCopy.undo"
+          variant="ghost"
+          size="sm"
+          icon="undo"
+          :aria-label="dashboardCopy.undo"
+          :disabled="!board?.canUndo"
+          @click="board?.undo()"
+        />
+        <BaseButton
+          v-hint.bottom="dashboardCopy.redo"
+          variant="ghost"
+          size="sm"
+          icon="redo"
+          :aria-label="dashboardCopy.redo"
+          :disabled="!board?.canRedo"
+          @click="board?.redo()"
+        />
+        <BaseButton variant="ghost" :label="dashboardCopy.reset" @click="reset" />
+        <BaseButton variant="primary" icon="check" :label="dashboardCopy.done" @click="finish" />
+      </div>
+    </template>
+  </PageHeader>
+
+  <FlightDeck />
 
   <div v-if="!layout.loaded.value" class="hg-home-loading" aria-busy="true">
     <BaseSkeleton height="4rem" />
@@ -113,16 +134,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.hg-home-head {
-  display: flex;
-  flex-wrap: wrap;
+.hg-home-status {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--hg-space-4);
-  margin-bottom: var(--hg-space-5);
-}
-.hg-home-summary {
+  gap: var(--hg-space-2);
   font-size: var(--hg-size-sm);
+}
+.hg-home-fact {
+  font-size: var(--hg-size-sm);
+}
+.hg-home-status.is-offline {
+  color: var(--hg-caution);
 }
 .hg-home-actions {
   display: flex;

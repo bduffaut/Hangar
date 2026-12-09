@@ -3,8 +3,11 @@
 - **Forgejo** is your own Git server: repositories with a web page for code, issues, pull
   requests, and releases, like a private GitHub.
 - **code-server** is VS Code in your browser, running on the Hangar computer.
+- **IT-Tools** gathers small tools in one page: format JSON, decode a JWT, make a UUID.
+- **n8n** automates tasks between services, like your own Zapier.
+- **Open WebUI** is a ChatGPT-style page for the AI models you choose.
 
-Every account can install both.
+Every account can install all of them.
 
 ## Forgejo
 
@@ -46,3 +49,29 @@ Your own projects in Hangar still deploy from GitHub; Forgejo is for code you ke
 Projects, settings, and extensions are kept in the app's `home` storage. Its terminal runs inside
 the app's own container, with the same limits as any app: it cannot reach the rest of the
 computer.
+
+## IT-Tools
+
+Open **Apps**, pick **IT-Tools**, and install it. There is nothing to set up: it keeps nothing,
+and every tool runs in your browser.
+
+## n8n
+
+1. Open **Apps**, pick **n8n**, and install it.
+2. Open it and create the owner account right away: until then, whoever opens it first can.
+3. Build a workflow: start from a trigger (a schedule, a webhook, a new email), then add the steps.
+
+Workflows that other services call (webhooks) need a public address: add one under the app's
+**Settings**, then add `WEBHOOK_URL` with that address under **Environment** and press
+**Update**. Workflows and saved credentials are kept in the app's `data` storage.
+
+## Open WebUI
+
+1. Open **Apps**, pick **Open WebUI**, and install it. It is a large download, and its first start
+   takes a few minutes while it prepares its search over your documents.
+2. Open it and create the admin account right away: the first account gets it.
+3. Under **Admin Panel → Settings → Connections**, add your AI provider's address and API key
+   (OpenAI, or any service with the same kind of API), or the address of an Ollama server.
+
+New accounts wait for an admin's approval under **Admin Panel → Users**. Conversations and
+documents are kept in the app's `data` storage.
