@@ -4,6 +4,7 @@ import {
   demoDeployment,
   demoDeployments,
   demoEnvKeys,
+  demoInsight,
   demoLibraries,
   demoProject,
   demoProjects,
@@ -136,6 +137,8 @@ export async function demoCall(
       return demoVisitorsSettings()
     case 'projectVisitors':
       return demoProjectVisitors(id, (input.query?.range as '24h' | '7d' | '30d') ?? '24h')
+    case 'projectInsight':
+      return demoInsight(id)
     case 'flightStats':
       return demoStats()
     case 'systemInfo':
