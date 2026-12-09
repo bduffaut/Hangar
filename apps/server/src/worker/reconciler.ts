@@ -80,6 +80,8 @@ async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {
         hostnames: row.hostnames,
         httpsPort: row.httpsPort,
         target: host && port !== null ? { host, port } : null,
+        // A new Umami: no route until Hangar replaced its well-known password (D59).
+        hidden: row.id === settings.visitorsApp && settings.visitorsSecuredApp !== row.id,
         // Visitor tracking (D59): the computer's switch, the owner's, and its website in Umami.
         visitorsSiteId:
           settings.visitorsOn && row.trackVisitors && row.id !== settings.visitorsApp
@@ -89,9 +91,10 @@ async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {
     }),
   )
   const tracker = settings.visitorsApp ? apps.find((a) => a.id === settings.visitorsApp) : null
-  const visitors = tracker?.target
-    ? { target: tracker.target, pluginReady: await visitsPluginReady(ctx) }
-    : undefined
+  const visitors =
+    tracker?.target && !tracker.hidden
+      ? { target: tracker.target, pluginReady: await visitsPluginReady(ctx) }
+      : undefined
 
   const changed = await ctx.proxy.apply(
     renderRouting({

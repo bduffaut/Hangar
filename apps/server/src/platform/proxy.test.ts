@@ -159,8 +159,8 @@ describe('renderRouting', () => {
 
     it('adds the script to a tracked site and sends only its two paths to Umami', () => {
       const { routers, middlewares, services } = renderRouting(tracked).http
-      expect(routers['public-blog']!.middlewares).toEqual(['visits-blog'])
-      expect(middlewares['visits-blog']).toEqual({
+      expect(routers['public-blog']!.middlewares).toEqual(['visits-page-blog'])
+      expect(middlewares['visits-page-blog']).toEqual({
         plugin: {
           hangarvisits: { websiteId: site, scriptPath: '/_hangar/visits/script.js' },
         },
@@ -200,6 +200,21 @@ describe('renderRouting', () => {
         expect(routers['visits-blog']).toBeUndefined()
         expect(services['visits-collector']).toBeUndefined()
       }
+    })
+
+    it('keeps a project named strip from replacing the shared middleware', () => {
+      const strip = { ...apps[0]!, name: 'strip', hostnames: ['strip.example.com'] }
+      const { middlewares } = renderRouting({ ...tracked, apps: [...apps, strip] }).http
+      expect(middlewares['visits-strip']).toEqual({
+        stripPrefix: { prefixes: ['/_hangar/visits'] },
+      })
+    })
+
+    it('gives a hidden app (a new Umami) no route, only its service', () => {
+      const hidden = { name: 'umami', hostnames: [], target: umami, httpsPort: 8401, hidden: true }
+      const { routers, services } = renderRouting({ ...lanOnly, apps: [hidden] }).http
+      expect(services['app-umami']).toBeDefined()
+      expect(Object.values(routers).filter((r) => r.service === 'app-umami')).toEqual([])
     })
 
     it('always has the check router that tells core whether the plugin loaded', () => {

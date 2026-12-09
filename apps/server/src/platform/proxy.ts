@@ -18,6 +18,11 @@ export interface AppRoute {
   httpsPort?: number | null
   /** Its website in Umami, when its public addresses are counted (D59). */
   visitorsSiteId?: string | null
+  /**
+   * Reachable by core only: its service exists (deploys can wait for it) but no router leads to
+   * it. A new Umami stays hidden until Hangar has replaced its well-known password (D59).
+   */
+  hidden?: boolean
 }
 
 export interface RoutingInput {
@@ -195,6 +200,7 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
     if (!app.target) continue
     const service = appServiceName(app.name)
     services[service] = loadBalancer(appUpstreamUrl(app.target))
+    if (app.hidden) continue
     routers[`app-${app.name}`] = {
       entryPoints: ['web'],
       rule: host(appHostname(app.name, lanDomain)),
@@ -222,12 +228,13 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
         // The page gets Umami's script; the script and its visits go to Umami, nothing else does.
         services[VISITS_SERVICE] = loadBalancer(appUpstreamUrl(collector))
         middlewares[VISITS_STRIP] = { stripPrefix: { prefixes: [VISITS_PREFIX] } }
-        middlewares[`visits-${app.name}`] = {
+        // `visits-page-`: no project name can turn it into `visits-strip`.
+        middlewares[`visits-page-${app.name}`] = {
           plugin: {
             [VISITS_PLUGIN]: { websiteId: app.visitorsSiteId, scriptPath: VISITS_SCRIPT },
           },
         }
-        publicRouter.middlewares = [`visits-${app.name}`]
+        publicRouter.middlewares = [`visits-page-${app.name}`]
         routers[`visits-${app.name}`] = {
           entryPoints: ['public'],
           rule: `(${app.hostnames.map(host).join(' || ')}) && (Path(\`${VISITS_SCRIPT}\`) || Path(\`${VISITS_COLLECT}\`))`,

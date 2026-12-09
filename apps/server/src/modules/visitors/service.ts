@@ -23,6 +23,7 @@ import {
 } from '../../platform/umami.ts'
 import { upstreamHost } from '../../worker/app-container.ts'
 import { syncRouting } from '../../worker/reconciler.ts'
+import { withAdvisoryLock } from '../../db/lock.ts'
 import { getEnv } from '../env-vars/service.ts'
 import { getProject, listCurrentDeployments, listProjects, type Project } from '../projects/repo.ts'
 import { getSettings, setSettings } from '../settings/repo.ts'
@@ -47,7 +48,8 @@ const RECHECK_MS = 10 * 60_000
 let plugin = { ready: false, at: 0 }
 export async function visitsPluginReady(ctx: Ctx): Promise<boolean> {
   const age = Date.now() - plugin.at
-  if (age < (plugin.ready ? 10 * 60_000 : 20_000)) return plugin.ready
+  // A minute at most: a proxy that restarted without the plugin must lose the routes that use it.
+  if (age < (plugin.ready ? 60_000 : 20_000)) return plugin.ready
   plugin = { ready: await ctx.proxy.visitsPluginReady(), at: Date.now() }
   return plugin.ready
 }
@@ -144,6 +146,11 @@ async function signIn(ctx: Ctx, t: Tracker): Promise<string> {
     )
   }
   session = { appId: t.project.id, token }
+  // Its password is Hangar's now: it may get its routes (D59).
+  if ((await getSettings(ctx.db)).visitorsSecuredApp !== t.project.id) {
+    await setSettings(ctx.db, { visitorsSecuredApp: t.project.id })
+    ctx.log.info({ app: t.project.name }, 'Umami is secured; it gets its address now')
+  }
   return token
 }
 
@@ -175,15 +182,26 @@ function stateOf(error: unknown): { state: VisitorsState; message: string } {
  * get the script. Runs every minute and after any change that matters; safe at any time.
  */
 export async function syncVisitorSites(ctx: Ctx): Promise<void> {
+  // One sync at a time, across processes: two could each create a website for the same app.
+  await withAdvisoryLock(ctx.db, 'visitors', () => syncUnlocked(ctx))
+}
+
+async function syncUnlocked(ctx: Ctx): Promise<void> {
   const settings = await getSettings(ctx.db)
   // Nothing to do without Umami; turning tracking off rewrites the routes itself.
-  if (!settings.visitorsApp || !settings.visitorsOn) {
+  if (!settings.visitorsApp) {
+    problem = null
+    return
+  }
+  // Even with tracking off, a new Umami's starting password is replaced (D59).
+  if (!settings.visitorsOn && settings.visitorsSecuredApp === settings.visitorsApp) {
     problem = null
     return
   }
   try {
     const t = await tracker(ctx, settings)
     await withToken(ctx, t, async (token) => {
+      if (!settings.visitorsOn) return
       for (const project of await listProjects(ctx.db)) {
         if (!eligible(settings, project)) continue
         await syncSite(ctx, t.umami, token, project)
@@ -264,7 +282,7 @@ export async function visitorsSettings(ctx: Ctx): Promise<VisitorsSettingsView> 
   } else if (!pluginReady) {
     state = 'plugin_missing'
     message =
-      'The proxy has not loaded Hangar’s visitor tracking, so pages do not get the script yet. Update Hangar (sudo hangar-update), which restarts the proxy with it.'
+      'The proxy has not loaded Hangar’s visitor tracking, so pages do not get the script yet. Update Hangar with sudo hangar-update, which restarts the proxy with it (run it twice when coming from 0.4.0 or older).'
   }
   const runtime = { problem: problem?.state ?? null, pluginReady }
   return {

@@ -24,6 +24,11 @@ export const settingsSchema = {
   visitorsApp: z.uuid().nullable(),
   /** An admin's switch for visitor tracking on the whole computer. */
   visitorsOn: z.boolean(),
+  /**
+   * The Umami whose starting password Hangar has replaced (D59). Until then it has no route at
+   * all, so nobody can sign in with the well-known `admin` / `umami` before Hangar does.
+   */
+  visitorsSecuredApp: z.uuid().nullable(),
 }
 
 export type SettingKey = keyof typeof settingsSchema
@@ -39,6 +44,7 @@ export const SETTING_DEFAULTS: Settings = {
   githubApp: null,
   visitorsApp: null,
   visitorsOn: true,
+  visitorsSecuredApp: null,
 }
 
 export const SETTING_KEYS = Object.keys(settingsSchema) as SettingKey[]
