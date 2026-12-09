@@ -14,13 +14,20 @@ import { getSettings } from './modules/settings/repo.ts'
 import { createLogger } from './logger.ts'
 import { issueSetupCode, resetPassword } from './modules/auth/service.ts'
 import { updateSettings } from './modules/settings/service.ts'
+import { queueBranchHead } from './modules/deployments/service.ts'
+import { installCatalogApp } from './modules/projects/service.ts'
+import { users } from './db/schema.ts'
+import { eq } from 'drizzle-orm'
 
 const USAGE = `Usage: hangar-admin <command>
 
   issue-setup-code           Print a new one-time setup code (only before the first account exists)
   reset-password <username>  Set a new password, read from standard input; signs out all sessions
   set-lan-ip <address>       Change the address devices use to reach Hangar (if the server's IP
-                             changed and the Control Tower no longer opens)`
+                             changed and the Control Tower no longer opens)
+  install-app <catalog-id> <owner> [name]
+                             Install an app from the catalog for an account and start it, as
+                             that account would from Apps (an admin account for admin-only apps)`
 
 /** The first line of standard input, so a typed password ends with Enter (no Ctrl+D needed). */
 async function readLine(): Promise<string> {
@@ -84,6 +91,23 @@ async function main() {
         await updateSettings(ctx, { lanIp: parsed.data })
         const tower = towerHostname(sslipDomain(parsed.data))
         console.error(`Hangar now answers at http://${tower} and http://${parsed.data}`)
+        break
+      }
+      case 'install-app': {
+        const [catalogId, username, chosenName] = args
+        if (!catalogId || !username) throw new Error(USAGE)
+        const [owner] = await ctx.db
+          .select({ id: users.id, role: users.role })
+          .from(users)
+          .where(eq(users.username, username))
+        if (!owner) throw new Error(`There is no account named ${username}.`)
+        const project = await installCatalogApp(ctx, owner, catalogId, {
+          name: chosenName ?? catalogId,
+        })
+        const deployment = await queueBranchHead(ctx, project, 'manual')
+        console.error(
+          `Installed ${project.name} for ${username}; deployment #${deployment.number} is queued. Follow it on the app's page.`,
+        )
         break
       }
       default:
