@@ -15,6 +15,8 @@ choices already filled in.
 | **Immich**              | Backs up your phone's photos, like your own Google Photos   | [Photos](apps-photos.md)                  | Everyone           |
 | **Paperless-ngx**       | Your paper documents, scanned, read, and searchable         | [Documents and files](apps-documents.md)  | Everyone           |
 | **File Browser**        | Upload, download, and share files from a browser            | [Documents and files](apps-documents.md)  | Everyone           |
+| **Nextcloud**           | Files, calendar, and contacts, like your own Google Drive   | [Documents and files](apps-documents.md)  | Everyone           |
+| **Stirling-PDF**        | Merge, split, sign, and convert PDFs                        | [Documents and files](apps-documents.md)  | Everyone           |
 | **Syncthing**           | Keeps folders in sync between your devices, with no cloud   | [Documents and files](apps-documents.md)  | Admins             |
 | **Vaultwarden**         | Your own password manager, for every device                 | [Passwords](apps-passwords.md)            | Everyone           |
 | **Mealie**              | Recipes, meal plans, and shopping lists                     | [Around the house](apps-home.md)          | Everyone           |
@@ -22,9 +24,18 @@ choices already filled in.
 | **AdGuard Home**        | Blocks ads and trackers on every device in your tailnet     | [Ad blocking](apps-adblock.md)            | Admins             |
 | **ntfy**                | Notifications to your phone from scripts and apps           | [Around the house](apps-home.md)          | Everyone           |
 | **Actual Budget**       | A household budget, kept at home                            | [Around the house](apps-home.md)          | Everyone           |
+| **Grafana**             | Charts and dashboards for the numbers you collect           | [Around the house](apps-home.md)          | Everyone           |
+| **Memos**               | Quick notes on a timeline                                   | [Notes and reading](apps-notes.md)        | Everyone           |
+| **Trilium Notes**       | Long notes in a tree, for courses or a personal wiki        | [Notes and reading](apps-notes.md)        | Everyone           |
+| **linkding**            | Your bookmarks, tagged and searchable                       | [Notes and reading](apps-notes.md)        | Everyone           |
+| **FreshRSS**            | The new articles of the sites you follow, in one list       | [Notes and reading](apps-notes.md)        | Everyone           |
+| **Homebox**             | An inventory of your things, with receipts and warranties   | [Notes and reading](apps-notes.md)        | Everyone           |
 | **Umami**               | Counts the visitors of every site you put on the internet   | [Count your visitors](visitors.md)        | Admins             |
 | **Forgejo**             | Your own Git server, like a private GitHub                  | [Developer tools](apps-developer.md)      | Everyone           |
 | **code-server**         | VS Code in your browser                                     | [Developer tools](apps-developer.md)      | Everyone           |
+| **IT-Tools**            | Small developer tools in one page                           | [Developer tools](apps-developer.md)      | Everyone           |
+| **n8n**                 | Automations between your services, like your own Zapier     | [Developer tools](apps-developer.md)      | Everyone           |
+| **Open WebUI**          | A ChatGPT-style page for the AI models you choose           | [Developer tools](apps-developer.md)      | Everyone           |
 | **Home Assistant**      | Your lights, sensors, and thermostat in one app             | [Smart home](apps-smart-home.md)          | Everyone           |
 | **Mosquitto**           | The MQTT broker smart home apps talk through                | [Smart home](apps-smart-home.md)          | Everyone           |
 | **Node-RED**            | Wire devices and services together with drag-and-drop flows | [Smart home](apps-smart-home.md)          | Everyone           |
@@ -95,6 +106,18 @@ The old copy stays on the main disk so you can roll back; once the update is liv
 If the drive is unplugged, the app stops with a message saying so, and nothing is written to the
 main disk in its place. Plug it in and press **Update**. Deleting an app together with its data
 removes its folder on the drive; Hangar never deletes a folder it did not make.
+
+## Choices while installing
+
+Every app installs with its choices filled in. Under **Customize** you can also:
+
+- **Pick another version** of the same app, from the versions its publisher lists (newest first).
+  Hangar installs the catalog's tested version unless you pick another; you cannot switch to a
+  different app this way.
+- **Add environment variables**, such as `TZ` for your time zone or a setting the app's own
+  documentation describes. Passwords and keys Hangar makes for the app cannot be replaced here;
+  change them afterwards under its **Environment** if you need to.
+- **Install without starting it**, to change its settings first. Press **Start** when ready.
 
 ## New versions
 
