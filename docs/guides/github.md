@@ -1,33 +1,53 @@
 # Connect GitHub
 
 Hangar needs to read your repositories to build them. There are two ways to connect, and both
-give Hangar **read-only** access to the repositories you choose.
+give Hangar **read-only** access to the repositories you choose. Each person connects their own
+GitHub, used only for their own projects.
 
-## Sign in with GitHub (easiest)
+- **Sign in with GitHub** is easiest when several people share the Hangar, or if you would rather
+  not manage tokens. An admin sets it up once.
+- **A personal access token** takes two minutes and needs no setup by an admin. The Preflight
+  Checklist asks for one.
 
-An admin sets this up once, in **People → Sign in with GitHub → Set up on GitHub**. GitHub asks you
-to confirm a new GitHub App that belongs to you, then sends you back. After that:
+Public repositories need neither: see [Public repositories](#public-repositories).
 
-- Everyone connects with one click under **Account → Connect with GitHub**.
-- Each person picks which repositories Hangar may see, with **Choose repositories**.
-- The sign-in page offers **Sign in with GitHub**, for accounts that already exist.
+## Sign in with GitHub
 
-The app asks GitHub for read access to code and metadata, and permission to add webhooks.
+An admin sets this up once:
+
+1. Open **People → Sign in with GitHub** and press **Set up on GitHub**.
+2. GitHub asks you to confirm a new GitHub App that belongs to you. Confirm it, and GitHub sends
+   you back to Hangar.
+
+After that, each person:
+
+1. Opens **Account** and presses **Connect with GitHub**.
+2. Presses **Choose repositories** and picks which repositories Hangar may see. Include the
+   repositories of projects you already have.
+
+The sign-in page then also offers **Sign in with GitHub**, for accounts that already exist. The
+app asks GitHub for read access to code and metadata, and permission to add webhooks.
 
 ## A personal access token
-
-If you prefer not to create a GitHub App, paste a token under **Account → Use a token instead**:
 
 1. On GitHub, open **Settings → Developer settings → Personal access tokens → Fine-grained
    tokens**, and press **Generate new token**.
 2. Choose the repositories Hangar should see.
 3. Under **Repository permissions**, set **Contents** to _Read-only_ (Metadata is added
-   automatically). Add **Webhooks: Read and write** if you want instant deploys.
-4. Generate it, copy it, and paste it into Hangar.
+   automatically). Add **Webhooks: Read and write** if you want Hangar to set up instant deploys.
+4. Generate it and copy it.
+5. In Hangar, open **Account → Use a token instead** and paste it.
 
-Tokens are encrypted on your Hangar computer and never shown again.
+Tokens are encrypted on your Hangar computer and never shown again. Fine-grained tokens expire:
+when yours does, deploys of private repositories fail with "Hangar could not download this
+commit". Make a new one and paste it the same way.
+
+## How you know it works
+
+**Publish** lists your repositories. A repository missing from the list is not shared with Hangar:
+press **Choose repositories on GitHub** (or add it to your token) and come back.
 
 ## Public repositories
 
-Public repositories deploy without any GitHub connection: paste the repository's address when you
-create a project.
+Public repositories deploy without any GitHub connection. On the home screen, press **New
+project** and paste the repository's address, like `https://github.com/you/app`.

@@ -1,32 +1,82 @@
-# Updating, backups, and removing Hangar
+# Updates, backups, and removing Hangar
 
-## Update
+Everything here runs on the Hangar computer, in a terminal or over `ssh`.
 
-On the Hangar computer:
+## Update Hangar
 
 ```sh
 sudo hangar-update
 ```
 
 It saves a backup of the database first, downloads the new version, and restarts Hangar. Your
-apps keep running while it does. To move to a specific release:
-`sudo HANGAR_VERSION=0.3.0 hangar-update`. Releases are listed on
-[GitHub](https://github.com/bduffaut/Hangar/releases).
+apps keep running while it does, and accounts, settings, and data are kept. It ends with
+"Maintenance complete."
 
-## Backups
+To move to a specific release: `sudo HANGAR_VERSION=0.4.0 hangar-update`. Releases and what
+changed in each are on [GitHub](https://github.com/bduffaut/Hangar/releases).
 
-Hangar keeps a database backup from before each update and reinstall in `/opt/hangar/backups`.
-To make one any time:
+If Hangar does not come back after an update, `hangar-update` stops and prints the exact commands
+to go back to the version you had, using the backup it just made.
+
+## Update your apps
+
+- **Your own code** deploys by itself on every push (or press **Deploy** on its page).
+- **Ready-made apps** keep their version until you say so. When a new one is out, the app's page
+  offers **Update to …**. See [New versions](apps.md#new-versions).
+
+## What a backup needs
+
+Hangar's state is in three places. Back up all three, and keep the copies off the computer:
+
+1. **The database**: accounts, projects, settings, and encrypted environment variables and tokens.
+2. **`/opt/hangar/.env`**: it holds the key that decrypts those variables and tokens. A database
+   backup without it cannot be read. Keep it somewhere private, like a password manager.
+3. **Your apps' kept folders**: photos, documents, a password vault, an app's own database.
+
+Your code is on GitHub, and Hangar can rebuild it at any time, so built images need no backup.
+Libraries are your own folders: back them up as you already do.
+
+### The database
+
+Hangar keeps a database backup from before each update (the three newest) and each reinstall in
+`/opt/hangar/backups`. To make one any time:
 
 ```sh
 sudo docker exec hangar-db pg_dump -U hangar hangar | gzip > hangar-backup.sql.gz
+sudo cp /opt/hangar/.env hangar-env.backup
 ```
 
-Keep a copy of `/opt/hangar/.env` with it, somewhere safe: it holds the key that decrypts your
-environment variables and tokens. A backup without it cannot be read.
+### Kept folders
 
-Your apps' own data (uploads, databases inside apps) lives in their containers. Store anything
-important in a proper database or outside service, as you would on any hosting platform.
+Hangar does not back up apps' kept folders yet. To copy one yourself:
+
+1. List them: `sudo docker volume ls --filter name=hangar-data-`. Each is named
+   `hangar-data-<app>-<folder>`, like `hangar-data-vaultwarden-data`.
+2. Stop the app on its page (**Stop**), so nothing writes while you copy.
+3. Copy the folder into an archive in the current folder:
+
+   ```sh
+   sudo docker run --rm -v hangar-data-vaultwarden-data:/data:ro -v "$PWD":/backup alpine \
+     tar czf /backup/vaultwarden-data.tar.gz -C /data .
+   ```
+
+4. Start the app again (**Start**).
+
+Folders an admin put on another drive are ordinary folders on that drive, under the folder set
+aside for apps: copy them like any other folder. Many apps also have an export of their own
+(like Vaultwarden's **Export vault**), which is often the simplest
+backup.
+
+## What is kept when you delete
+
+| You delete                                  | What goes                                                                   | What stays                                                                                       |
+| ------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **An app or project** (its **Settings**)    | Its containers, images, deployments, logs, and environment variables        | Its kept folders, unless you tick **Also delete its kept folders**. Libraries are never touched. |
+| **An account** (**People**, or **Account**) | The account and all its projects, as above                                  | Their kept folders. An admin can delete them under **Settings → Storage → Kept data**.           |
+| **Hangar** (`sudo hangar-uninstall`)        | Hangar and every app it runs; the rest only if you say yes to each question | Kept folders, libraries, Docker, Tailscale, and containers Hangar did not create                 |
+
+Kept folders let you reinstall an app with the same name, in the same account, and find everything
+where you left it, passwords included.
 
 ## Check everything
 
@@ -34,8 +84,9 @@ important in a proper database or outside service, as you would on any hosting p
 sudo hangar-doctor
 ```
 
-It checks Docker, Hangar's containers, Tailscale, the HTTPS address, the tunnel, and disk space,
-and says what to do about anything wrong. It changes nothing.
+It checks Docker, Hangar's containers, Tailscale, the HTTPS address, apps' private `https://`
+addresses, the tunnel, and free disk, and says what to do about anything wrong. It changes
+nothing. "All clear." means every check passed.
 
 ## Remove Hangar
 
@@ -43,6 +94,14 @@ and says what to do about anything wrong. It changes nothing.
 sudo hangar-uninstall
 ```
 
-It stops Hangar and the apps it deployed, and asks separately before deleting the database, the
-built images, and `/opt/hangar`. Containers Hangar did not create are not touched. Tailscale stays
-installed, since other things may use it: remove it with `sudo apt-get remove tailscale`.
+It stops Hangar and the apps it deployed, then asks separately before deleting:
+
+1. the database (projects, deployments, settings, encrypted environment variables),
+2. the app images Hangar built,
+3. `/opt/hangar`, with the secrets file and database backups (only if you deleted the database:
+   a kept database needs it).
+
+Containers Hangar did not create are not touched. Apps' kept folders stay; to delete them too,
+run `sudo docker volume ls --filter name=hangar-data-` and remove the ones you no longer want with
+`sudo docker volume rm <name>`. Tailscale stays installed, since other things may use it: remove it
+with `sudo apt-get remove tailscale`.
