@@ -223,6 +223,9 @@ export async function runDeployment(
     if (!live) throw new Preempted()
     await ctx.queue.send('gc', {})
     await ctx.queue.send('addresses', { projectId: project.id })
+    // A new version of any app may change what visitor tracking sees; a new Umami is secured at
+    // once rather than at the next minute (D59).
+    await ctx.queue.send('visitors', {})
   } catch (error) {
     if (error instanceof Preempted) return
     await fail(

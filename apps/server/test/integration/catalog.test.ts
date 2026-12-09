@@ -63,9 +63,13 @@ describe.skipIf(ids.length === 0)('catalog templates, for real', () => {
       expect(pong).toBe(true)
     }
     if (template.web === false) return
-    // Through Traefik, like a visitor: a 400 would be an app refusing Hangar's proxy (D53).
-    const res = await h.fetchApp(project.name)
-    expect(res.status).toBeLessThan(400)
+    // Through Traefik, like a visitor: a 400 would be an app refusing Hangar's proxy (D53). A
+    // new Umami gets its route only once Hangar replaced its starting password (D59).
+    const answers = await eventuallyValue(
+      async () => (await h.fetchApp(project.name)).status < 400,
+      template.visitorTracker ? 30 : 1,
+    )
+    expect(answers).toBe(true)
     // Umami (D59) becomes the computer's tracker, and hangar-core's minute job signs in to it,
     // replacing its well-known starting password with the app's UMAMI_PASSWORD.
     if (template.visitorTracker) {
