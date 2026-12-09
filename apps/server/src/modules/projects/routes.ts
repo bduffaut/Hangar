@@ -22,7 +22,9 @@ import {
 } from './service.ts'
 import { stackStatus } from '../../worker/stack.ts'
 import { projectIcon } from './icon.ts'
-import { appVersion } from './versions.ts'
+import { appVersion, catalogVersions } from './versions.ts'
+import { findTemplate } from '../catalog/templates.ts'
+import { UserError } from '../../errors.ts'
 
 export function projectRoutes(http: Http) {
   const { ctx } = http
@@ -50,6 +52,13 @@ export function projectRoutes(http: Http) {
     const project = await installCatalogApp(ctx, auth.user, params.id, input)
     if (deploy !== false) await queueBranchHead(ctx, project, 'manual')
     return projectView(ctx, await ownedProject(ctx, auth.user.id, project.id))
+  })
+
+  // Reads the template image's registry when nothing recent is cached (D60).
+  route(http, contract.catalogVersions, async ({ params }) => {
+    const template = findTemplate(ctx, params.id)
+    if (!template) throw new UserError(404, 'not_found', 'That app is not in the catalog.')
+    return catalogVersions(ctx, template)
   })
 
   route(http, contract.getProject, async ({ auth, params }) =>

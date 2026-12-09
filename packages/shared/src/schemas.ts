@@ -6,7 +6,9 @@ import {
   APP_KINDS,
   PORT_PROTOCOLS,
   DEPLOY_STRATEGIES,
+  IMAGE_TAG_PATTERN,
   MAX_APP_LIBRARIES,
+  MAX_INSTALL_ENV,
   MAX_APP_VOLUMES,
   VOLUME_NAME_PATTERN,
 } from './apps.ts'
@@ -445,9 +447,48 @@ export const catalogInstallInput = z.object({
   device: z.string().max(255).optional(),
   /** The `env` of each question the installer accepted (D52), such as a licence. */
   accepted: z.array(z.string().max(64)).max(8).optional(),
+  /**
+   * Another version of the template's own image (D60): a tag of the same repository, never another
+   * image. Omitted, or the template's own tag, installs exactly what the template pins.
+   */
+  version: z
+    .string()
+    .trim()
+    .regex(IMAGE_TAG_PATTERN, {
+      error: 'A version is a tag like 1.2.3: letters, digits, dots, dashes, and underscores.',
+    })
+    .optional(),
+  /**
+   * Env vars of the installer's own, added to the template's (D60). They may change a template's
+   * value but never its generated secrets, its question answers, or what Hangar sets itself.
+   */
+  env: z
+    .record(
+      z.string().max(200).regex(ENV_KEY_PATTERN, {
+        error:
+          'Variable names can use letters, digits, and underscores, and cannot start with a digit.',
+      }),
+      z.string().max(4096, { error: 'Each value can be at most 4 KB.' }),
+    )
+    .refine((v) => Object.keys(v).length <= MAX_INSTALL_ENV, {
+      error: `At most ${MAX_INSTALL_ENV} variables can be added while installing.`,
+    })
+    .optional(),
+  /** False to install without starting it; it starts when its owner presses Start or Update. */
   deploy: z.boolean().optional(),
 })
 export type CatalogInstall = z.infer<typeof catalogInstallInput>
+
+/** The versions a catalog app can be installed at (D60), newest first. */
+export const catalogVersionsView = z.object({
+  /** The template's own version. */
+  current: z.string().nullable(),
+  /** Releases in the same style as `current`, from the image's registry; it is always among them. */
+  versions: z.array(z.string()),
+  /** When the registry was last read; null when it could not be (only `current` is offered). */
+  checkedAt: timestamp.nullable(),
+})
+export type CatalogVersionsView = z.infer<typeof catalogVersionsView>
 
 export const catalogParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,64}$/) })
 
