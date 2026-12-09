@@ -624,6 +624,9 @@ describe('reinstalling over kept data (D61)', () => {
     const secret = (await getEnv(h.ctx, first.id)).TEST_SECRET
     expect(secret).toMatch(/^[0-9a-f]{48}$/)
     await deleteProject(h.ctx, first, 'keep')
+    // Another app under the same name in between leaves them kept for the stack.
+    const other = await installCatalogApp(h.ctx, owner, 'files-test', { name })
+    await deleteProject(h.ctx, other, 'keep')
 
     const again = await installCatalogApp(h.ctx, owner, 'stack-test', { name })
     expect((await getEnv(h.ctx, again.id)).TEST_SECRET).toBe(secret)

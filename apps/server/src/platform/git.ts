@@ -38,6 +38,30 @@ export function gitEnv(repoUrl: string, token: string | null): Record<string, st
   return env
 }
 
+/** Git's words when GitHub refused the credentials it was given (or wanted some). */
+function isAuthFailure(error: unknown): boolean {
+  return /could not read Username|Authentication failed|returned error: 40[13]|invalid credentials/i.test(
+    (error as Error).message ?? '',
+  )
+}
+
+/**
+ * Runs `work` with the owner's token, and once more without it when GitHub refused that token: an
+ * expired or revoked token must not stop a public repository from deploying. A private one still
+ * fails, with GitHub's own refusal.
+ */
+export async function withTokenFallback<T>(
+  token: string | null,
+  work: (token: string | null) => Promise<T>,
+): Promise<T> {
+  try {
+    return await work(token)
+  } catch (error) {
+    if (!token || !isAuthFailure(error)) throw error
+    return work(null)
+  }
+}
+
 export function createGit() {
   return {
     /** The commit SHA at the tip of `branch`, or null if the branch does not exist. */
@@ -47,10 +71,12 @@ export function createGit() {
       token: string | null,
       signal?: AbortSignal,
     ): Promise<string | null> {
-      const { stdout } = await runChecked(
-        'git',
-        ['ls-remote', '--', repoUrl, `refs/heads/${branch}`],
-        { env: gitEnv(repoUrl, token), signal, captureStdout: true },
+      const { stdout } = await withTokenFallback(token, (t) =>
+        runChecked('git', ['ls-remote', '--', repoUrl, `refs/heads/${branch}`], {
+          env: gitEnv(repoUrl, t),
+          signal,
+          captureStdout: true,
+        }),
       )
       const sha = stdout.split('\t')[0]?.trim()
       return sha && isCommitSha(sha) ? sha : null
@@ -62,11 +88,13 @@ export function createGit() {
       token: string | null,
       signal?: AbortSignal,
     ): Promise<string | null> {
-      const { stdout } = await runChecked('git', ['ls-remote', '--symref', '--', repoUrl, 'HEAD'], {
-        env: gitEnv(repoUrl, token),
-        signal,
-        captureStdout: true,
-      })
+      const { stdout } = await withTokenFallback(token, (t) =>
+        runChecked('git', ['ls-remote', '--symref', '--', repoUrl, 'HEAD'], {
+          env: gitEnv(repoUrl, t),
+          signal,
+          captureStdout: true,
+        }),
+      )
       const match = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(stdout)
       return match?.[1] ?? null
     },
@@ -82,14 +110,17 @@ export function createGit() {
     }): Promise<CommitInfo> {
       const { repoUrl, sha, dir, signal, onLine } = options
       if (!isCommitSha(sha)) throw new Error(`Not a full commit SHA: ${sha}`)
-      const env = gitEnv(repoUrl, options.token)
-      const git = (...args: string[]) => runChecked('git', args, { cwd: dir, env, signal, onLine })
+      const git = (env: Record<string, string>, ...args: string[]) =>
+        runChecked('git', args, { cwd: dir, env, signal, onLine })
+      const plain = gitEnv(repoUrl, null)
 
       await mkdir(dir, { recursive: true })
-      await git('init', '--quiet')
-      await git('remote', 'add', 'origin', repoUrl)
-      await git('fetch', '--depth', '1', '--no-tags', 'origin', sha)
-      await git('-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD')
+      await git(plain, 'init', '--quiet')
+      await git(plain, 'remote', 'add', 'origin', repoUrl)
+      await withTokenFallback(options.token, (t) =>
+        git(gitEnv(repoUrl, t), 'fetch', '--depth', '1', '--no-tags', 'origin', sha),
+      )
+      await git(plain, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD')
 
       const { stdout } = await runChecked('git', ['log', '-1', '--format=%H%x00%an%x00%s'], {
         cwd: dir,

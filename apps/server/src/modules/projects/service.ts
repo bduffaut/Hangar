@@ -60,7 +60,7 @@ import { deploymentView } from '../deployments/views.ts'
 import { getSettings } from '../settings/repo.ts'
 import { getGithubToken } from '../settings/secrets.ts'
 import { adoptTracker, forgetTracker, notTrackedReason } from '../visitors/service.ts'
-import { forgetSecrets, keepSecrets, takeKeptSecrets } from '../env-vars/kept.ts'
+import { forgetSecrets, keepSecrets, keptSecretsFor } from '../env-vars/kept.ts'
 import { getEnv, setEnv } from '../env-vars/service.ts'
 import {
   insertServiceVolumes,
@@ -551,7 +551,10 @@ async function insertImageApp(
     ),
   )
   // A reinstall over kept data reuses the secrets that data was made with (D61).
-  const kept = await takeKeptSecrets(ctx, owner.id, project.name)
+  const kept =
+    template?.secrets?.length && input.catalogId
+      ? await keptSecretsFor(ctx, owner.id, project.name, input.catalogId)
+      : {}
   const secrets = Object.fromEntries(
     (template?.secrets ?? []).map((key) => [key, kept[key] ?? randomBytes(24).toString('hex')]),
   )
@@ -563,6 +566,8 @@ async function insertImageApp(
     ...secrets,
   }
   if (Object.keys(env).length) await setEnv(ctx, project.id, env)
+  // Saved with the new install now; until here a failure would have kept them for another try.
+  if (Object.keys(kept).length) await forgetSecrets(ctx, owner.id, project.name)
   if (template?.privateHttps) {
     await setPrivateHttps(ctx, project, true)
     return (await getProject(ctx.db, project.id))!
@@ -711,7 +716,9 @@ export async function deleteProject(
       const values = Object.fromEntries(
         (template?.secrets ?? []).flatMap((key) => (env[key] ? [[key, env[key]]] : [])),
       )
-      await keepSecrets(ctx, project.ownerId, project.name, values)
+      if (project.catalogId && Object.keys(values).length) {
+        await keepSecrets(ctx, project.ownerId, project.name, project.catalogId, values)
+      }
     }
     // Deleting Umami stops visitor tracking until another is installed (D59).
     await forgetTracker(ctx, project.id)

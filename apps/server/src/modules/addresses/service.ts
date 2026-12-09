@@ -78,12 +78,13 @@ export async function refreshAddresses(ctx: Ctx, projectId?: string): Promise<vo
         await saveCheck(ctx.db, { hostname, projectId: current.id, ...result })
         // A stopped app is not "down": only checks of a running app count for availability.
         if (result.status !== 'not_running') {
+          // An app deleted during the check has nowhere to keep it; that is not a failure.
           await saveAddressSample(ctx.db, {
             projectId: current.id,
             hostname,
             live: result.status === 'live',
             responseMs: responseMs ?? null,
-          })
+          }).catch(() => {})
         }
       }),
     )

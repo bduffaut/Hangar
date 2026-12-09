@@ -12,29 +12,40 @@ export async function keepSecrets(
   ctx: Ctx,
   ownerId: string,
   appName: string,
+  catalogId: string,
   values: Record<string, string>,
 ): Promise<void> {
   await forgetSecrets(ctx, ownerId, appName)
   const rows = Object.entries(values).map(([key, value]) => ({
     ownerId,
     appName,
+    catalogId,
     key,
     valueEncrypted: ctx.crypto.seal(value, aad(ownerId, appName, key)),
   }))
   if (rows.length) await ctx.db.insert(keptSecrets).values(rows)
 }
 
-/** The secrets kept for `appName`, and forgets them: they now belong to the new install. */
-export async function takeKeptSecrets(
+/**
+ * The secrets kept for a reinstall of the same catalog app under the same name; empty for any
+ * other app, whose install leaves them kept. The caller forgets them once they are saved.
+ */
+export async function keptSecretsFor(
   ctx: Ctx,
   ownerId: string,
   appName: string,
+  catalogId: string,
 ): Promise<Record<string, string>> {
   const rows = await ctx.db
     .select()
     .from(keptSecrets)
-    .where(and(eq(keptSecrets.ownerId, ownerId), eq(keptSecrets.appName, appName)))
-  await forgetSecrets(ctx, ownerId, appName)
+    .where(
+      and(
+        eq(keptSecrets.ownerId, ownerId),
+        eq(keptSecrets.appName, appName),
+        eq(keptSecrets.catalogId, catalogId),
+      ),
+    )
   return Object.fromEntries(
     rows.map((r) => [r.key, ctx.crypto.open(r.valueEncrypted, aad(ownerId, appName, r.key))]),
   )

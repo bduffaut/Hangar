@@ -148,6 +148,13 @@
       "when": 1796817712726,
       "tag": "0020_app_insight",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796847175261,
+      "tag": "0021_kept_secrets_catalog",
+      "breakpoints": true
     }
   ]
 }

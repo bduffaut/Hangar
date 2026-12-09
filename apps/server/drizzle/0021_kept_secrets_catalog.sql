@@ -1,0 +1,1 @@
+ALTER TABLE "kept_secrets" ADD COLUMN "catalog_id" text;

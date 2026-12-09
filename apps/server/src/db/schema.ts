@@ -393,6 +393,8 @@ export const keptSecrets = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     appName: text().notNull(),
+    /** The catalog app they were made for: only a reinstall of that same app reuses them. */
+    catalogId: text(),
     key: text().notNull(),
     valueEncrypted: text().notNull(),
     createdAt: createdAt(),

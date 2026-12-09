@@ -184,9 +184,13 @@ export async function recordAppSamples(ctx: Ctx): Promise<void> {
       })
     }
   })
-  await saveAppSamples(
-    ctx.db,
-    [...byProject].map(([projectId, reading]) => ({ projectId, at, ...reading })),
-  )
-  await pruneSamples(ctx.db)
+  const rows = [...byProject].map(([projectId, reading]) => ({ projectId, at, ...reading }))
+  try {
+    await saveAppSamples(ctx.db, rows)
+  } catch {
+    // An app deleted a moment ago fails the whole batch; save the others one by one.
+    for (const row of rows) await saveAppSamples(ctx.db, [row]).catch(() => {})
+  } finally {
+    await pruneSamples(ctx.db)
+  }
 }
