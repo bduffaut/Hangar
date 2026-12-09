@@ -95,8 +95,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="hg-radio">
-    <div v-if="parts.length" class="hg-radio-parts" role="group" :aria-label="copy.parts">
+  <div class="hg-radio" :class="{ 'has-parts': parts.length > 0 }">
+    <nav v-if="parts.length" class="hg-radio-parts" role="group" :aria-label="copy.parts">
+      <p class="hg-radio-parts-title" aria-hidden="true">{{ copy.parts }}</p>
       <button
         type="button"
         class="hg-radio-part"
@@ -104,12 +105,16 @@ onBeforeUnmount(() => {
         :aria-pressed="part === ''"
         @click="part = ''"
       >
-        <span class="hg-radio-dot" aria-hidden="true" />{{ copy.app }}
+        <span class="hg-radio-dot" aria-hidden="true" />
+        <span class="hg-radio-part-text">
+          <span>{{ copy.app }}</span>
+          <span class="hg-radio-part-state">{{ project.name }}</span>
+        </span>
       </button>
       <button
         v-for="p in parts"
         :key="p.name"
-        v-hint.top="`${copy.partStates[p.state]} · ${shortImage(p.image)}`"
+        v-hint.top="shortImage(p.image)"
         type="button"
         class="hg-radio-part"
         :class="`is-${p.state}`"
@@ -117,73 +122,122 @@ onBeforeUnmount(() => {
         :aria-label="`${p.name}: ${copy.partStates[p.state]}`"
         @click="part = p.name"
       >
-        <span class="hg-radio-dot" aria-hidden="true" />{{ p.name }}
+        <span class="hg-radio-dot" aria-hidden="true" />
+        <span class="hg-radio-part-text">
+          <span>{{ p.name }}</span>
+          <span class="hg-radio-part-state">{{ copy.partStates[p.state] }}</span>
+        </span>
       </button>
-    </div>
-    <div class="hg-radio-status" role="status">
-      <span v-if="state === 'not_running'" class="hg-muted">{{
-        part ? copy.partNotRunning : copy.notRunning
-      }}</span>
-      <span v-else-if="state === 'ended'" class="hg-muted">{{ emptyCopy.radio.ended }}</span>
-      <span v-else-if="state === 'reconnecting'" class="hg-muted">{{
-        emptyCopy.radio.reconnecting
-      }}</span>
-      <span v-else-if="state === 'live' && lines.length === 0" class="hg-muted">{{
-        emptyCopy.radio.quiet
-      }}</span>
-      <span v-else-if="state === 'connecting'" class="hg-muted">{{
-        emptyCopy.radio.connecting
-      }}</span>
-      <BaseButton
-        v-if="state === 'ended' || state === 'not_running'"
-        size="sm"
-        icon="restart"
-        label="Reconnect"
-        @click="connect"
+    </nav>
+    <div class="hg-radio-main">
+      <div class="hg-radio-status" role="status">
+        <span v-if="state === 'live'" class="hg-radio-onair"
+          ><span class="hg-live-dot" aria-hidden="true" />Live from {{ part || project.name }}</span
+        >
+        <span v-if="state === 'not_running'" class="hg-muted">{{
+          part ? copy.partNotRunning : copy.notRunning
+        }}</span>
+        <span v-else-if="state === 'ended'" class="hg-muted">{{ emptyCopy.radio.ended }}</span>
+        <span v-else-if="state === 'reconnecting'" class="hg-muted">{{
+          emptyCopy.radio.reconnecting
+        }}</span>
+        <span v-else-if="state === 'live' && lines.length === 0" class="hg-muted">{{
+          emptyCopy.radio.quiet
+        }}</span>
+        <span v-else-if="state === 'connecting'" class="hg-muted">{{
+          emptyCopy.radio.connecting
+        }}</span>
+        <span v-if="state === 'live' && lines.length >= MAX_LINES" class="hg-muted"
+          >Showing the newest {{ MAX_LINES.toLocaleString() }} lines.</span
+        >
+        <BaseButton
+          v-if="state === 'ended' || state === 'not_running'"
+          size="sm"
+          icon="restart"
+          label="Reconnect"
+          @click="connect"
+        />
+      </div>
+      <LogViewer
+        :lines="lines"
+        :filename="`${project.name}${part ? `-${part}` : ''}-runtime.log`"
+        :live="state === 'live'"
       />
     </div>
-    <LogViewer
-      :lines="lines"
-      :filename="`${project.name}${part ? `-${part}` : ''}-runtime.log`"
-      :live="state === 'live'"
-    />
   </div>
 </template>
 
 <style scoped>
 .hg-radio {
   display: grid;
+  gap: var(--hg-space-4);
+}
+.hg-radio.has-parts {
+  grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
+  align-items: start;
+}
+.hg-radio-main {
+  display: grid;
   gap: var(--hg-space-3);
+  min-width: 0;
 }
 .hg-radio-parts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hg-space-2);
+  display: grid;
+  gap: var(--hg-space-1);
+  position: sticky;
+  top: var(--hg-space-4);
+}
+.hg-radio-parts-title {
+  font-size: var(--hg-size-xs);
+  color: var(--hg-ink-muted);
+  padding-bottom: var(--hg-space-2);
+  border-bottom: 1px solid var(--hg-glass-edge);
+  margin-bottom: var(--hg-space-1);
 }
 .hg-radio-part {
   --light: var(--hg-status-cancelled);
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--hg-space-2);
-  padding: var(--hg-space-1) var(--hg-space-3);
-  border: 1px solid var(--hg-line);
-  border-radius: var(--hg-radius-md);
+  gap: var(--hg-space-3);
+  min-height: 2.75rem;
+  padding: var(--hg-space-2) var(--hg-space-3);
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+  border-radius: var(--hg-radius-sm);
   background: transparent;
   color: var(--hg-ink-muted);
   font: inherit;
   font-size: var(--hg-size-sm);
+  text-align: left;
   cursor: pointer;
 }
-.hg-radio-part[aria-pressed='true'] {
-  background: var(--hg-raised);
+.hg-radio-part:hover {
+  background: color-mix(in srgb, var(--hg-raised) 55%, transparent);
   color: var(--hg-ink);
-  border-color: color-mix(in srgb, var(--hg-ink-muted) 50%, var(--hg-line));
+}
+.hg-radio-part[aria-pressed='true'] {
+  background: var(--hg-glass);
+  border-color: var(--hg-glass-edge);
+  border-left-color: var(--hg-accent);
+  color: var(--hg-ink);
 }
 .hg-radio-part:focus-visible {
   outline: 2px solid var(--hg-accent);
   outline-offset: 2px;
 }
+.hg-radio-part-text {
+  display: grid;
+  min-width: 0;
+}
+.hg-radio-part-state {
+  font-size: var(--hg-size-xs);
+  color: var(--hg-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hg-radio-dot {
+  flex: none;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
@@ -200,9 +254,31 @@ onBeforeUnmount(() => {
 }
 .hg-radio-status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--hg-space-3);
+  gap: var(--hg-space-2) var(--hg-space-4);
   min-height: 2rem;
   font-size: var(--hg-size-sm);
+}
+.hg-radio-onair {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hg-space-2);
+}
+@media (max-width: 52rem) {
+  .hg-radio.has-parts {
+    grid-template-columns: 1fr;
+  }
+  .hg-radio-parts {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .hg-radio-parts-title {
+    flex-basis: 100%;
+  }
+  .hg-radio-part {
+    border: 1px solid var(--hg-line);
+  }
 }
 </style>

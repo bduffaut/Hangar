@@ -18,7 +18,7 @@ import {
   type TriggerMode,
   triggerModeCopy,
 } from '@hangar/shared'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, messageOf } from '../../api/client.ts'
 import { useProjectsStore } from '../../stores/projects.ts'
@@ -194,218 +194,292 @@ async function remove() {
     deleteBusy.value = false
   }
 }
+
+// A side index of the sections, so the many settings read as a few groups instead of one long
+// stack. Sections that have nothing to show for this app (no Tailscale, no USB stick) are left
+// out of the index as well as the page.
+const sectionsEl = ref<HTMLElement | null>(null)
+const index = ref<{ id: string; label: string }[]>([])
+const activeSection = ref<string | null>(null)
+function readIndex() {
+  const found = [...(sectionsEl.value?.querySelectorAll<HTMLElement>('[data-section]') ?? [])]
+    .filter((el) => el.children.length > 0)
+    .map((el) => ({ id: el.id, label: el.dataset.section ?? '' }))
+  if (found.map((f) => f.id).join() !== index.value.map((f) => f.id).join()) index.value = found
+}
+let observer: IntersectionObserver | null = null
+function watchSections() {
+  observer?.disconnect()
+  if (typeof IntersectionObserver === 'undefined' || !sectionsEl.value) return
+  observer = new IntersectionObserver(
+    (entries) => {
+      const visible = entries.filter((e) => e.isIntersecting)
+      if (visible.length) activeSection.value = visible[0]!.target.id
+    },
+    { rootMargin: '-15% 0px -70% 0px' },
+  )
+  for (const el of sectionsEl.value.querySelectorAll('[data-section]')) observer.observe(el)
+}
+onMounted(async () => {
+  await nextTick()
+  readIndex()
+  watchSections()
+})
+onUpdated(readIndex)
+onBeforeUnmount(() => observer?.disconnect())
+function goTo(id: string) {
+  const el = document.getElementById(id)
+  if (!el) return
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+  activeSection.value = id
+  // Move focus to the section's heading, so keyboard users land where they asked to go.
+  const heading = el.querySelector<HTMLElement>('h2')
+  if (heading) {
+    heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
+  }
+}
 </script>
 
 <template>
   <div class="hg-settings">
-    <HgPanel
-      :title="isImage ? 'Image and resources' : 'Build and run'"
-      description="Changes apply on the next deploy."
-    >
-      <form class="hg-settings-form" @submit.prevent="save">
-        <div v-if="isImage" class="hg-settings-wide">
-          <BaseField label="Image" for="ps-image" :error="imageError" :help="imageHint">
-            <BaseInput
-              id="ps-image"
-              v-model="image"
-              mono
-              :invalid="!!imageError"
-              :disabled="!canEditImage"
-            />
-          </BaseField>
-        </div>
-        <template v-else>
-          <BaseField label="Branch" for="ps-branch">
-            <BaseInput id="ps-branch" v-model="branch" mono />
-          </BaseField>
-          <BaseField
-            label="Root directory"
-            for="ps-root"
-            help="Leave empty for the repository root."
+    <nav class="hg-settings-index" aria-label="Settings sections">
+      <ol>
+        <li v-for="item in index" :key="item.id">
+          <a
+            :href="`#${item.id}`"
+            :aria-current="activeSection === item.id ? 'location' : undefined"
+            @click.prevent="goTo(item.id)"
+            >{{ item.label }}</a
           >
-            <BaseInput id="ps-root" v-model="rootDir" mono placeholder="(repository root)" />
-          </BaseField>
-        </template>
-        <BaseField
-          v-if="project.web"
-          label="Port"
-          for="ps-port"
-          :error="portError"
-          help="Leave empty to detect it, falling back to 3000."
-        >
-          <BaseInput
-            id="ps-port"
-            v-model="port"
-            :invalid="!!portError"
-            mono
-            inputmode="numeric"
-            placeholder="auto"
-          />
-        </BaseField>
-        <BaseField label="Memory limit (MB)" for="ps-memory" :error="memoryError">
-          <BaseInput
-            id="ps-memory"
-            v-model="memory"
-            :invalid="!!memoryError"
-            mono
-            inputmode="numeric"
-          />
-        </BaseField>
-        <BaseField
-          :label="isImage ? 'Download time limit (minutes)' : 'Build time limit (minutes)'"
-          for="ps-build-timeout"
-          :error="buildTimeoutError"
-          :help="
-            isImage
-              ? 'How long downloading the image may take before Hangar stops it.'
-              : 'How long a build may run before Hangar stops it. Raise it for big builds.'
-          "
-        >
-          <BaseInput
-            id="ps-build-timeout"
-            v-model="buildTimeout"
-            :invalid="!!buildTimeoutError"
-            mono
-            inputmode="numeric"
-          />
-        </BaseField>
-        <div v-if="!isImage" class="hg-settings-wide">
-          <BaseField
-            label="New commits"
-            for="ps-trigger"
-            :help="triggerModeCopy[triggerMode].meaning"
-          >
-            <BaseSelect id="ps-trigger" v-model="triggerMode" :options="triggerOptions" />
-          </BaseField>
-        </div>
-        <div v-if="error" class="hg-settings-wide">
-          <BaseMessage tone="error">{{ error }}</BaseMessage>
-        </div>
-        <div class="hg-settings-wide">
-          <BaseButton
-            type="submit"
-            variant="primary"
-            label="Save changes"
-            :loading="busy"
-            :disabled="!!portError || !!memoryError || !!imageError || !!buildTimeoutError"
-          />
-        </div>
-      </form>
-    </HgPanel>
-
-    <StorageEditor :project="project" />
-
-    <DeviceEditor v-if="session.isAdmin && project.devices.length" :project="project" />
-
-    <HttpsEditor :project="project" />
-    <VisitorsSwitch :project="project" />
-
-    <!-- An app that is not a web page (D51): its ports instead of web addresses. -->
-    <HgPanel
-      v-if="!project.web"
-      id="addresses"
-      title="Ports on this computer"
-      description="Published on this computer's Tailscale address only: your devices, and people you share it with in Tailscale, can connect. Nothing is opened to your home network or the internet."
-    >
-      <ul class="hg-settings-ports">
-        <li v-for="p in project.ports" :key="`${p.port}/${p.protocol}`">
-          <CopyField v-if="p.address" :value="p.address" :label="`port ${p.hostPort}`" />
-          <code v-else>{{ p.hostPort }}</code>
-          <span v-if="p.protocol === 'udp'" class="hg-muted">UDP</span>
         </li>
-      </ul>
-    </HgPanel>
-
-    <HgPanel
-      v-else
-      id="addresses"
-      title="Public addresses"
-      description="Where the app answers on the internet. Changes apply right away, without a deploy."
-    >
-      <form class="hg-addresses-form" @submit.prevent="saveAddresses">
-        <p v-if="project.url" class="hg-addresses-lan">
-          On your network:
-          <a :href="project.url" target="_blank" rel="noopener">{{ project.url }}</a>
-        </p>
-        <template v-if="settings && settings.publicDomains.length">
-          <AddressStatus :project="project" />
-          <AddressEditor
-            ref="addressEditor"
-            v-model="hostnames"
-            :domains="settings.publicDomains"
-            :suggested-name="project.name"
-            id-prefix="ps-address"
-          />
-          <BaseMessage v-if="!settings.tunnelConfigured" tone="info">
-            Addresses answer once a tunnel token is saved in Settings, under Public access.
+      </ol>
+    </nav>
+    <div ref="sectionsEl" class="hg-settings-sections">
+      <section
+        id="ps-build"
+        class="hg-settings-section"
+        :data-section="isImage ? 'Image' : 'Build'"
+      >
+        <HgPanel
+          :title="isImage ? 'Image and resources' : 'Build and run'"
+          description="Changes apply on the next deploy."
+        >
+          <form class="hg-settings-form" @submit.prevent="save">
+            <div v-if="isImage" class="hg-settings-wide">
+              <BaseField label="Image" for="ps-image" :error="imageError" :help="imageHint">
+                <BaseInput
+                  id="ps-image"
+                  v-model="image"
+                  mono
+                  :invalid="!!imageError"
+                  :disabled="!canEditImage"
+                />
+              </BaseField>
+            </div>
+            <template v-else>
+              <BaseField label="Branch" for="ps-branch">
+                <BaseInput id="ps-branch" v-model="branch" mono />
+              </BaseField>
+              <BaseField
+                label="Root directory"
+                for="ps-root"
+                help="Leave empty for the repository root."
+              >
+                <BaseInput id="ps-root" v-model="rootDir" mono placeholder="(repository root)" />
+              </BaseField>
+            </template>
+            <BaseField
+              v-if="project.web"
+              label="Port"
+              for="ps-port"
+              :error="portError"
+              help="Leave empty to detect it, falling back to 3000."
+            >
+              <BaseInput
+                id="ps-port"
+                v-model="port"
+                :invalid="!!portError"
+                mono
+                inputmode="numeric"
+                placeholder="auto"
+              />
+            </BaseField>
+            <BaseField label="Memory limit (MB)" for="ps-memory" :error="memoryError">
+              <BaseInput
+                id="ps-memory"
+                v-model="memory"
+                :invalid="!!memoryError"
+                mono
+                inputmode="numeric"
+              />
+            </BaseField>
+            <BaseField
+              :label="isImage ? 'Download time limit (minutes)' : 'Build time limit (minutes)'"
+              for="ps-build-timeout"
+              :error="buildTimeoutError"
+              :help="
+                isImage
+                  ? 'How long downloading the image may take before Hangar stops it.'
+                  : 'How long a build may run before Hangar stops it. Raise it for big builds.'
+              "
+            >
+              <BaseInput
+                id="ps-build-timeout"
+                v-model="buildTimeout"
+                :invalid="!!buildTimeoutError"
+                mono
+                inputmode="numeric"
+              />
+            </BaseField>
+            <div v-if="!isImage" class="hg-settings-wide">
+              <BaseField
+                label="New commits"
+                for="ps-trigger"
+                :help="triggerModeCopy[triggerMode].meaning"
+              >
+                <BaseSelect id="ps-trigger" v-model="triggerMode" :options="triggerOptions" />
+              </BaseField>
+            </div>
+            <div v-if="error" class="hg-settings-wide">
+              <BaseMessage tone="error">{{ error }}</BaseMessage>
+            </div>
+            <div class="hg-settings-wide">
+              <BaseButton
+                type="submit"
+                variant="primary"
+                label="Save changes"
+                :loading="busy"
+                :disabled="!!portError || !!memoryError || !!imageError || !!buildTimeoutError"
+              />
+            </div>
+          </form>
+        </HgPanel>
+      </section>
+      <section id="ps-addresses" class="hg-settings-section" data-section="Addresses">
+        <template v-if="!project.web">
+          <!-- An app that is not a web page (D51): its ports instead of web addresses. -->
+          <HgPanel
+            title="Ports on this computer"
+            description="Published on this computer's Tailscale address only: your devices, and people you share it with in Tailscale, can connect. Nothing is opened to your home network or the internet."
+          >
+            <ul class="hg-settings-ports">
+              <li v-for="p in project.ports" :key="`${p.port}/${p.protocol}`">
+                <CopyField v-if="p.address" :value="p.address" :label="`port ${p.hostPort}`" />
+                <code v-else>{{ p.hostPort }}</code>
+                <span v-if="p.protocol === 'udp'" class="hg-muted">UDP</span>
+              </li>
+            </ul>
+          </HgPanel>
+        </template>
+        <template v-else>
+          <HgPanel
+            title="Public addresses"
+            description="Where the app answers on the internet. Changes apply right away, without a deploy."
+          >
+            <form class="hg-addresses-form" @submit.prevent="saveAddresses">
+              <p v-if="project.url" class="hg-addresses-lan">
+                On your network:
+                <a :href="project.url" target="_blank" rel="noopener">{{ project.url }}</a>
+              </p>
+              <template v-if="settings && settings.publicDomains.length">
+                <AddressStatus :project="project" />
+                <AddressEditor
+                  ref="addressEditor"
+                  v-model="hostnames"
+                  :domains="settings.publicDomains"
+                  :suggested-name="project.name"
+                  id-prefix="ps-address"
+                />
+                <BaseMessage v-if="!settings.tunnelConfigured" tone="info">
+                  Addresses answer once a tunnel token is saved in Settings, under Public access.
+                </BaseMessage>
+                <details class="hg-addresses-help">
+                  <summary>A new address does not load?</summary>
+                  <p>
+                    Names under a domain work once the domain's <code>*</code> hostname is in
+                    Hangar's tunnel (Settings, Public access). The domain itself, like
+                    <code>example.com</code>, needs its own public hostname in the tunnel, with this
+                    service:
+                  </p>
+                  <CopyField :value="TUNNEL_SERVICE_URL" label="service" />
+                  <p>
+                    If Cloudflare says the address already exists, it points somewhere else (another
+                    tunnel or server). Replacing it moves the address to this app. The status above
+                    shows what answers.
+                  </p>
+                </details>
+                <BaseMessage v-if="addressesError" tone="error">{{ addressesError }}</BaseMessage>
+                <div>
+                  <BaseButton
+                    type="submit"
+                    variant="primary"
+                    label="Save addresses"
+                    :loading="addressesBusy"
+                    :disabled="!addressesChanged || addressEditor?.valid === false"
+                  />
+                </div>
+              </template>
+              <p v-else-if="settings" class="hg-muted">
+                This app is on your network only.
+                <RouterLink :to="{ name: 'settings', hash: '#public-access' }"
+                  >Set up public access</RouterLink
+                >
+                to give it addresses on your own domains.
+              </p>
+            </form>
+          </HgPanel>
+        </template>
+      </section>
+      <section id="ps-https" class="hg-settings-section" data-section="Private https">
+        <HttpsEditor :project="project" />
+      </section>
+      <section id="ps-storage" class="hg-settings-section" data-section="Storage">
+        <StorageEditor :project="project" />
+      </section>
+      <section id="ps-devices" class="hg-settings-section" data-section="USB device">
+        <DeviceEditor v-if="session.isAdmin && project.devices.length" :project="project" />
+      </section>
+      <section id="ps-visitors" class="hg-settings-section" data-section="Visitors">
+        <VisitorsSwitch :project="project" />
+      </section>
+      <section id="ps-webhook" class="hg-settings-section" data-section="Webhook">
+        <HgPanel
+          v-if="webhook"
+          title="GitHub webhook"
+          description="Add this in the repository's Settings, under Webhooks, with content type application/json and the push event."
+        >
+          <BaseMessage v-if="!webhook.url" tone="info">
+            Webhooks need public access. Set a public domain in Settings first. Until then, Hangar
+            checks for new commits every minute.
           </BaseMessage>
-          <details class="hg-addresses-help">
-            <summary>A new address does not load?</summary>
-            <p>
-              Names under a domain work once the domain's <code>*</code> hostname is in Hangar's
-              tunnel (Settings, Public access). The domain itself, like <code>example.com</code>,
-              needs its own public hostname in the tunnel, with this service:
-            </p>
-            <CopyField :value="TUNNEL_SERVICE_URL" label="service" />
-            <p>
-              If Cloudflare says the address already exists, it points somewhere else (another
-              tunnel or server). Replacing it moves the address to this app. The status above shows
-              what answers.
-            </p>
-          </details>
-          <BaseMessage v-if="addressesError" tone="error">{{ addressesError }}</BaseMessage>
-          <div>
+          <div v-else class="hg-webhook">
+            <div class="hg-webhook-item">
+              <span class="hg-webhook-label">Payload URL</span>
+              <CopyField :value="webhook.url" label="payload URL" />
+            </div>
+            <div class="hg-webhook-item">
+              <span class="hg-webhook-label">Secret</span>
+              <CopyField :value="webhook.secret" label="webhook secret" secret />
+            </div>
+          </div>
+        </HgPanel>
+      </section>
+      <section id="ps-delete" class="hg-settings-section" data-section="Delete">
+        <HgPanel title="Delete project" class="hg-danger">
+          <p class="hg-muted">{{ confirmCopy.deleteProject.body }}</p>
+          <div class="hg-danger-action">
             <BaseButton
-              type="submit"
-              variant="primary"
-              label="Save addresses"
-              :loading="addressesBusy"
-              :disabled="!addressesChanged || addressEditor?.valid === false"
+              variant="danger"
+              icon="trash"
+              :label="confirmCopy.deleteProject.action"
+              @click="deleting = true"
             />
           </div>
-        </template>
-        <p v-else-if="settings" class="hg-muted">
-          This app is on your network only.
-          <RouterLink :to="{ name: 'settings', hash: '#public-access' }"
-            >Set up public access</RouterLink
-          >
-          to give it addresses on your own domains.
-        </p>
-      </form>
-    </HgPanel>
-
-    <HgPanel
-      v-if="webhook"
-      title="GitHub webhook"
-      description="Add this in the repository's Settings, under Webhooks, with content type application/json and the push event."
-    >
-      <BaseMessage v-if="!webhook.url" tone="info">
-        Webhooks need public access. Set a public domain in Settings first. Until then, Hangar
-        checks for new commits every minute.
-      </BaseMessage>
-      <div v-else class="hg-webhook">
-        <div class="hg-webhook-item">
-          <span class="hg-webhook-label">Payload URL</span>
-          <CopyField :value="webhook.url" label="payload URL" />
-        </div>
-        <div class="hg-webhook-item">
-          <span class="hg-webhook-label">Secret</span>
-          <CopyField :value="webhook.secret" label="webhook secret" secret />
-        </div>
-      </div>
-    </HgPanel>
-
-    <HgPanel title="Delete project" class="hg-danger">
-      <p class="hg-muted">{{ confirmCopy.deleteProject.body }}</p>
-      <div class="hg-danger-action">
-        <BaseButton
-          variant="danger"
-          icon="trash"
-          :label="confirmCopy.deleteProject.action"
-          @click="deleting = true"
-        />
-      </div>
-    </HgPanel>
+        </HgPanel>
+      </section>
+    </div>
 
     <BaseDialog v-model:visible="deleting" :title="confirmCopy.deleteProject.title">
       <form class="hg-delete" @submit.prevent="remove">
@@ -480,8 +554,79 @@ async function remove() {
 }
 .hg-settings {
   display: grid;
+  grid-template-columns: minmax(9rem, 12rem) minmax(0, 52rem);
+  gap: var(--hg-space-6);
+  align-items: start;
+}
+.hg-settings-sections {
+  display: grid;
   gap: var(--hg-space-5);
-  max-width: 48rem;
+  min-width: 0;
+}
+.hg-settings-section {
+  scroll-margin-top: var(--hg-space-6);
+}
+.hg-settings-section:empty {
+  display: none;
+}
+/* The index: a short column of sections on the chart, the one in view on the course line. */
+.hg-settings-index {
+  position: sticky;
+  top: var(--hg-space-5);
+}
+.hg-settings-index ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border-left: 1px solid var(--hg-glass-edge);
+}
+.hg-settings-index a {
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+  margin-left: -1px;
+  padding: 0 var(--hg-space-3);
+  border-left: 2px solid transparent;
+  color: var(--hg-ink-muted);
+  font-size: var(--hg-size-sm);
+  text-decoration: none;
+}
+.hg-settings-index a:hover {
+  color: var(--hg-ink);
+}
+.hg-settings-index a[aria-current='location'] {
+  color: var(--hg-ink);
+  border-left-color: var(--hg-accent);
+}
+@media (max-width: 52rem) {
+  .hg-settings {
+    grid-template-columns: 1fr;
+    gap: var(--hg-space-4);
+  }
+  /* On phones the index is a row of chips that scrolls sideways under the tabs. */
+  .hg-settings-index {
+    position: static;
+    overflow-x: auto;
+    margin-inline: calc(var(--hg-space-4) * -1);
+    padding-inline: var(--hg-space-4);
+  }
+  .hg-settings-index ol {
+    display: flex;
+    gap: var(--hg-space-2);
+    border-left: 0;
+    width: max-content;
+  }
+  .hg-settings-index a {
+    min-height: 2.75rem;
+    margin: 0;
+    border: 1px solid var(--hg-line);
+    border-radius: var(--hg-radius-md);
+    white-space: nowrap;
+  }
+  .hg-settings-index a[aria-current='location'] {
+    border-color: var(--hg-accent);
+  }
 }
 .hg-settings-form {
   display: grid;
@@ -504,7 +649,7 @@ async function remove() {
   font-size: var(--hg-size-sm);
 }
 .hg-danger {
-  border-color: color-mix(in srgb, var(--hg-danger) 45%, var(--hg-line));
+  border-left: 3px solid var(--hg-danger);
 }
 .hg-danger-action {
   margin-top: var(--hg-space-4);

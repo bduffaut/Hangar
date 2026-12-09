@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import {
   addressCopy,
+  emptyCopy,
+  type ServiceView,
   type ProjectInsight,
   type ProjectView,
   statusCopy,
   triggerModeCopy,
 } from '@hangar/shared'
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { api } from '../../api/client.ts'
 import { useNow } from '../../composables/useNow.ts'
 import {
   formatBytes,
@@ -143,6 +146,18 @@ const addressInsight = (hostname: string) =>
   props.insight?.addresses.find((a) => a.hostname === hostname) ?? null
 
 const deploys = computed(() => props.insight?.deploys ?? null)
+
+// The parts of an app made of several (D44), with how each is doing; refreshed with the insight.
+const parts = ref<ServiceView[]>([])
+async function loadParts() {
+  if (!p.value.catalogId) return
+  parts.value = await api('projectServices', { params: { id: p.value.id } }).catch(
+    () => parts.value,
+  )
+}
+watch(() => props.insight, loadParts, { immediate: true })
+const partWords = emptyCopy.radio.partStates
+const shortImage = (image: string) => image.replace(/@sha256:[a-f0-9]+$/, '')
 </script>
 
 <template>
@@ -162,7 +177,13 @@ const deploys = computed(() => props.insight?.deploys ?? null)
               >#{{ project.current.number }}</RouterLink
             >
             <code class="hg-pfd-sha">{{ shortSha(project.current.commitSha) }}</code>
-            <span class="hg-pfd-message">{{ project.current.commitMessage }}</span>
+            <span
+              v-if="
+                project.current.commitMessage && project.current.commitMessage !== project.image
+              "
+              class="hg-pfd-message"
+              >{{ project.current.commitMessage }}</span
+            >
           </template>
           <span v-else class="hg-muted">None yet</span>
         </dd>
@@ -278,6 +299,24 @@ const deploys = computed(() => props.insight?.deploys ?? null)
           </span>
         </li>
       </ul>
+      <template v-if="parts.length">
+        <h2 class="hg-routes-title">Its parts</h2>
+        <ul class="hg-routes-list">
+          <li v-for="part in parts" :key="part.name" class="hg-route">
+            <span class="hg-route-dot" :class="`is-part-${part.state}`" aria-hidden="true" />
+            <span class="hg-route-main">
+              <span>{{ part.name }}</span>
+              <span class="hg-route-sub"
+                ><code>{{ shortImage(part.image) }}</code></span
+              >
+            </span>
+            <span class="hg-route-figures">
+              <span>{{ partWords[part.state] }}</span>
+              <span class="hg-muted">{{ part.memoryLimitMb }} MB limit</span>
+            </span>
+          </li>
+        </ul>
+      </template>
       <p v-if="project.web && !project.addresses.length && running" class="hg-routes-note">
         No public address: only your own devices reach it.
         <RouterLink :to="{ name: 'project', params: { name: project.name, tab: 'settings' } }"
@@ -517,6 +556,21 @@ const deploys = computed(() => props.insight?.deploys ?? null)
 .hg-route-dot.is-app_down {
   border-color: var(--hg-status-failed);
   background: var(--hg-status-failed);
+}
+.hg-route-dot.is-part-running {
+  border-color: var(--hg-status-ready);
+  background: var(--hg-status-ready);
+}
+.hg-route-dot.is-part-starting {
+  border-color: var(--hg-status-building);
+}
+.hg-route-dot.is-part-unhealthy {
+  border-color: var(--hg-status-failed);
+  background: var(--hg-status-failed);
+}
+.hg-route-dot.is-part-stopped,
+.hg-route-dot.is-part-missing {
+  border-color: var(--hg-ink-muted);
 }
 /* A private address: a hollow waypoint in the link color. */
 .hg-route-dot.is-private {
