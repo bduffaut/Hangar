@@ -343,3 +343,23 @@ export const envVars = pgTable(
   },
   (t) => [unique().on(t.projectId, t.key)],
 )
+
+/**
+ * A deleted app's generated secrets, kept with its kept data: a database inside that data was made
+ * with them, so reinstalling the app by the same name reuses them instead of new ones (D61).
+ * Encrypted like env vars, tied to the account and the app's name.
+ */
+export const keptSecrets = pgTable(
+  'kept_secrets',
+  {
+    id: id(),
+    ownerId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    appName: text().notNull(),
+    key: text().notNull(),
+    valueEncrypted: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.ownerId, t.appName, t.key)],
+)
