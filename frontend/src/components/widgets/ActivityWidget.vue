@@ -58,7 +58,7 @@ const rows = computed(() =>
   padding: 0 0 var(--hg-space-2);
 }
 .hg-activity-empty {
-  padding: 0 var(--hg-space-4) var(--hg-space-4);
+  padding: 0 var(--hg-widget-inset, var(--hg-space-4)) var(--hg-space-4);
   font-size: var(--hg-size-sm);
 }
 .hg-activity-row {
@@ -66,7 +66,7 @@ const rows = computed(() =>
   grid-template-columns: 7.5rem 1fr auto auto;
   gap: var(--hg-space-3);
   align-items: center;
-  padding: var(--hg-space-2) var(--hg-space-4);
+  padding: var(--hg-space-2) var(--hg-widget-inset, var(--hg-space-4));
   color: inherit;
   text-decoration: none;
   font-size: var(--hg-size-sm);
@@ -78,7 +78,10 @@ const rows = computed(() =>
   transition: background-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-activity-row:hover {
-  background: var(--hg-raised);
+  background: color-mix(in srgb, var(--hg-raised) 70%, transparent);
+}
+.hg-activity li + li .hg-activity-row {
+  border-top: 1px solid color-mix(in srgb, var(--hg-glass-edge) 70%, transparent);
 }
 .hg-activity-main {
   min-width: 0;

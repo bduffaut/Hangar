@@ -43,7 +43,7 @@ onMounted(async () => {
 
 <template>
   <main class="hg-callback">
-    <div class="hg-callback-card">
+    <div class="hg-callback-card hg-glass">
       <BrandMark :size="34" />
       <template v-if="error">
         <BaseMessage tone="error">{{ error }}</BaseMessage>
@@ -66,10 +66,13 @@ onMounted(async () => {
   place-items: center;
   padding: var(--hg-space-4);
 }
+/* A single pane of instrument glass over the chart, the course line along its top. */
 .hg-callback-card {
-  width: min(24rem, 100%);
+  width: min(26rem, 100%);
   display: grid;
   gap: var(--hg-space-4);
+  padding: var(--hg-space-6) var(--hg-space-5);
+  border-top: 2px solid var(--hg-accent);
 }
 .hg-callback-working {
   display: flex;

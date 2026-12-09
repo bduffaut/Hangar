@@ -42,6 +42,11 @@ export interface DashboardWidget {
   size: WidgetSize
   /** Grow and shrink with the content instead of a fixed height, like a list. */
   sizeToContent?: boolean
+  /**
+   * `glass` (the default) puts the widget on a pane of instrument glass; `bare` sets it straight
+   * on the chart, for secondary readings that need no surface.
+   */
+  surface?: 'glass' | 'bare'
   /** Shows readings of the whole server, which only admins receive. */
   adminOnly?: boolean
 }

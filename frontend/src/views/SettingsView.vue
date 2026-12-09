@@ -168,9 +168,14 @@ const saveTunnel = (token: string | null) =>
         <span>{{ settingsCopy.sections[key].description }}</span>
       </RouterLink>
     </nav>
-    <div class="hg-settings-page">
+    <div :key="section" class="hg-settings-page" :class="`is-${section}`">
+      <header class="hg-settings-head">
+        <h2>{{ settingsCopy.sections[section].label }}</h2>
+        <p class="hg-muted">{{ settingsCopy.sections[section].description }}</p>
+      </header>
       <HgPanel
         v-if="section === 'network'"
+        class="hg-settings-private"
         :title="privateCopy.title"
         :description="privateCopy.description"
       >
@@ -212,18 +217,22 @@ const saveTunnel = (token: string | null) =>
           </div>
         </form>
       </HgPanel>
-      <PortsPanel v-if="section === 'network'" />
+      <PortsPanel v-if="section === 'network'" class="hg-settings-wide" />
 
-      <HgPanel
-        v-if="section === 'public'"
-        id="public-access"
-        title="Public access"
-        description="Optional. Put apps on your own domains through a Cloudflare Tunnel: no open ports, and your home address stays hidden."
-      >
+      <HgPanel v-if="section === 'public'" id="public-access">
         <div class="hg-public">
-          <section class="hg-public-step" aria-labelledby="pa-tunnel">
+          <p class="hg-muted hg-note">
+            Optional. Put apps on your own domains through a Cloudflare Tunnel: no open ports, and
+            your home address stays hidden.
+          </p>
+          <section
+            class="hg-public-step"
+            :class="{ 'is-done': settings.tunnelConfigured }"
+            aria-labelledby="pa-tunnel"
+          >
+            <span class="hg-public-mark" aria-hidden="true">1</span>
             <h3 id="pa-tunnel">
-              1. Connect a tunnel
+              Connect a tunnel
               <span class="hg-pill" :class="settings.tunnelConfigured ? 'is-on' : 'is-off'">{{
                 settings.tunnelConfigured ? 'Connected' : 'Not set up'
               }}</span>
@@ -266,8 +275,13 @@ const saveTunnel = (token: string | null) =>
             </div>
           </section>
 
-          <section class="hg-public-step" aria-labelledby="pa-domains">
-            <h3 id="pa-domains">2. Add your domains</h3>
+          <section
+            class="hg-public-step"
+            :class="{ 'is-done': settings.publicDomains.length > 0 }"
+            aria-labelledby="pa-domains"
+          >
+            <span class="hg-public-mark" aria-hidden="true">2</span>
+            <h3 id="pa-domains">Add your domains</h3>
             <p class="hg-muted hg-note">
               Any domain on your Cloudflare account. The default is suggested for new projects; each
               project chooses its own addresses on any of them.
@@ -353,7 +367,8 @@ const saveTunnel = (token: string | null) =>
           </section>
 
           <section class="hg-public-step" aria-labelledby="pa-options">
-            <h3 id="pa-options">3. Options</h3>
+            <span class="hg-public-mark" aria-hidden="true">3</span>
+            <h3 id="pa-options">Options</h3>
             <p v-if="defaultDomain" class="hg-muted hg-note">
               GitHub webhooks arrive at <code>hooks.{{ defaultDomain }}</code
               >, so pushes deploy instantly instead of within a minute.
@@ -408,7 +423,7 @@ const saveTunnel = (token: string | null) =>
   display: grid;
   grid-template-columns: 15rem minmax(0, 1fr);
   align-items: start;
-  gap: var(--hg-space-6);
+  gap: var(--hg-space-6) clamp(var(--hg-space-5), 3vw, var(--hg-space-7));
 }
 .hg-settings-nav {
   position: sticky;
@@ -422,7 +437,11 @@ const saveTunnel = (token: string | null) =>
   padding: var(--hg-space-3) var(--hg-space-4);
   color: var(--hg-ink-muted);
   text-decoration: none;
-  border-left: 2px solid var(--hg-line);
+  border-left: 2px solid var(--hg-glass-edge);
+  border-radius: 0 var(--hg-radius-sm) var(--hg-radius-sm) 0;
+  transition:
+    background-color var(--hg-motion-fast) var(--hg-motion-easing),
+    border-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-settings-nav a strong {
   font-size: var(--hg-size-sm);
@@ -432,17 +451,67 @@ const saveTunnel = (token: string | null) =>
   font-size: var(--hg-size-xs);
 }
 .hg-settings-nav a:hover {
-  background: color-mix(in srgb, var(--hg-panel) 60%, transparent);
+  background: color-mix(in srgb, var(--hg-panel) 55%, transparent);
+  border-left-color: var(--hg-ink-muted);
 }
 .hg-settings-nav a.is-active {
   border-left-color: var(--hg-accent);
-  background: var(--hg-panel);
+  background: var(--hg-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
-.hg-settings-page,
 .hg-settings-loading {
   display: grid;
   gap: var(--hg-space-5);
   max-width: 50rem;
+}
+/*
+ * Each section is its own page, composed for what it holds: Network puts the two addresses side
+ * by side over the ports; System pairs the machine with its commands; the step-by-step ones read
+ * down a single column.
+ */
+.hg-settings-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--hg-space-5);
+  animation: hg-section-in 320ms var(--hg-motion-easing) both;
+}
+@keyframes hg-section-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+.hg-settings-head {
+  display: grid;
+  gap: var(--hg-space-1);
+  padding-bottom: var(--hg-space-2);
+}
+.hg-settings-head h2 {
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-xxl);
+  line-height: var(--hg-lh-display);
+  letter-spacing: -0.01em;
+}
+.hg-settings-page.is-network,
+.hg-settings-page.is-system {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.hg-settings-head,
+.hg-settings-wide {
+  grid-column: 1 / -1;
+}
+.hg-settings-page.is-public,
+.hg-settings-page.is-visitors {
+  max-width: 60rem;
+}
+@media (max-width: 80rem) {
+  .hg-settings-page.is-network,
+  .hg-settings-page.is-system {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 52rem) {
   .hg-settings-layout {
@@ -452,12 +521,24 @@ const saveTunnel = (token: string | null) =>
   .hg-settings-nav {
     position: static;
     grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    grid-auto-columns: max-content;
     overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--hg-space-4));
+    padding-inline: var(--hg-space-4);
+    border-bottom: 1px solid var(--hg-glass-edge);
   }
   .hg-settings-nav a {
     border-left: 0;
-    border-bottom: 2px solid var(--hg-line);
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    min-height: 2.75rem;
+    align-content: center;
+  }
+  .hg-settings-nav a.is-active {
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .hg-settings-nav a span {
     display: none;
@@ -500,13 +581,51 @@ const saveTunnel = (token: string | null) =>
 .hg-switch-help {
   font-size: var(--hg-size-sm);
 }
+/* The three steps read as a route: numbered waypoints joined by a line, flown ones in magenta. */
 .hg-public {
   display: grid;
   gap: var(--hg-space-6);
 }
 .hg-public-step {
+  --mark: var(--hg-glass-edge);
+  position: relative;
   display: grid;
   gap: var(--hg-space-3);
+  padding-left: 2.75rem;
+}
+.hg-public-step.is-done {
+  --mark: var(--hg-accent);
+}
+.hg-public-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 0.875rem;
+  top: 2.1rem;
+  bottom: calc(-1 * var(--hg-space-6) + 0.35rem);
+  width: 2px;
+  background: var(--mark);
+  opacity: 0.8;
+}
+.hg-public-mark {
+  position: absolute;
+  left: 0;
+  top: -0.2rem;
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border: 2px solid var(--mark);
+  border-radius: 50%;
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink);
+  background: var(--hg-panel);
+}
+.is-done .hg-public-mark {
+  background: var(--hg-accent-fill);
+  border-color: var(--hg-accent-fill);
+  color: var(--hg-on-accent);
 }
 .hg-public-step h3 {
   display: flex;

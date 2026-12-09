@@ -4,6 +4,7 @@ import {
   errorCopy,
   MEMORY_LIMIT_MAX_MB,
   MEMORY_LIMIT_MIN_MB,
+  flightPlanCopy,
   navCopy,
   parseDotenv,
   parseWholeNumber,
@@ -127,6 +128,15 @@ watch(
   { immediate: true },
 )
 
+const plan = computed(() => ({
+  repo: repoUrl.value.trim()
+    ? repoUrl.value
+        .trim()
+        .replace(/^https?:\/\/(www\.)?github\.com\//, '')
+        .replace(/\.git$/, '')
+    : null,
+}))
+
 const address = computed(() =>
   settings.value?.lanDomain && name.value
     ? `http://${appHostname(name.value, settings.value.lanDomain)}`
@@ -213,226 +223,301 @@ async function create() {
     subtitle="Connect a repository. Hangar builds the latest commit and gives it its own address."
   />
 
-  <form class="hg-new" @submit.prevent="create">
-    <HgPanel title="Repository">
-      <div class="hg-new-fields">
-        <BaseField
-          v-if="settings?.githubConnected"
-          label="Pick from GitHub"
-          for="new-repo-pick"
-          help="Or paste any repository address below."
-        >
-          <BaseSelect
-            id="new-repo-pick"
-            v-model="selectedRepo"
-            :options="repoOptions"
-            :loading="loadingRepos"
-            filter
-            placeholder="Search your repositories"
-          />
-        </BaseField>
-        <BaseField
-          label="Repository address"
-          for="new-repo"
-          help="The HTTPS address, like https://github.com/you/app."
-        >
-          <BaseInput
-            id="new-repo"
-            v-model="repoUrl"
-            type="url"
-            placeholder="https://github.com/you/app"
-            mono
-          />
-        </BaseField>
-        <BaseField
-          label="Branch"
-          for="new-branch"
-          help="Leave empty to use the repository's default branch."
-        >
-          <BaseSelect
-            v-if="branchOptions.length"
-            id="new-branch"
-            v-model="branch"
-            :options="branchOptions"
-            filter
-          />
-          <BaseInput v-else id="new-branch" v-model="branch" placeholder="main" mono />
-        </BaseField>
-      </div>
-    </HgPanel>
-
-    <HgPanel
-      title="Name and addresses"
-      description="Where people will find the app. Every project gets a network address; public addresses go through your Cloudflare Tunnel."
-    >
-      <div class="hg-new-fields">
-        <BaseField
-          label="Project name"
-          for="new-name"
-          help="Lowercase letters, digits, and dashes. It names the app's addresses."
-        >
-          <BaseInput id="new-name" v-model="name" mono @input="nameTouched = true" />
-        </BaseField>
-        <div class="hg-new-where">
-          <h3 class="hg-new-where-title">On your network</h3>
-          <p v-if="address" class="hg-new-address">
-            <code>{{ address }}</code>
-            <span class="hg-muted">Always on, for devices on your network.</span>
-          </p>
-          <p v-else class="hg-muted hg-new-address">Enter a name to see the address.</p>
-        </div>
-        <div class="hg-new-where">
-          <h3 class="hg-new-where-title">On the internet</h3>
-          <template v-if="domains.length">
-            <AddressEditor
-              ref="addressEditor"
-              v-model="hostnames"
-              :domains="domains"
-              :suggested-name="name"
-              id-prefix="new-address"
+  <div class="hg-new-layout">
+    <form class="hg-new" @submit.prevent="create">
+      <HgPanel title="Repository">
+        <div class="hg-new-fields">
+          <BaseField
+            v-if="settings?.githubConnected"
+            label="Pick from GitHub"
+            for="new-repo-pick"
+            help="Or paste any repository address below."
+          >
+            <BaseSelect
+              id="new-repo-pick"
+              v-model="selectedRepo"
+              :options="repoOptions"
+              :loading="loadingRepos"
+              filter
+              placeholder="Search your repositories"
             />
-            <p class="hg-muted hg-new-hint">
-              Suggested: the project name on your default domain. Leave the name empty to use the
-              domain itself, choose another of your domains, add more, or remove them all to keep
-              the app on your network.
-            </p>
-          </template>
-          <p v-else class="hg-muted hg-new-address">
-            Not set up yet, so the app stays on your network.
-            <RouterLink :to="{ name: 'settings', hash: '#public-access' }"
-              >Set up public access</RouterLink
-            >
-            to put apps on your own domain.
-          </p>
+          </BaseField>
+          <BaseField
+            label="Repository address"
+            for="new-repo"
+            help="The HTTPS address, like https://github.com/you/app."
+          >
+            <BaseInput
+              id="new-repo"
+              v-model="repoUrl"
+              type="url"
+              placeholder="https://github.com/you/app"
+              mono
+            />
+          </BaseField>
+          <BaseField
+            label="Branch"
+            for="new-branch"
+            help="Leave empty to use the repository's default branch."
+          >
+            <BaseSelect
+              v-if="branchOptions.length"
+              id="new-branch"
+              v-model="branch"
+              :options="branchOptions"
+              filter
+            />
+            <BaseInput v-else id="new-branch" v-model="branch" placeholder="main" mono />
+          </BaseField>
         </div>
-      </div>
-    </HgPanel>
+      </HgPanel>
 
-    <HgPanel
-      title="Build and run"
-      description="These defaults suit most apps. Show options to change them."
-    >
-      <template #actions>
-        <BaseButton
-          size="sm"
-          variant="ghost"
-          :label="advanced ? 'Hide options' : 'Show options'"
-          @click="advanced = !advanced"
-        />
-      </template>
-      <div v-if="advanced" class="hg-new-fields hg-new-grid">
-        <BaseField
-          label="Root directory"
-          for="new-root"
-          help="For a monorepo: the folder holding the app, like apps/web."
-        >
-          <BaseInput id="new-root" v-model="rootDir" placeholder="(repository root)" mono />
-        </BaseField>
-        <BaseField
-          label="Port"
-          for="new-port"
-          :error="portError"
-          help="Leave empty to detect it, falling back to 3000."
-        >
-          <BaseInput
-            id="new-port"
-            v-model="port"
-            :invalid="!!portError"
-            inputmode="numeric"
-            placeholder="auto"
-            mono
-          />
-        </BaseField>
-        <BaseField label="Memory limit (MB)" for="new-memory" :error="memoryError">
-          <BaseInput
-            id="new-memory"
-            v-model="memory"
-            :invalid="!!memoryError"
-            inputmode="numeric"
-            mono
-          />
-        </BaseField>
-        <BaseField
-          label="New commits"
-          for="new-trigger"
-          :help="triggerModeCopy[triggerMode].meaning"
-        >
-          <BaseSelect id="new-trigger" v-model="triggerMode" :options="triggerOptions" />
-        </BaseField>
-      </div>
-      <dl v-else class="hg-new-defaults">
-        <div>
-          <dt>Root directory</dt>
-          <dd>{{ rootDir.trim() || 'Repository root' }}</dd>
-        </div>
-        <div>
-          <dt>Port</dt>
-          <dd>{{ portValue ?? 'Detected (3000 if unsure)' }}</dd>
-        </div>
-        <div>
-          <dt>Memory limit</dt>
-          <dd>{{ memory }} MB</dd>
-        </div>
-        <div>
-          <dt>New commits</dt>
-          <dd>{{ triggerModeCopy[triggerMode].label }}</dd>
-        </div>
-      </dl>
-    </HgPanel>
-
-    <HgPanel
-      title="Environment variables"
-      description="Optional. Settings your app reads, like API keys. Encrypted, and available from the first build."
-    >
-      <BaseField
-        label="Variables"
-        for="new-env"
-        :error="envError"
-        :help="
-          envCount
-            ? `${envCount} ${envCount === 1 ? 'variable' : 'variables'} ready.`
-            : 'One KEY=value per line. You can paste a .env file.'
-        "
+      <HgPanel
+        title="Name and addresses"
+        description="Where people will find the app. Every project gets a network address; public addresses go through your Cloudflare Tunnel."
       >
-        <BaseTextarea
-          id="new-env"
-          v-model="envText"
-          :rows="3"
-          mono
-          placeholder="DATABASE_URL=postgres://…"
-        />
-      </BaseField>
-    </HgPanel>
+        <div class="hg-new-fields">
+          <BaseField
+            label="Project name"
+            for="new-name"
+            help="Lowercase letters, digits, and dashes. It names the app's addresses."
+          >
+            <BaseInput id="new-name" v-model="name" mono @input="nameTouched = true" />
+          </BaseField>
+          <div class="hg-new-where">
+            <h3 class="hg-new-where-title">On your network</h3>
+            <p v-if="address" class="hg-new-address">
+              <code>{{ address }}</code>
+              <span class="hg-muted">Always on, for devices on your network.</span>
+            </p>
+            <p v-else class="hg-muted hg-new-address">Enter a name to see the address.</p>
+          </div>
+          <div class="hg-new-where">
+            <h3 class="hg-new-where-title">On the internet</h3>
+            <template v-if="domains.length">
+              <AddressEditor
+                ref="addressEditor"
+                v-model="hostnames"
+                :domains="domains"
+                :suggested-name="name"
+                id-prefix="new-address"
+              />
+              <p class="hg-muted hg-new-hint">
+                Suggested: the project name on your default domain. Leave the name empty to use the
+                domain itself, choose another of your domains, add more, or remove them all to keep
+                the app on your network.
+              </p>
+            </template>
+            <p v-else class="hg-muted hg-new-address">
+              Not set up yet, so the app stays on your network.
+              <RouterLink :to="{ name: 'settings', hash: '#public-access' }"
+                >Set up public access</RouterLink
+              >
+              to put apps on your own domain.
+            </p>
+          </div>
+        </div>
+      </HgPanel>
 
-    <BaseMessage v-if="error" tone="error">{{ error }}</BaseMessage>
-    <div class="hg-new-switch">
-      <BaseSwitch id="new-deploy" v-model="deployNow" />
-      <label for="new-deploy">
-        Deploy right away
-        <span class="hg-muted">Off: create the project now and deploy it later from its page.</span>
-      </label>
-    </div>
-    <div class="hg-new-actions">
-      <BaseButton
-        type="submit"
-        variant="primary"
-        :icon="deployNow ? 'rocket' : 'plus'"
-        :label="deployNow ? 'Create and deploy' : 'Create project'"
-        :loading="busy"
-        :disabled="blocked"
-      />
-      <RouterLink v-slot="{ navigate }" :to="{ name: 'home' }" custom>
-        <BaseButton variant="ghost" label="Cancel" @click="navigate" />
-      </RouterLink>
-    </div>
-  </form>
+      <HgPanel
+        title="Build and run"
+        description="These defaults suit most apps. Show options to change them."
+      >
+        <template #actions>
+          <BaseButton
+            size="sm"
+            variant="ghost"
+            :label="advanced ? 'Hide options' : 'Show options'"
+            @click="advanced = !advanced"
+          />
+        </template>
+        <div v-if="advanced" class="hg-new-fields hg-new-grid">
+          <BaseField
+            label="Root directory"
+            for="new-root"
+            help="For a monorepo: the folder holding the app, like apps/web."
+          >
+            <BaseInput id="new-root" v-model="rootDir" placeholder="(repository root)" mono />
+          </BaseField>
+          <BaseField
+            label="Port"
+            for="new-port"
+            :error="portError"
+            help="Leave empty to detect it, falling back to 3000."
+          >
+            <BaseInput
+              id="new-port"
+              v-model="port"
+              :invalid="!!portError"
+              inputmode="numeric"
+              placeholder="auto"
+              mono
+            />
+          </BaseField>
+          <BaseField label="Memory limit (MB)" for="new-memory" :error="memoryError">
+            <BaseInput
+              id="new-memory"
+              v-model="memory"
+              :invalid="!!memoryError"
+              inputmode="numeric"
+              mono
+            />
+          </BaseField>
+          <BaseField
+            label="New commits"
+            for="new-trigger"
+            :help="triggerModeCopy[triggerMode].meaning"
+          >
+            <BaseSelect id="new-trigger" v-model="triggerMode" :options="triggerOptions" />
+          </BaseField>
+        </div>
+        <dl v-else class="hg-new-defaults">
+          <div>
+            <dt>Root directory</dt>
+            <dd>{{ rootDir.trim() || 'Repository root' }}</dd>
+          </div>
+          <div>
+            <dt>Port</dt>
+            <dd>{{ portValue ?? 'Detected (3000 if unsure)' }}</dd>
+          </div>
+          <div>
+            <dt>Memory limit</dt>
+            <dd>{{ memory }} MB</dd>
+          </div>
+          <div>
+            <dt>New commits</dt>
+            <dd>{{ triggerModeCopy[triggerMode].label }}</dd>
+          </div>
+        </dl>
+      </HgPanel>
+
+      <HgPanel
+        title="Environment variables"
+        description="Optional. Settings your app reads, like API keys. Encrypted, and available from the first build."
+      >
+        <BaseField
+          label="Variables"
+          for="new-env"
+          :error="envError"
+          :help="
+            envCount
+              ? `${envCount} ${envCount === 1 ? 'variable' : 'variables'} ready.`
+              : 'One KEY=value per line. You can paste a .env file.'
+          "
+        >
+          <BaseTextarea
+            id="new-env"
+            v-model="envText"
+            :rows="3"
+            mono
+            placeholder="DATABASE_URL=postgres://…"
+          />
+        </BaseField>
+      </HgPanel>
+
+      <BaseMessage v-if="error" tone="error">{{ error }}</BaseMessage>
+      <div class="hg-new-switch">
+        <BaseSwitch id="new-deploy" v-model="deployNow" />
+        <label for="new-deploy">
+          Deploy right away
+          <span class="hg-muted"
+            >Off: create the project now and deploy it later from its page.</span
+          >
+        </label>
+      </div>
+      <div class="hg-new-actions">
+        <BaseButton
+          type="submit"
+          variant="primary"
+          :icon="deployNow ? 'rocket' : 'plus'"
+          :label="deployNow ? 'Create and deploy' : 'Create project'"
+          :loading="busy"
+          :disabled="blocked"
+        />
+        <RouterLink v-slot="{ navigate }" :to="{ name: 'home' }" custom>
+          <BaseButton variant="ghost" label="Cancel" @click="navigate" />
+        </RouterLink>
+      </div>
+    </form>
+
+    <aside class="hg-new-plan" :aria-label="flightPlanCopy.title">
+      <HgPanel :title="flightPlanCopy.title" :description="flightPlanCopy.description">
+        <dl class="hg-readout">
+          <dt>{{ flightPlanCopy.repository }}</dt>
+          <dd :class="{ 'hg-muted': !plan.repo }">{{ plan.repo ?? flightPlanCopy.notYet }}</dd>
+          <dt>{{ flightPlanCopy.branch }}</dt>
+          <dd :class="{ 'hg-muted': !branch }">{{ branch || flightPlanCopy.defaultBranch }}</dd>
+          <dt>{{ flightPlanCopy.name }}</dt>
+          <dd :class="{ 'hg-muted': !name }">{{ name || flightPlanCopy.notYet }}</dd>
+          <dt>{{ flightPlanCopy.network }}</dt>
+          <dd>
+            <code v-if="address">{{ address.replace(/^https?:\/\//, '') }}</code
+            ><span v-else class="hg-muted">{{ flightPlanCopy.notYet }}</span>
+          </dd>
+          <dt>{{ flightPlanCopy.internet }}</dt>
+          <dd>
+            <template v-if="hostnames.length">
+              <code v-for="host in hostnames" :key="host" class="hg-new-plan-host">{{ host }}</code>
+            </template>
+            <span v-else class="hg-muted">{{ flightPlanCopy.networkOnly }}</span>
+          </dd>
+          <dt>{{ flightPlanCopy.variables }}</dt>
+          <dd :class="{ 'hg-muted': envCount === 0 }">{{ envCount || flightPlanCopy.none }}</dd>
+        </dl>
+        <p class="hg-new-plan-go" :class="{ 'is-go': deployNow }">
+          {{ deployNow ? flightPlanCopy.deploys : flightPlanCopy.waits }}
+        </p>
+      </HgPanel>
+    </aside>
+  </div>
 </template>
 
 <style scoped>
+/* The form on the left; beside it, the flight plan it adds up to, kept in view while you fill. */
+.hg-new-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 48rem) minmax(17rem, 24rem);
+  align-items: start;
+  gap: var(--hg-space-6) clamp(var(--hg-space-5), 3vw, var(--hg-space-7));
+}
 .hg-new {
   display: grid;
   gap: var(--hg-space-5);
-  max-width: 48rem;
+  min-width: 0;
+}
+.hg-new-plan {
+  position: sticky;
+  top: var(--hg-space-6);
+}
+.hg-new-plan :deep(.hg-glass) {
+  border-top: 2px solid var(--hg-accent);
+}
+.hg-new-plan .hg-readout > dd {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.hg-new-plan code {
+  font-size: var(--hg-size-xs);
+  overflow-wrap: anywhere;
+}
+.hg-new-plan-go {
+  margin-top: var(--hg-space-4);
+  padding-top: var(--hg-space-3);
+  border-top: 1px solid var(--hg-glass-edge);
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+}
+.hg-new-plan-go.is-go {
+  color: var(--hg-ink);
+}
+@media (max-width: 72rem) {
+  .hg-new-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hg-new-plan {
+    position: static;
+  }
 }
 .hg-new-fields {
   display: grid;
