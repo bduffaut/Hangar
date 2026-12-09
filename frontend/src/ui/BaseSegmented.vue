@@ -23,7 +23,7 @@ defineProps<{ options: { label: string; value: T }[]; label: string }>()
 .p-selectbutton {
   padding: 2px;
   gap: 2px;
-  background: var(--hg-canvas);
+  background: color-mix(in srgb, var(--hg-canvas) 60%, transparent);
   border: 1px solid var(--hg-line);
   border-radius: var(--hg-radius-md);
 }

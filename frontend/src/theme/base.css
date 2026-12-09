@@ -1,6 +1,8 @@
 /* Global base styles. Every value comes from the theme variables (theme/tokens.ts). */
 @import '@fontsource/b612/latin-400.css';
 @import '@fontsource/b612/latin-700.css';
+@import '@fontsource/barlow-semi-condensed/latin-600.css';
+@import '@fontsource/barlow-semi-condensed/latin-700.css';
 @import '@fontsource-variable/jetbrains-mono/index.css';
 
 *,
@@ -28,10 +30,12 @@ textarea {
   font-family: inherit;
 }
 
+/* Transparent, so the living chart (components/fx) shows through from behind the page. */
 body {
   margin: 0;
   min-height: 100dvh;
   font-size: var(--hg-size-base);
+  background: transparent;
 }
 
 h1,
@@ -45,8 +49,13 @@ h4 {
   text-wrap: balance;
 }
 
+/* Page titles are set in the display face, like the signs in an airport. */
 h1 {
-  font-size: var(--hg-size-xxl);
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: clamp(var(--hg-size-xxl), 1.4rem + 2vw, var(--hg-size-xxxl));
+  line-height: var(--hg-lh-display);
+  letter-spacing: -0.01em;
 }
 h2 {
   font-size: var(--hg-size-xl);
@@ -146,27 +155,6 @@ pre {
 }
 
 /*
- * The chart's graticule: a faint grid behind every page, like the lat/long lines of an
- * aeronautical chart. Fixed, so it does not crawl while scrolling.
- */
-body {
-  background-color: var(--hg-canvas);
-  background-image:
-    radial-gradient(
-      ellipse 80% 60% at 50% -10%,
-      color-mix(in srgb, var(--hg-accent) 7%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(color-mix(in srgb, var(--hg-line) 38%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--hg-line) 38%, transparent) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    48px 48px,
-    48px 48px;
-  background-attachment: fixed;
-}
-
-/*
  * The notch: one clipped corner, top right, like the tab of a chart folder. It marks the
  * primary surfaces (panels, instruments, primary buttons); everything else stays square.
  */
@@ -231,11 +219,241 @@ body {
   border-bottom: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+/*
+ * Display type: page titles, hero lines, big readings. The type is the treatment: large, tight,
+ * no accent words. Add `.is-hero` for the public site's hero line.
+ */
+.hg-display {
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-xxxl);
+  line-height: var(--hg-lh-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.hg-display.is-hero {
+  font-size: clamp(var(--hg-size-xxxl), 1.5rem + 4vw, var(--hg-size-hero));
+  font-weight: var(--hg-weight-bold);
+}
+/* A big reading on an instrument: a number in the display face. */
+.hg-reading {
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-xl);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Instrument glass: a translucent surface floating over the chart, blurred behind, with a hairline
+ * and four small corner ticks like the frame of a cockpit display. Reserved for instruments that
+ * need a surface; secondary readings sit straight on the chart. `.is-solid` drops the blur for
+ * surfaces that scroll a lot (long tables) or sit over other glass.
+ */
+.hg-glass {
+  --hg-tick: 7px;
+  --hg-tick-color: color-mix(in srgb, var(--hg-ink-muted) 75%, transparent);
+  position: relative;
+  background: var(--hg-glass);
+  border: 1px solid var(--hg-glass-edge);
+  border-radius: var(--hg-radius-sm);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 1px 0 0 color-mix(in srgb, var(--hg-ink) 4%, transparent) inset;
+}
+.hg-glass::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(var(--hg-tick-color) 0 0) top left / var(--hg-tick) 1px no-repeat,
+    linear-gradient(var(--hg-tick-color) 0 0) top left / 1px var(--hg-tick) no-repeat,
+    linear-gradient(var(--hg-tick-color) 0 0) top right / var(--hg-tick) 1px no-repeat,
+    linear-gradient(var(--hg-tick-color) 0 0) top right / 1px var(--hg-tick) no-repeat,
+    linear-gradient(var(--hg-tick-color) 0 0) bottom left / var(--hg-tick) 1px no-repeat,
+    linear-gradient(var(--hg-tick-color) 0 0) bottom left / 1px var(--hg-tick) no-repeat,
+    linear-gradient(var(--hg-tick-color) 0 0) bottom right / var(--hg-tick) 1px no-repeat,
+    linear-gradient(var(--hg-tick-color) 0 0) bottom right / 1px var(--hg-tick) no-repeat;
+}
+.hg-glass.is-solid {
+  background: var(--hg-panel);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Without blur, translucent glass would let the chart compete with the text: go solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .hg-glass {
+    background: var(--hg-panel);
+  }
+}
+
+/*
+ * The component library, restyled as chart instruments. In the `hangar` layer: above the
+ * library's own styles, below any component's scoped styles.
+ */
+@layer hangar {
+  .p-button {
+    min-height: 2.5rem;
+    padding-inline: 1rem;
+    letter-spacing: 0.01em;
+  }
+  .p-button.p-button-sm {
+    min-height: 2rem;
+    padding-inline: 0.75rem;
+    font-size: var(--hg-size-sm);
+  }
+  .p-button.p-button-icon-only {
+    min-width: 2.5rem;
+    padding-inline: 0;
+  }
+  .p-button.p-button-icon-only.p-button-sm {
+    min-width: 2rem;
+  }
+  /* The primary action carries the magenta line, with a faint halo of it. */
+  .p-button:not(.p-button-secondary, .p-button-text, .p-button-danger, .p-button-outlined) {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 0 0 1px color-mix(in srgb, var(--hg-accent) 30%, transparent);
+  }
+  .p-button:not(
+      .p-button-secondary,
+      .p-button-text,
+      .p-button-danger,
+      .p-button-outlined,
+      :disabled
+    ):hover {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      0 0 0 1px color-mix(in srgb, var(--hg-accent) 50%, transparent),
+      0 0 20px -6px var(--hg-accent);
+  }
+  .p-button.p-button-secondary:not(.p-button-text) {
+    background: color-mix(in srgb, var(--hg-raised) 70%, transparent);
+    border-color: var(--hg-glass-edge);
+    color: var(--hg-ink);
+  }
+  .p-button.p-button-secondary:not(.p-button-text, :disabled):hover {
+    background: var(--hg-raised);
+    border-color: color-mix(in srgb, var(--hg-ink-muted) 55%, transparent);
+    color: var(--hg-ink);
+  }
+  @media (pointer: coarse) {
+    .p-button,
+    .p-button.p-button-sm {
+      min-height: 2.75rem;
+    }
+    .p-button.p-button-icon-only,
+    .p-button.p-button-icon-only.p-button-sm {
+      min-width: 2.75rem;
+    }
+  }
+
+  /* Inputs: recessed into the glass, a magenta edge when focused. */
+  .p-inputtext,
+  .p-select,
+  .p-textarea,
+  .p-password-input {
+    background: color-mix(in srgb, var(--hg-canvas) 55%, transparent);
+    border-color: var(--hg-line);
+  }
+  .p-inputtext:enabled:focus,
+  .p-select.p-focus,
+  .p-textarea:focus {
+    border-color: var(--hg-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--hg-accent) 16%, transparent);
+  }
+  @media (pointer: coarse) {
+    .p-inputtext,
+    .p-select {
+      min-height: 2.75rem;
+    }
+  }
+
+  /* Dialogs are glass over a dimmed, slightly blurred chart. */
+  .p-dialog-mask {
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+  .p-dialog {
+    background: color-mix(in srgb, var(--hg-panel) 92%, transparent);
+    border: 1px solid var(--hg-glass-edge);
+    border-top: 2px solid var(--hg-accent);
+    border-radius: var(--hg-radius-sm);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.55);
+  }
+  .p-dialog-title {
+    font-family: var(--hg-display);
+    font-weight: var(--hg-weight-semibold);
+    font-size: var(--hg-size-xl);
+    line-height: var(--hg-lh-display);
+    letter-spacing: -0.01em;
+  }
+
+  /* Toasts: glass with a rule in their tone on the left. */
+  .p-toast .p-toast-message {
+    --tone: var(--hg-link);
+    background: var(--hg-glass);
+    color: var(--hg-ink);
+    border: 1px solid var(--hg-glass-edge);
+    border-left: 3px solid var(--tone);
+    border-radius: var(--hg-radius-sm);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    backdrop-filter: blur(16px) saturate(1.2);
+    box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.5);
+  }
+  .p-toast .p-toast-message-success {
+    --tone: var(--hg-status-ready);
+  }
+  .p-toast .p-toast-message-warn {
+    --tone: var(--hg-caution);
+  }
+  .p-toast .p-toast-message-error {
+    --tone: var(--hg-danger);
+  }
+  .p-toast .p-toast-message-icon {
+    color: var(--tone);
+  }
+  .p-toast .p-toast-summary {
+    font-weight: var(--hg-weight-bold);
+    color: var(--hg-ink);
+  }
+  .p-toast .p-toast-detail {
+    color: var(--hg-ink-muted);
+  }
+  .p-toast .p-toast-close-button {
+    color: var(--hg-ink-muted);
+  }
+
+  /* Menus and pickers float above everything: solid, so they read over any glass. */
+  .p-select-overlay,
+  .p-popover,
+  .p-menu,
+  .p-confirmpopup {
+    border-color: var(--hg-glass-edge);
+    border-radius: var(--hg-radius-sm);
+    box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.55);
+  }
+
+  /* Switches: a recessed track; magenta when on, like an engaged mode. */
+  .p-toggleswitch .p-toggleswitch-slider {
+    background: color-mix(in srgb, var(--hg-canvas) 55%, var(--hg-raised));
+    border: 1px solid var(--hg-line);
+  }
+  .p-toggleswitch.p-toggleswitch-checked .p-toggleswitch-slider {
+    background: var(--hg-accent-fill);
+    border-color: var(--hg-accent-fill);
+  }
+
+  .p-tooltip .p-tooltip-text {
+    background: var(--hg-raised);
+    color: var(--hg-ink);
+    border: 1px solid var(--hg-glass-edge);
+    border-radius: var(--hg-radius-sm);
+    font-size: var(--hg-size-xs);
+    padding: 0.35rem 0.55rem;
   }
 }

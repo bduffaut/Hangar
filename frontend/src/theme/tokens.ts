@@ -34,6 +34,13 @@ export interface Palette {
   danger: string
   /** Dims the page behind dialogs and the guided tour. */
   scrim: string
+  /**
+   * Instrument glass: the panel color, translucent, laid over the living chart and blurred
+   * (`.hg-glass`). Opaque enough that text on it keeps AA contrast over the busiest chart area.
+   */
+  glass: string
+  /** The hairline around glass, a touch brighter than `line` so the edge reads over the chart. */
+  glassEdge: string
 }
 
 /**
@@ -43,21 +50,23 @@ export interface Palette {
  */
 export const palettes: Record<ColorScheme, Palette> = {
   dark: {
-    canvas: '#0E1A2B',
-    panel: '#13223A',
-    raised: '#1A2D48',
-    line: '#263C5A',
-    ink: '#E9EFF6',
-    inkMuted: '#93A6BE',
+    canvas: '#08131F',
+    panel: '#0F1E30',
+    raised: '#172A42',
+    line: '#22384F',
+    ink: '#E8EEF5',
+    inkMuted: '#8FA3BA',
     accent: '#F062C0',
     accentFill: '#C0338F',
     onAccent: '#FFFFFF',
     link: '#7DB8F7',
-    caution: '#F2B33D',
-    console: '#0A1422',
+    caution: '#F5B841',
+    console: '#07111C',
     consoleInk: '#D5DEE9',
     danger: '#FF6B6B',
-    scrim: 'rgba(5, 10, 18, 0.7)',
+    scrim: 'rgba(3, 8, 15, 0.72)',
+    glass: 'rgba(15, 30, 48, 0.78)',
+    glassEdge: 'rgba(143, 163, 186, 0.22)',
   },
   light: {
     canvas: '#EEF2F6',
@@ -75,6 +84,8 @@ export const palettes: Record<ColorScheme, Palette> = {
     consoleInk: '#D5DEE9',
     danger: '#C42B2B',
     scrim: 'rgba(14, 26, 43, 0.5)',
+    glass: 'rgba(255, 255, 255, 0.84)',
+    glassEdge: 'rgba(78, 96, 121, 0.24)',
   },
 }
 
@@ -124,12 +135,59 @@ export const terminal = {
   accent: '#F062C0',
 } as const
 
+/**
+ * The living chart behind the app (components/fx). Strengths are alphas over the canvas, kept low
+ * so the chart reads as a texture and never competes with text.
+ */
+export const backdrop: Record<
+  ColorScheme,
+  {
+    /** Graticule, terrain contours, and course lines are drawn in this ink. */
+    ink: string
+    /** Waypoint labels. */
+    label: string
+    grid: number
+    gridMajor: number
+    terrain: number
+    terrainIndex: number
+    course: number
+    /** Opacity of the edge fade that settles the chart into the canvas color. */
+    vignette: number
+  }
+> = {
+  dark: {
+    ink: '#7E9CC0',
+    label: '#8FA3BA',
+    grid: 0.07,
+    gridMajor: 0.13,
+    terrain: 0.09,
+    terrainIndex: 0.17,
+    course: 0.32,
+    vignette: 0.85,
+  },
+  light: {
+    ink: '#4E6E96',
+    label: '#4E6079',
+    grid: 0.08,
+    gridMajor: 0.14,
+    terrain: 0.08,
+    terrainIndex: 0.15,
+    course: 0.34,
+    vignette: 0.7,
+  },
+}
+
 export const typography = {
   /**
    * B612, the typeface Airbus designed for cockpit screens, for everything: one family keeps the
    * page quiet and every reading legible at a glance.
    */
   family: '"B612", system-ui, -apple-system, "Segoe UI", sans-serif',
+  /**
+   * Barlow Semi Condensed, the face of airport wayfinding signs, for page titles, hero lines, and
+   * big readings only. Set large and tight (see `.hg-display`).
+   */
+  display: '"Barlow Semi Condensed", "B612", system-ui, sans-serif',
   /** Readings, addresses, statuses. The same face; kept separate so it can change on its own. */
   data: '"B612", system-ui, -apple-system, "Segoe UI", sans-serif',
   /**
@@ -146,13 +204,17 @@ export const typography = {
     lg: '1.3125rem',
     xl: '1.625rem',
     xxl: '2.125rem',
+    /** Display titles. */
+    xxxl: '2.75rem',
+    /** Hero lines on the public site. */
+    hero: '3.75rem',
   },
-  lineHeight: { tight: '1.2', body: '1.55', console: '1.6' },
-  weight: { regular: '400', bold: '700' },
+  lineHeight: { display: '1.05', tight: '1.2', body: '1.55', console: '1.6' },
+  weight: { regular: '400', semibold: '600', bold: '700' },
 } as const
 
-/** Chart linework: nearly square corners everywhere; pills are for status only. */
-export const radius = { sm: '2px', md: '3px', lg: '4px', pill: '999px' } as const
+/** Chart linework: small corners (2-6px) everywhere; pills are for status only. */
+export const radius = { sm: '2px', md: '3px', lg: '4px', xl: '6px', pill: '999px' } as const
 
 export const space = {
   1: '0.25rem',
@@ -167,8 +229,12 @@ export const space = {
 export const layout = {
   /** Comfortable reading width for forms and prose. */
   narrow: '40rem',
-  /** Main content width. */
+  /** Content width of reading pages. */
   wide: '76rem',
+  /** The widest content gets, inside the app frame. */
+  max: '90rem',
+  /** The navigation rail on wide screens. */
+  rail: '14.5rem',
   /** Height of the log viewers. */
   console: 'min(65vh, 40rem)',
 } as const
@@ -176,5 +242,9 @@ export const layout = {
 export const motion = {
   fast: '140ms',
   base: '220ms',
+  /** The one orchestrated moment per navigation: chart pan and course line. */
+  route: '900ms',
   easing: 'cubic-bezier(0.2, 0, 0, 1)',
+  /** Ease in and out, for the chart pan. */
+  glide: 'cubic-bezier(0.65, 0, 0.35, 1)',
 } as const
