@@ -311,6 +311,14 @@ export const contract = {
     body: s.catalogInstallInput,
     response: s.projectView,
   }),
+  /** The versions a catalog app can be installed at (D60), read from its image's registry. */
+  catalogVersions: endpoint({
+    method: 'GET',
+    path: '/api/catalog/:id/versions',
+    access: 'session',
+    params: s.catalogParams,
+    response: s.catalogVersionsView,
+  }),
 
   // Libraries: folders on the computer that apps may use. Admins only.
   listDevices: endpoint({

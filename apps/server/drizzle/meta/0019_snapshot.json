@@ -1,5 +1,5 @@
 {
-  "id": "661df224-94eb-429f-8de3-69e512cd60fd",
+  "id": "e1f2d42c-44b1-4306-bb1f-8cc01777207f",
   "prevId": "07ff2fd2-74bc-4b40-b040-44e8a5fc29e1",
   "version": "7",
   "dialect": "postgresql",
@@ -207,72 +207,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.address_samples": {
-      "name": "address_samples",
-      "schema": "",
-      "columns": {
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hostname": {
-          "name": "hostname",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "live": {
-          "name": "live",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "response_ms": {
-          "name": "response_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "address_samples_project_id_projects_id_fk": {
-          "name": "address_samples_project_id_projects_id_fk",
-          "tableFrom": "address_samples",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "address_samples_project_id_hostname_at_pk": {
-          "name": "address_samples_project_id_hostname_at_pk",
-          "columns": [
-            "project_id",
-            "hostname",
-            "at"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.app_devices": {
       "name": "app_devices",
       "schema": "",
@@ -465,65 +399,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.app_samples": {
-      "name": "app_samples",
-      "schema": "",
-      "columns": {
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cpu_percent": {
-          "name": "cpu_percent",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "memory_bytes": {
-          "name": "memory_bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "app_samples_project_id_projects_id_fk": {
-          "name": "app_samples_project_id_projects_id_fk",
-          "tableFrom": "app_samples",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "app_samples_project_id_at_pk": {
-          "name": "app_samples_project_id_at_pk",
-          "columns": [
-            "project_id",
-            "at"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -801,12 +676,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "deploying_at": {
-          "name": "deploying_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "finished_at": {
           "name": "finished_at",
           "type": "timestamp with time zone",
@@ -942,6 +811,81 @@
           "nullsNotDistinct": false,
           "columns": [
             "project_id",
+            "key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.kept_secrets": {
+      "name": "kept_secrets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "app_name": {
+          "name": "app_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_encrypted": {
+          "name": "value_encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "kept_secrets_owner_id_users_id_fk": {
+          "name": "kept_secrets_owner_id_users_id_fk",
+          "tableFrom": "kept_secrets",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "kept_secrets_ownerId_appName_key_unique": {
+          "name": "kept_secrets_ownerId_appName_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "owner_id",
+            "app_name",
             "key"
           ]
         }

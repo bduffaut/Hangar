@@ -1,4 +1,4 @@
-import type { EndpointName } from '@hangar/shared'
+import { catalogApp, imageTag, type EndpointName } from '@hangar/shared'
 import {
   demoAccount,
   demoDeployment,
@@ -81,6 +81,12 @@ export async function demoCall(
         newest: project?.name === 'immich' ? 'v3.5.0' : null,
         checkedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
       }
+    }
+    case 'catalogVersions': {
+      // The tour offers the template's own version only: it cannot ask a registry.
+      const image = catalogApp(String(input.params?.id ?? ''))?.image ?? null
+      const current = image ? imageTag(image) : null
+      return { current, versions: current ? [current] : [], checkedAt: null }
     }
     case 'projectServices':
       return demoServices(id)

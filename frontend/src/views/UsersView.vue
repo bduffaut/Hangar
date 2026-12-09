@@ -116,8 +116,11 @@ async function remove(user: UserView) {
       :description="usersCopy.roleHelp"
     >
       <BaseSkeleton v-if="!users" height="6rem" />
-      <ul v-else class="hg-people-list">
+      <ul v-else class="hg-people-list is-roster">
         <li v-for="user in users" :key="user.id" :data-user="user.username">
+          <span class="hg-people-badge" :class="`is-${user.role}`" aria-hidden="true">{{
+            user.username.charAt(0).toUpperCase()
+          }}</span>
           <div class="hg-people-who">
             <strong>{{ user.username }}</strong>
             <span class="hg-muted">{{ usersCopy.projects(user.projectCount) }}</span>
@@ -241,23 +244,53 @@ async function remove(user: UserView) {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--hg-space-2);
 }
+/* A roster, not a stack of boxes: one row per person, hairlines between. */
 .hg-people-list li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--hg-space-3);
-  padding: var(--hg-space-3);
-  border: 1px solid var(--hg-line);
-  border-radius: var(--hg-radius-md);
+  padding: var(--hg-space-3) 0;
+  border-bottom: 1px solid var(--hg-glass-edge);
+}
+.hg-people-list li:first-child {
+  padding-top: 0;
+}
+.hg-people-list li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.hg-people-list.is-roster li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.hg-people-badge {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--hg-glass-edge);
+  font-family: var(--hg-display);
+  font-weight: var(--hg-weight-semibold);
+  font-size: var(--hg-size-md);
+  color: var(--hg-ink-muted);
+}
+/* Admins carry the course line: they set the route for everyone. */
+.hg-people-badge.is-admin {
+  border-color: var(--hg-accent);
+  color: var(--hg-ink);
 }
 .hg-people-who {
   display: grid;
+  min-width: 0;
 }
 .hg-people-who strong {
-  font-weight: var(--hg-weight-regular);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .hg-people-who .hg-muted {
   font-size: var(--hg-size-sm);
@@ -265,7 +298,37 @@ async function remove(user: UserView) {
 .hg-people-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--hg-space-2);
+}
+.hg-people-list.is-roster .hg-people-actions {
+  flex-wrap: nowrap;
+}
+.hg-people-actions :deep(.p-select) {
+  width: 8.5rem;
+  flex: none;
+}
+.hg-people-form {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: end;
+  padding-top: var(--hg-space-4);
+  border-top: 1px solid var(--hg-glass-edge);
+}
+.hg-people-form > :last-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 40rem) {
+  .hg-people-list.is-roster li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .hg-people-list.is-roster .hg-people-actions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .hg-people-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

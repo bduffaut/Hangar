@@ -8,6 +8,14 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Added
 
+- **Eleven more apps:** Nextcloud (files, calendar, and contacts, with its own database and
+  cache), Stirling-PDF, IT-Tools, linkding, FreshRSS, Memos, Trilium Notes, Homebox, Grafana, n8n,
+  and Open WebUI. Apps that can make their admin account while installing (Nextcloud, Stirling-PDF,
+  linkding, Grafana) do, with a password only you can see. New guide:
+  [Notes, bookmarks, and reading](docs/guides/apps-notes.md).
+- **More choices when installing an app (D60):** pick another version of the same app, add your
+  own environment variables, or install without starting it. Passwords Hangar makes for the app
+  cannot be replaced while installing.
 - **A private https:// address for any app (D57).** With HTTPS Certificates on for your tailnet, an
   app's **Settings → Private https:// address** gives it `https://your-computer.your-tailnet.ts.net:8401`
   (or the next port), with a certificate Tailscale makes and renews. Only your own devices can open
@@ -27,6 +35,8 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   ([apps-adblock.md](docs/guides/apps-adblock.md)), and the tour has a sample Home Assistant.
 
 ### Fixed
+
+- **Reinstalling an app over its kept data works.** Its generated passwords are kept with the data, so databases inside it (Immich, Paperless, Umami, Nextcloud) open again (D61).
 
 - **Big video uploads no longer stop halfway (D58).** The proxy gave up on any upload that took
   more than a minute, so Immich's phone backup failed on large videos. It now waits up to an hour.

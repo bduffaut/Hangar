@@ -18,8 +18,11 @@ devices, wherever they are.
 3. Open your Control Tower address, for example `https://hangar.tail1234.ts.net`. Bookmark it, or
    on a phone, add it to your home screen.
 
-Your address is shown in the dashboard under **Settings → Network**, and on the computer with
-`sudo hangar-doctor`.
+Your address is shown in the dashboard under **Settings → Network** (admins), and on the computer
+with `sudo hangar-doctor`.
+
+If a device cannot open it, check that Tailscale is on there and lists the Hangar computer as
+connected. More in [Troubleshooting](troubleshooting.md#the-control-tower-does-not-open).
 
 ## HTTPS
 
@@ -30,8 +33,9 @@ Turn on **HTTPS Certificates** in the Tailscale admin console under
 sudo hangar-tailscale
 ```
 
-The Control Tower moves to `https://…ts.net`, with a real certificate. Without it, the address is
-`http://…ts.net`: still private, and still encrypted by Tailscale itself.
+The Control Tower moves to `https://…ts.net`, with a real certificate that Tailscale renews. Without
+it, the address is `http://…ts.net`: still private, and still encrypted by Tailscale itself.
+`sudo hangar-doctor` says which one you have.
 
 With it on, an app can also have its own `https://` address on the same name, at a port of its
 own (`https://…ts.net:8401`): see [Install apps](apps.md#a-private-https-address). Password

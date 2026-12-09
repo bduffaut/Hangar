@@ -466,7 +466,8 @@ export const demoUsers = [
 ]
 
 export const demoRepos = [
-  ...SEEDS.map((s, i) => ({
+  // Apps installed from an image have no repository to list.
+  ...SEEDS.filter((s) => s.repo).map((s, i) => ({
     fullName: s.repo,
     url: `https://github.com/${s.repo}`,
     private: i % 2 === 1,

@@ -6,7 +6,7 @@ laptop to reach the dashboard from.
 ## What you need
 
 - **A computer for Hangar.** An old laptop, a mini PC, or a Raspberry Pi 4 or 5. It runs your apps,
-  so it should stay on and connected.
+  so it should stay on and connected. Wired Ethernet is steadier than Wi-Fi, but both work.
   - Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13
   - 64-bit Intel/AMD or ARM, 2 GB of memory, 10 GB of free disk
   - Never installed Linux? Follow Ubuntu's guide:
@@ -14,6 +14,9 @@ laptop to reach the dashboard from.
     "Install OpenSSH server" when asked, so you can work on it from your own computer.
 - **A free Tailscale account.** Tailscale connects your devices privately. Your dashboard answers
   only there, so nobody else can reach it. [Why Tailscale?](tailscale.md)
+
+The installer sets up Docker and Tailscale itself. Programs already on the computer keep running;
+Hangar only needs port 80 on the computer's Tailscale address to be free.
 
 ## 1. Put Tailscale on your phone or laptop
 
@@ -25,7 +28,8 @@ Microsoft, or email): the Hangar computer must join the same one.
 
 In the Tailscale admin console, open [DNS](https://login.tailscale.com/admin/dns), make sure
 **MagicDNS** is on, and turn on **HTTPS Certificates**. Your dashboard then gets a real HTTPS
-address like `https://hangar.tail1234.ts.net`.
+address like `https://hangar.tail1234.ts.net`, and apps that need `https://` (such as the
+password manager Vaultwarden) can have it.
 
 You can skip this and do it later. Hangar then answers at `http://hangar.tail1234.ts.net`, which
 is still encrypted by Tailscale.
@@ -42,7 +46,7 @@ It checks the computer, installs Docker and Tailscale, and starts Hangar. Along 
 **prints a link to sign the computer in to Tailscale**: open it on your phone or laptop, sign in
 with the same account as in step 1, and approve the computer. The installer carries on by itself.
 
-At the end it prints:
+When it finishes, it prints "Wheels up! Your hangar is ready." and:
 
 - your **Control Tower** address, such as `https://hangar.tail1234.ts.net`, and a QR code for your
   phone
@@ -64,23 +68,32 @@ At the end it prints:
 On your phone or laptop, with Tailscale on, open the Control Tower address. Enter the setup code,
 choose a username and password, and the Preflight Checklist walks you through the rest:
 
-1. Confirm the address
-2. Connect GitHub (see [Connect GitHub](github.md))
-3. Take a test flight: a sample site deploys so you see it work
+1. Confirm the address: the one other devices use to reach the computer. Keep the one shown.
+2. Connect GitHub, or skip it for now (see [Connect GitHub](github.md)).
+3. Take a test flight: a sample site deploys so you see it work.
+
+When the test flight shows **Airborne** and its page opens, Hangar is working.
 
 ## 5. Publish your first app
 
-Press **Publish**, pick a repository, and Hangar builds and starts it. It answers right away on
-your Tailscale network. To put it on the internet at your own domain, follow
-[Put your apps on the internet](go-public.md).
+Press **Publish**, pick a repository, and Hangar builds and starts it. Or open **Apps** and
+install a ready-made one. Either answers right away on your Tailscale network. To put one on the
+internet at your own domain, follow [Put your apps on the internet](go-public.md).
 
-## Next
+## If something goes wrong
 
-- [How Hangar works](how-it-works.md)
-- [Share Hangar with family or a team](sharing.md)
-- [Updating, backups, and removing Hangar](updating.md)
-- Something wrong? Run `sudo hangar-doctor` on the computer, and see
-  [Troubleshooting](troubleshooting.md).
+The installer stops at the first problem and says what to do. The usual ones:
+
+| It says                                                | What to do                                                                                      |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| "Hangar needs at least 2 GB of memory" (or 10 GB disk) | Use a bigger computer, or free some disk.                                                       |
+| "Port 80 is already in use"                            | Another web server (Apache, nginx) runs on the computer. Stop it, then run the installer again. |
+| "Tailscale sign-in did not finish"                     | The link expired. Run `sudo hangar-tailscale` for a new one.                                    |
+| "Hangar did not become healthy within 3 minutes"       | See why with `sudo docker logs hangar-core --tail 50`, then run the installer again.            |
+
+Running the installer again is safe: it keeps your accounts, apps, and data, and backs up the
+database first. Lost the setup code? Run `sudo hangar-admin issue-setup-code`. More in
+[Troubleshooting](troubleshooting.md).
 
 ## Without Tailscale
 
@@ -92,3 +105,10 @@ curl -fsSL https://github.com/bduffaut/Hangar/releases/latest/download/install.s
 
 The Control Tower then answers at `http://tower.<ip>.sslip.io` to every device on your network.
 You can add Tailscale later with `sudo hangar-tailscale`.
+
+## Next
+
+- [Getting started](getting-started.md): the whole path to a public site
+- [How Hangar works](how-it-works.md)
+- [Share Hangar with family or a team](sharing.md)
+- [Updates, backups, and removing Hangar](updating.md)

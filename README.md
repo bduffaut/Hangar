@@ -94,7 +94,8 @@ The install command downloads from the GitHub release.
 Hangar is a TypeScript monorepo: a Fastify API and worker, a Vue 3 dashboard, Postgres (data,
 job queue, and live events), Traefik for routing, and BuildKit for builds, all in Docker.
 
-- [Guides: install, Tailscale, going public, apps like Jellyfin, GitHub, sharing, troubleshooting](docs/guides)
+- [Getting started: from a spare computer to a public site](docs/guides/getting-started.md)
+- [All guides: install, Tailscale, going public, apps, visitors, backups, troubleshooting](docs/guides)
 - [How the code works, in plain language](docs/GUIDE.md)
 - [Architecture and decisions](docs/ARCHITECTURE.md)
 - [Roadmap: the home server dashboard](docs/ROADMAP.md)

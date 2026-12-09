@@ -309,6 +309,7 @@ async function signOut() {
 /* The page, on the chart. Left aligned beside the rail, as wide as it needs up to 90rem. */
 .hg-shell-body {
   min-width: 0;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
@@ -346,7 +347,8 @@ async function signOut() {
 .hg-course-track {
   position: absolute;
   inset: 0;
-  animation: hg-course-fly var(--hg-motion-route) var(--hg-motion-glide) both;
+  /* Not held at the end: parked past the right edge it would widen the page. */
+  animation: hg-course-fly var(--hg-motion-route) var(--hg-motion-glide) backwards;
 }
 .hg-course-head {
   position: absolute;

@@ -31,12 +31,17 @@ export const rowsFor = (px: number) => Math.ceil((px + GRID.space) / GRID.rowHei
  */
 // The server's readings sit above the board (FlightDeck), so the board starts with the traffic;
 // gauges like temperature and battery can be added while customizing.
+// Two uneven columns under the departures: on the wider left what you act on (open an app, see
+// what just happened), on the narrower right what you read (visitors, how deploys ended). Each
+// column stacks on its own, so a widget growing on one side never leaves a hole on the other.
+// The full project list closes the page.
 const DEFAULT_PLACEMENT: { id: string; x: number; y: number; w?: number }[] = [
   { id: 'hangar.departures', x: 0, y: 0 },
-  { id: 'hangar.launcher', x: 0, y: 12 },
-  { id: 'hangar.projects', x: 0, y: 30 },
-  { id: 'hangar.activity', x: 0, y: 60, w: 7 },
+  { id: 'hangar.launcher', x: 0, y: 12, w: 7 },
+  { id: 'hangar.visitors', x: 7, y: 12, w: 5 },
+  { id: 'hangar.activity', x: 0, y: 40, w: 7 },
   { id: 'hangar.outcomes', x: 7, y: 60, w: 5 },
+  { id: 'hangar.projects', x: 0, y: 200 },
 ]
 
 /** A grid entry for a registered widget, with its current size rules from the registry. */

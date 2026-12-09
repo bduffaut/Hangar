@@ -11,6 +11,9 @@ import {
   CONTAINER_STOP_GRACE_SECONDS,
   defaultDomain,
   fillEnv,
+  catalogImage,
+  imageRepository,
+  reservedInstallEnv,
   githubRepoSlug,
   hooksHostname,
   isValidBranchName,
@@ -57,7 +60,8 @@ import { deploymentView } from '../deployments/views.ts'
 import { getSettings } from '../settings/repo.ts'
 import { getGithubToken } from '../settings/secrets.ts'
 import { adoptTracker, forgetTracker, notTrackedReason } from '../visitors/service.ts'
-import { setEnv } from '../env-vars/service.ts'
+import { forgetSecrets, keepSecrets, takeKeptSecrets } from '../env-vars/kept.ts'
+import { getEnv, setEnv } from '../env-vars/service.ts'
 import {
   insertServiceVolumes,
   listAppLibraries,
@@ -306,6 +310,8 @@ type ImageAppInput = ProjectSettings &
     name: string
     image: string
     env?: Record<string, string>
+    /** A catalog installer's own env vars (D60): set as written, after the template's. */
+    extraEnv?: Record<string, string>
     catalogId?: string
     web?: boolean
     ports?: { port: number; protocol: PortProtocol }[]
@@ -358,6 +364,22 @@ export async function installCatalogApp(
     throw new ProjectError(`${unanswered.label} first.`, unanswered.hint)
   }
   const answers = Object.fromEntries((template.questions ?? []).map((q) => [q.env, q.value]))
+  // Another version of the template's own image (D60), never another image: a member's app must
+  // stay one they may run (D43).
+  const image = catalogImage(template, input.version)
+  if (!isValidImageRef(image) || imageRepository(image) !== imageRepository(template.image)) {
+    throw new ProjectError(IMAGE_PROBLEM)
+  }
+  // The installer's own env vars (D60), which may not replace what the template generates or
+  // Hangar sets.
+  const reserved = reservedInstallEnv(template)
+  const taken = Object.keys(input.env ?? {}).find((key) => reserved.has(key))
+  if (taken) {
+    throw new ProjectError(
+      `${taken} is set by Hangar for ${template.name}, so it cannot be set while installing.`,
+      'Leave it out; you can see its value under the app’s Environment once it is installed.',
+    )
+  }
   // One Umami counts the visits of every site on the computer (D59).
   if (template.visitorTracker) {
     const existing = (await listProjects(ctx.db)).find(
@@ -380,12 +402,13 @@ export async function installCatalogApp(
   }
   const project = await insertImageApp(ctx, owner, {
     name: input.name,
-    image: template.image,
+    image,
     port: template.port,
     memoryLimitMb: input.memoryLimitMb ?? template.memoryLimitMb,
     ...(template.buildTimeoutMinutes ? { buildTimeoutMinutes: template.buildTimeoutMinutes } : {}),
     hostnames: input.hostnames,
     env: { ...template.env, ...answers },
+    ...(input.env ? { extraEnv: input.env } : {}),
     catalogId: template.id,
     // The template's big folders may go on a drive an admin picked (D56); the rest stay put.
     volumes: template.volumes.map((v) => ({
@@ -527,11 +550,18 @@ async function insertImageApp(
       service.volumes.map((v) => ({ service: service.name, name: v.name, mountPath: v.mountPath })),
     ),
   )
+  // A reinstall over kept data reuses the secrets that data was made with (D61).
+  const kept = await takeKeptSecrets(ctx, owner.id, project.name)
   const secrets = Object.fromEntries(
-    (template?.secrets ?? []).map((key) => [key, randomBytes(24).toString('hex')]),
+    (template?.secrets ?? []).map((key) => [key, kept[key] ?? randomBytes(24).toString('hex')]),
   )
   // A template's own values may be built from its secrets, like a database address (D59).
-  const env = { ...(template ? fillEnv(input.env ?? {}, secrets) : input.env), ...secrets }
+  // The installer's own values (D60) are taken as written, and never replace a secret.
+  const env = {
+    ...(template ? fillEnv(input.env ?? {}, secrets) : input.env),
+    ...input.extraEnv,
+    ...secrets,
+  }
   if (Object.keys(env).length) await setEnv(ctx, project.id, env)
   if (template?.privateHttps) {
     await setPrivateHttps(ctx, project, true)
@@ -671,7 +701,18 @@ export async function deleteProject(
     }
     // A stack's services stop gracefully: a database whose data is kept must shut down cleanly.
     await removeStack(ctx, project.id)
-    if (data === 'delete') await deleteAppVolumes(ctx, project)
+    if (data === 'delete') {
+      await deleteAppVolumes(ctx, project)
+      await forgetSecrets(ctx, project.ownerId, project.name)
+    } else {
+      // Its data stays, so the secrets that data was made with stay too (D61).
+      const template = project.catalogId ? findTemplate(ctx, project.catalogId) : null
+      const env = template?.secrets?.length ? await getEnv(ctx, project.id) : {}
+      const values = Object.fromEntries(
+        (template?.secrets ?? []).flatMap((key) => (env[key] ? [[key, env[key]]] : [])),
+      )
+      await keepSecrets(ctx, project.ownerId, project.name, values)
+    }
     // Deleting Umami stops visitor tracking until another is installed (D59).
     await forgetTracker(ctx, project.id)
     await deleteProjectRow(ctx.db, project.id)

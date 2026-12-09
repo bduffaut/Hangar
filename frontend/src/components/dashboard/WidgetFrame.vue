@@ -2,13 +2,25 @@
 import { BaseButton } from '../../ui/index.ts'
 
 // The frame around every widget: its name at the top and, while customizing, a handle to drag it
-// by and a button to take it off the board. Content fills the rest.
-defineProps<{ title: string; editable: boolean; fit?: boolean }>()
+// by and a button to take it off the board. Content fills the rest. On glass, the frame is a pane
+// of instrument glass; bare, the widget sits on the chart under a hairline title rule.
+withDefaults(
+  defineProps<{ title: string; editable: boolean; fit?: boolean; surface?: 'glass' | 'bare' }>(),
+  { surface: 'glass' },
+)
 defineEmits<{ remove: [] }>()
 </script>
 
 <template>
-  <section class="hg-widget" :class="{ 'is-editing': editable, 'is-fit': fit }">
+  <section
+    class="hg-widget"
+    :class="{
+      'hg-glass': surface === 'glass',
+      'is-bare': surface === 'bare',
+      'is-editing': editable,
+      'is-fit': fit,
+    }"
+  >
     <header class="hg-widget-head">
       <h2 class="hg-widget-title">{{ title }}</h2>
       <BaseButton
@@ -32,9 +44,6 @@ defineEmits<{ remove: [] }>()
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: color-mix(in srgb, var(--hg-panel) 92%, transparent);
-  border: 1px solid var(--hg-line);
-  border-radius: 0;
   transition: border-color var(--hg-motion-base) var(--hg-motion-easing);
 }
 .hg-widget.is-fit {
@@ -45,14 +54,13 @@ defineEmits<{ remove: [] }>()
   align-items: center;
   justify-content: space-between;
   gap: var(--hg-space-2);
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: var(--hg-space-2) var(--hg-space-4);
   margin-bottom: var(--hg-space-2);
-  border-bottom: 1px solid color-mix(in srgb, var(--hg-line) 70%, transparent);
-  background: color-mix(in srgb, var(--hg-raised) 30%, transparent);
+  border-bottom: 1px solid var(--hg-glass-edge);
 }
 .hg-widget-title {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: var(--hg-weight-bold);
   letter-spacing: 0;
   color: var(--hg-ink);
@@ -66,10 +74,29 @@ defineEmits<{ remove: [] }>()
 .hg-widget-remove {
   margin: -0.25rem -0.5rem -0.25rem 0;
 }
+/* On the chart: no surface, the title rule is the only structure. */
+.is-bare {
+  border: 1px solid transparent;
+}
+.is-bare .hg-widget-head {
+  padding-inline: 0;
+}
+.is-bare .hg-widget-title {
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+}
+.is-bare .hg-widget-body {
+  --hg-widget-inset: 0;
+}
 /* Customizing: the frame is drawn like a chart's planned (dashed) route and its header is a handle. */
 .is-editing {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--hg-accent) 55%, var(--hg-line));
+  border: 1px dashed color-mix(in srgb, var(--hg-accent) 55%, var(--hg-line));
+}
+.is-editing.is-bare .hg-widget-head {
+  padding-inline: var(--hg-space-4);
+}
+.is-editing.is-bare .hg-widget-body {
+  --hg-widget-inset: var(--hg-space-4);
 }
 .is-editing .hg-widget-head {
   cursor: grab;

@@ -8,6 +8,7 @@ import LauncherWidget from './LauncherWidget.vue'
 import MachineWidget from './MachineWidget.vue'
 import OutcomesWidget from './OutcomesWidget.vue'
 import ProjectsWidget from './ProjectsWidget.vue'
+import VisitorsWidget from './VisitorsWidget.vue'
 
 const { widgets: copy, categories } = dashboardCopy
 // CPU, memory, disk, and uptime are always on the flight deck above the board; these are the
@@ -23,6 +24,7 @@ export const builtInWidgets = defineDashboardPlugin({
       ...copy.departures,
       category: categories.traffic,
       component: DeparturesWidget,
+      surface: 'bare',
       size: { w: 12, h: rowsFor(80), minW: 4 },
       sizeToContent: true,
     })
@@ -31,6 +33,7 @@ export const builtInWidgets = defineDashboardPlugin({
       ...copy.launcher,
       category: categories.traffic,
       component: LauncherWidget,
+      surface: 'bare',
       size: { w: 12, h: rowsFor(120), minW: 3 },
       sizeToContent: true,
     })
@@ -47,7 +50,16 @@ export const builtInWidgets = defineDashboardPlugin({
       ...copy.activity,
       category: categories.traffic,
       component: ActivityWidget,
+      surface: 'bare',
       size: { w: 6, h: rowsFor(200), minW: 3 },
+      sizeToContent: true,
+    })
+    registerWidget({
+      id: 'hangar.visitors',
+      ...copy.visitors,
+      category: categories.traffic,
+      component: VisitorsWidget,
+      size: { w: 5, h: rowsFor(300), minW: 3 },
       sizeToContent: true,
     })
     registerWidget({
