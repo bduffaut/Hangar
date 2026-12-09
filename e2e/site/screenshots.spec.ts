@@ -7,7 +7,8 @@ import { expect, test, type Page } from '@playwright/test'
 const OUT = path.resolve(import.meta.dirname, '../../docs/images/guides')
 
 test.skip(!process.env.HANGAR_DOCS_SHOTS, 'Set HANGAR_DOCS_SHOTS=1 to retake the guide pictures')
-test.use({ viewport: { width: 1280, height: 800 } })
+// Still pictures: no page fade or moving chart in the middle of a shot.
+test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 
 async function open(page: Page, url: string) {
   // The tour's welcome dialog opens once per browser; mark it seen first.
@@ -21,6 +22,7 @@ async function open(page: Page, url: string) {
 async function shoot(page: Page, name: string, clip?: { y: number; height: number }) {
   await page.addStyleTag({ content: '.hg-demo-strip { display: none !important }' })
   await page.evaluate(() => document.fonts.ready)
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
   await page.screenshot({
     path: path.join(OUT, `${name}.png`),
     clip: clip ? { x: 0, width: 1280, ...clip } : undefined,
