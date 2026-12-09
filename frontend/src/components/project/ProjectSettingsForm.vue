@@ -220,13 +220,23 @@ function watchSections() {
   )
   for (const el of sectionsEl.value.querySelectorAll('[data-section]')) observer.observe(el)
 }
+// The sections' own panels decide whether to show (after loading what they need), so the index
+// is read again whenever what is inside the sections changes.
+let mutations: MutationObserver | null = null
 onMounted(async () => {
   await nextTick()
   readIndex()
   watchSections()
+  if (sectionsEl.value && typeof MutationObserver !== 'undefined') {
+    mutations = new MutationObserver(readIndex)
+    mutations.observe(sectionsEl.value, { childList: true, subtree: true })
+  }
 })
 onUpdated(readIndex)
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  mutations?.disconnect()
+})
 function goTo(id: string) {
   const el = document.getElementById(id)
   if (!el) return

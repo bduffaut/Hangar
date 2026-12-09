@@ -288,7 +288,30 @@ const context = computed(() => {
       <template #overview><ProjectOverview :project="project" :insight="insight" /></template>
       <template #deployments><ProjectDeployments :project="project" /></template>
       <template #radio><ProjectRadio :project="project" /></template>
-      <template #environment><EnvEditor :project="project" @deploy="deploy" /></template>
+      <template #environment>
+        <div class="hg-env-layout">
+          <EnvEditor :project="project" @deploy="deploy" />
+          <aside class="hg-env-notes" aria-label="How variables reach the app">
+            <h2>How they reach the app</h2>
+            <dl class="hg-readout">
+              <dt>Running app</dt>
+              <dd>Set in its container each time it starts.</dd>
+              <dt>Builds</dt>
+              <dd>
+                {{
+                  project.kind === 'image'
+                    ? 'An image app is not built here, so only the running app sees them.'
+                    : 'Passed as build secrets, so a build step can read them without baking them into the image.'
+                }}
+              </dd>
+              <dt>Changes</dt>
+              <dd>Apply on the next {{ project.kind === 'image' ? 'update' : 'deploy' }}.</dd>
+              <dt>Stored</dt>
+              <dd>Encrypted on this computer.</dd>
+            </dl>
+          </aside>
+        </div>
+      </template>
       <template #visitors><ProjectVisitors :project="project" /></template>
       <template #settings><ProjectSettingsForm :project="project" /></template>
     </BaseTabs>
@@ -353,6 +376,29 @@ const context = computed(() => {
   gap: var(--hg-space-1);
   font-size: var(--hg-size-sm);
   font-weight: var(--hg-weight-bold);
+}
+.hg-env-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(16rem, 4fr);
+  gap: var(--hg-space-6);
+  align-items: start;
+}
+.hg-env-notes {
+  display: grid;
+  gap: var(--hg-space-3);
+}
+.hg-env-notes h2 {
+  font-size: var(--hg-size-sm);
+  font-weight: var(--hg-weight-regular);
+  color: var(--hg-ink-muted);
+  letter-spacing: 0;
+  padding-bottom: var(--hg-space-2);
+  border-bottom: 1px solid var(--hg-glass-edge);
+}
+@media (max-width: 64rem) {
+  .hg-env-layout {
+    grid-template-columns: 1fr;
+  }
 }
 .hg-project-loading {
   display: grid;

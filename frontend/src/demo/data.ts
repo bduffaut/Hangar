@@ -690,7 +690,10 @@ export function demoSample(at = now()): MetricsSample {
       .map((p, i) => ({
         projectId: p.view.id,
         cpuPercent: Math.max(0.1, 0.8 + i * 0.6 + wave(7 + i * 3, 0.6)),
-        memoryUsedBytes: (60 + i * 45) * 1024 ** 2 + wave(30 + i, 6 * 1024 ** 2),
+        // Each well inside its memory limit, as a healthy app would be.
+        memoryUsedBytes:
+          Math.min(60 + i * 45, p.view.memoryLimitMb * 0.45) * 1024 ** 2 +
+          wave(30 + i, 6 * 1024 ** 2),
       })),
   }
 }
@@ -848,7 +851,7 @@ export function demoInsight(projectId: string): ProjectInsight {
   // Readings only since the current version went live, at most a day.
   const since = current?.finishedAt ? Date.parse(current.finishedAt) : now()
   const shown = up ? buckets.filter((at) => at >= since) : []
-  const baseMb = 60 + Math.max(0, index) * 45
+  const baseMb = Math.min(60 + Math.max(0, index) * 45, record.view.memoryLimitMb * 0.45)
   const resources = shown.map((at) => {
     const hour = new Date(at).getUTCHours()
     const daytime = Math.max(0, Math.sin(((hour - 6) / 24) * 2 * Math.PI))
