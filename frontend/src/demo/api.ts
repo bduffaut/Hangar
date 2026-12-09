@@ -82,9 +82,18 @@ export async function demoCall(
       }
     }
     case 'catalogVersions': {
-      // The tour offers the template's own version only: it cannot ask a registry.
-      const image = catalogApp(String(input.params?.id ?? ''))?.image ?? null
+      // The tour cannot ask a registry: it offers the template's own version, and for Immich the
+      // newer release its sample app is told about, so the version picker has a choice to show.
+      const appId = String(input.params?.id ?? '')
+      const image = catalogApp(appId)?.image ?? null
       const current = image ? imageTag(image) : null
+      if (appId === 'immich' && current === 'v3.4.2') {
+        return {
+          current,
+          versions: ['v3.5.0', 'v3.4.2', 'v3.4.1', 'v3.4.0'],
+          checkedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+        }
+      }
       return { current, versions: current ? [current] : [], checkedAt: null }
     }
     case 'projectServices':
