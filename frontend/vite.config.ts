@@ -3,9 +3,9 @@ import { defineConfig, type Plugin } from 'vite'
 import { contract } from '../packages/shared/src/contract.ts'
 
 /**
- * The client needs only each endpoint's method, path and access level. Working them out here, at build time,
- * keeps the contract's schemas (and the validation library behind them) out of the bundle every
- * page loads.
+ * The client needs only each endpoint's method, path and access level (D75). Working them out
+ * here, at build time, keeps the contract's schemas (and the validation library behind them) out
+ * of the bundle every page loads.
  */
 function endpoints(): Plugin {
   const id = 'virtual:hangar-endpoints'
