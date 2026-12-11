@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
+import MyLimits from '../components/people/MyLimits.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { goToGithub } from '../lib/github.ts'
 import { useSessionStore } from '../stores/session.ts'
@@ -286,6 +287,7 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
       </HgPanel>
     </div>
     <div class="hg-account-col">
+      <MyLimits />
       <HgPanel title="Appearance">
         <BaseSegmented v-model="themeChoice" :options="themeOptions" label="Color theme" />
       </HgPanel>

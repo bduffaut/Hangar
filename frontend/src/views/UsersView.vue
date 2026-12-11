@@ -1,18 +1,31 @@
 <script setup lang="ts">
-import { type InviteView, navCopy, type UserRole, type UserView, usersCopy } from '@hangar/shared'
+import {
+  type InviteView,
+  navCopy,
+  type Quota,
+  quotaCopy,
+  type UserRole,
+  type UserView,
+  usersCopy,
+} from '@hangar/shared'
 import { onMounted, ref } from 'vue'
 import { api, messageOf } from '../api/client.ts'
 import CopyField from '../components/CopyField.vue'
 import AccessPanel from '../components/AccessPanel.vue'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
+import ClassInvites from '../components/people/ClassInvites.vue'
+import EveryonesApps from '../components/people/EveryonesApps.vue'
+import QuotaFields from '../components/people/QuotaFields.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { useSessionStore } from '../stores/session.ts'
 import {
   BaseButton,
+  BaseDialog,
   BaseField,
   BaseInput,
   BaseMessage,
+  BaseSegmented,
   BaseSelect,
   BaseSkeleton,
   useConfirmAction,
@@ -40,8 +53,17 @@ const roleOptions = (Object.keys(usersCopy.roles) as UserRole[]).map((value) => 
 /** The token goes after the #, so opening the link never sends it to a server. */
 const linkFor = (token: string) => `${window.location.origin}/invite#${token}`
 
+const memberQuota = ref<Quota | null>(null)
+const everyone = ref<InstanceType<typeof EveryonesApps> | null>(null)
 async function load() {
-  ;[users.value, invites.value] = await Promise.all([api('listUsers'), api('listInvites')])
+  let settings
+  ;[users.value, invites.value, settings] = await Promise.all([
+    api('listUsers'),
+    api('listInvites'),
+    api('getSettings'),
+  ])
+  memberQuota.value = settings.memberQuota
+  void everyone.value?.load()
 }
 onMounted(() => load().catch((e: unknown) => (error.value = messageOf(e))))
 
@@ -87,6 +109,49 @@ const resetLink = (user: UserView) =>
     created.value = { url: linkFor(token), note: usersCopy.resetReady(user.username) }
   })
 
+// Limits (D64): the default for members, and one person's own limits instead of it.
+const defaultDraft = ref<Quota | null>(null)
+const defaultKey = ref(0)
+function editDefault() {
+  defaultDraft.value = { ...memberQuota.value! }
+  defaultKey.value++
+}
+const saveDefault = () =>
+  act('default-quota', async () => {
+    const saved = await api('updateSettings', { body: { memberQuota: defaultDraft.value! } })
+    memberQuota.value = saved.memberQuota
+    defaultDraft.value = null
+    notify.success(quotaCopy.saved)
+    await load()
+  })
+const limitsLine = (q: Quota | null) => {
+  if (!q) return quotaCopy.none
+  const parts = [
+    q.apps !== null ? `${q.apps} ${q.apps === 1 ? 'app' : 'apps'}` : null,
+    q.memoryMb !== null ? `${+(q.memoryMb / 1024).toFixed(1)} GB memory` : null,
+    q.storageGb !== null ? `${q.storageGb} GB storage` : null,
+  ].filter(Boolean)
+  return parts.length ? `Up to ${parts.join(', ')}` : quotaCopy.none
+}
+const quotaUser = ref<UserView | null>(null)
+const quotaMode = ref<'default' | 'custom'>('default')
+const quotaDraft = ref<Quota>({ memoryMb: null, apps: null, storageGb: null })
+function editQuota(user: UserView) {
+  quotaUser.value = user
+  quotaMode.value = user.quota ? 'custom' : 'default'
+  quotaDraft.value = { ...(user.quota ?? memberQuota.value!) }
+}
+const saveQuota = () =>
+  act(`quota:${quotaUser.value!.id}`, async () => {
+    await api('setUserQuota', {
+      params: { id: quotaUser.value!.id },
+      body: { quota: quotaMode.value === 'custom' ? quotaDraft.value : null },
+    })
+    quotaUser.value = null
+    notify.success(quotaCopy.saved)
+    await load()
+  })
+
 async function remove(user: UserView) {
   const copy = usersCopy.deleteConfirm(user.username, user.projectCount)
   if (!(await confirm({ ...copy, danger: true }))) return
@@ -123,7 +188,12 @@ async function remove(user: UserView) {
           }}</span>
           <div class="hg-people-who">
             <strong>{{ user.username }}</strong>
-            <span class="hg-muted">{{ usersCopy.projects(user.projectCount) }}</span>
+            <span class="hg-muted">
+              {{ usersCopy.projects(user.projectCount) }}
+              <template v-if="user.role === 'member'">
+                · {{ limitsLine(user.quota ?? memberQuota) }}</template
+              >
+            </span>
           </div>
           <div class="hg-people-actions">
             <BaseSelect
@@ -133,6 +203,14 @@ async function remove(user: UserView) {
               :aria-label="`Role of ${user.username}`"
               :disabled="busy !== null"
               @update:model-value="(role) => role && setRole(user, role as UserRole)"
+            />
+            <BaseButton
+              v-if="user.role === 'member' && memberQuota"
+              size="sm"
+              variant="ghost"
+              :label="quotaCopy.edit"
+              :disabled="busy !== null"
+              @click="editQuota(user)"
             />
             <template v-if="user.id !== session.session?.user.id">
               <BaseButton
@@ -201,6 +279,74 @@ async function remove(user: UserView) {
         </form>
       </div>
     </HgPanel>
+
+    <HgPanel
+      v-if="memberQuota"
+      class="hg-people-limits"
+      :title="quotaCopy.defaultTitle"
+      :description="quotaCopy.defaultMeaning"
+    >
+      <form v-if="defaultDraft" class="hg-people-form is-stacked" @submit.prevent="saveDefault">
+        <QuotaFields :key="defaultKey" v-model="defaultDraft" id-prefix="default-quota" />
+        <div class="hg-people-row">
+          <BaseButton
+            type="submit"
+            variant="primary"
+            label="Save limits"
+            :loading="busy === 'default-quota'"
+            :disabled="busy !== null"
+          />
+          <BaseButton variant="ghost" label="Cancel" @click="defaultDraft = null" />
+        </div>
+      </form>
+      <div v-else class="hg-people-row">
+        <span>{{ limitsLine(memberQuota) }}</span>
+        <BaseButton size="sm" label="Change" @click="editDefault" />
+      </div>
+    </HgPanel>
+
+    <ClassInvites
+      v-if="memberQuota"
+      class="hg-people-class"
+      :defaults="memberQuota"
+      @created="load"
+    />
+
+    <EveryonesApps ref="everyone" class="hg-people-everyone" />
+
+    <BaseDialog
+      :visible="quotaUser !== null"
+      :title="quotaCopy.editTitle(quotaUser?.username ?? '')"
+      width="36rem"
+      @update:visible="(v) => !v && (quotaUser = null)"
+    >
+      <div class="hg-people-form is-stacked">
+        <BaseSegmented
+          v-model="quotaMode"
+          :label="quotaCopy.edit"
+          :options="[
+            { label: quotaCopy.useDefault, value: 'default' },
+            { label: quotaCopy.custom, value: 'custom' },
+          ]"
+        />
+        <p v-if="quotaMode === 'default'" class="hg-muted">{{ limitsLine(memberQuota) }}</p>
+        <QuotaFields
+          v-else
+          :key="quotaUser?.id"
+          v-model="quotaDraft"
+          :id-prefix="`quota-${quotaUser?.id}`"
+        />
+      </div>
+      <template #footer>
+        <BaseButton variant="ghost" label="Cancel" @click="quotaUser = null" />
+        <BaseButton
+          variant="primary"
+          label="Save limits"
+          :loading="busy?.startsWith('quota:')"
+          @click="saveQuota"
+        />
+      </template>
+    </BaseDialog>
   </div>
 </template>
 
@@ -217,7 +363,18 @@ async function remove(user: UserView) {
     grid-template-areas:
       'message message'
       'accounts access'
-      'accounts invites';
+      'accounts invites'
+      'limits class'
+      'everyone everyone';
+  }
+  .hg-people-limits {
+    grid-area: limits;
+  }
+  .hg-people-class {
+    grid-area: class;
+  }
+  .hg-people-everyone {
+    grid-area: everyone;
   }
   .hg-people > .hg-message,
   .hg-people-link {
@@ -317,6 +474,18 @@ async function remove(user: UserView) {
 }
 .hg-people-form > :last-child {
   grid-column: 1 / -1;
+}
+.hg-people-form.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 0;
+  border-top: 0;
+}
+.hg-people-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hg-space-3);
 }
 @media (max-width: 40rem) {
   .hg-people-list.is-roster li {

@@ -241,6 +241,8 @@ export const settingsView = z.object({
    * https://hangar.tail1234.ts.net. Null when Hangar was installed without Tailscale.
    */
   privateUrl: z.string().nullable(),
+  /** What a member account may use unless an admin set its own limits (D64). */
+  memberQuota: quotaShape,
 })
 export type SettingsView = z.infer<typeof settingsView>
 
@@ -251,6 +253,7 @@ export const settingsPatch = z
     publicDomains: z
       .array(z.string().trim().toLowerCase().max(253, { error: 'That domain is too long.' }))
       .max(MAX_PUBLIC_DOMAINS, { error: `Hangar can use at most ${MAX_PUBLIC_DOMAINS} domains.` }),
+    memberQuota: quotaShape,
   })
   .partial()
 export const githubToken = z.object({

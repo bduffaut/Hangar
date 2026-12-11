@@ -39,11 +39,7 @@ function checkCanHaveAddons(project: Project): void {
   }
 }
 
-export async function addAddon(
-  ctx: Ctx,
-  project: Project,
-  kind: AddonKind,
-): Promise<AddonResult> {
+export async function addAddon(ctx: Ctx, project: Project, kind: AddonKind): Promise<AddonResult> {
   checkCanHaveAddons(project)
   const addon = findAddon(kind)
   if (!addon) throw notFound('Add-on')
@@ -66,9 +62,7 @@ export async function addAddon(
     const env = await getEnv(ctx, fresh.id)
     // A password the project already holds under the add-on's name is the one its data was made
     // with (an add-on removed with its data kept, then added back), so it is reused.
-    const password = addon.secret
-      ? (env[addon.secret] ?? randomBytes(24).toString('hex'))
-      : ''
+    const password = addon.secret ? (env[addon.secret] ?? randomBytes(24).toString('hex')) : ''
     const { add, kept } = addonEnvToAdd(addon, password, env)
     await insertServiceVolumes(
       ctx.db,
@@ -110,7 +104,11 @@ export async function removeAddon(
     const drop = new Set(addonEnvToRemove(addon, env))
     // The password stays with kept data, so adding it back opens the same database.
     if (data === 'keep' && addon.secret) drop.delete(addon.secret)
-    await setEnv(ctx, project.id, Object.fromEntries(Object.entries(env).filter(([k]) => !drop.has(k))))
+    await setEnv(
+      ctx,
+      project.id,
+      Object.fromEntries(Object.entries(env).filter(([k]) => !drop.has(k))),
+    )
     for (const volume of addon.service.volumes) {
       if (data === 'delete') await deleteAppVolume(ctx, project, volume.name)
       await deleteAppVolumeRow(ctx.db, project.id, volume.name)

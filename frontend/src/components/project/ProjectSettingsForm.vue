@@ -40,6 +40,7 @@ import HgPanel from '../HgPanel.vue'
 import DeviceEditor from './DeviceEditor.vue'
 import HttpsEditor from './HttpsEditor.vue'
 import VisitorsSwitch from './VisitorsSwitch.vue'
+import DatabasesEditor from './DatabasesEditor.vue'
 import StorageEditor from './StorageEditor.vue'
 
 const props = defineProps<{ project: ProjectView }>()
@@ -444,6 +445,9 @@ function goTo(id: string) {
       </section>
       <section id="ps-https" class="hg-settings-section" data-section="Private https">
         <HttpsEditor :project="project" />
+      </section>
+      <section id="ps-databases" class="hg-settings-section" data-section="Databases">
+        <DatabasesEditor :project="project" />
       </section>
       <section id="ps-storage" class="hg-settings-section" data-section="Storage">
         <StorageEditor :project="project" />

@@ -450,6 +450,7 @@ export const demoSettings: SettingsView = {
   tunnelConfigured: true,
   towerUrl: `http://tower.${LAN_DOMAIN}`,
   privateUrl: 'https://hangar.tail1234.ts.net',
+  memberQuota: { memoryMb: 4096, apps: 10, storageGb: 50 },
 }
 
 export const demoAccount: AccountView = {

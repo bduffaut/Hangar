@@ -24,7 +24,8 @@ export const ADDONS: readonly Addon[] = [
   {
     kind: 'postgres',
     name: 'PostgreSQL',
-    summary: 'The all-round SQL database. Works with Django, Rails, Prisma, Spring, and most others.',
+    summary:
+      'The all-round SQL database. Works with Django, Rails, Prisma, Spring, and most others.',
     secret: 'PGPASSWORD',
     service: {
       name: 'postgres',
@@ -68,7 +69,12 @@ export const ADDONS: readonly Addon[] = [
         MYSQL_ROOT_PASSWORD: '${MYSQL_PASSWORD}',
       },
       volumes: [
-        { name: 'mysql', mountPath: '/var/lib/mysql', purpose: 'Your MySQL database', backup: true },
+        {
+          name: 'mysql',
+          mountPath: '/var/lib/mysql',
+          purpose: 'Your MySQL database',
+          backup: true,
+        },
       ],
       healthCommand: 'mysqladmin ping -h 127.0.0.1 -uapp -p"$MYSQL_PASSWORD" --silent',
     },
@@ -84,7 +90,8 @@ export const ADDONS: readonly Addon[] = [
   {
     kind: 'redis',
     name: 'Redis',
-    summary: 'A fast in-memory store for caches, sessions, and job queues (Valkey, Redis-compatible).',
+    summary:
+      'A fast in-memory store for caches, sessions, and job queues (Valkey, Redis-compatible).',
     // Only the project can reach it, on its own network, so it needs no password.
     secret: null,
     service: {

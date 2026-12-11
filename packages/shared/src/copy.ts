@@ -463,6 +463,67 @@ export const usersCopy = {
   }),
 } as const
 
+/** Databases beside an app (D63). */
+export const addonsCopy = {
+  title: 'Databases',
+  meaning:
+    'Run a database next to this app. Only this app can reach it, its data is kept across deploys, and the app gets the address it needs.',
+  gives: 'The app gets',
+  note: 'Passwords are made for you and stored with the app’s environment variables. Variables you already set keep their values.',
+  remove: 'Remove',
+  removeTitle: (name: string) => `Remove ${name}?`,
+  removeBody: 'The database stops, and its variables are taken off the app.',
+  dataLabel: 'Its data',
+  keepData: 'Keep the data',
+  deleteData: 'Delete the data',
+  keepMeaning: 'Add it again later and it starts with everything it had, password included.',
+  deleteMeaning: 'Every table and record in it is deleted. This cannot be undone.',
+  added: (name: string) => `${name} is added. It starts on the next deploy.`,
+  addedDeploying: (name: string) => `${name} is added. The app is redeploying with it now.`,
+  kept: (keys: string[]) =>
+    `${keys.join(', ')} already had ${keys.length === 1 ? 'a value' : 'values'}, so ${keys.length === 1 ? 'it was' : 'they were'} left as set.`,
+  removed: (name: string) => `${name} is removed.`,
+} as const
+
+/** Limits on what an account can run, and the class view for a teacher (D64). */
+export const quotaCopy = {
+  title: 'Limits',
+  yours: 'What your account can use',
+  none: 'No limits',
+  memory: 'Memory',
+  apps: 'Apps',
+  storage: 'Storage',
+  of: (used: string, limit: string | null) => (limit ? `${used} of ${limit}` : used),
+  defaultTitle: 'Limits for new members',
+  defaultMeaning:
+    'Each member account can use up to this much. Admins have no limits. You can change one person’s limits from their row.',
+  edit: 'Limits',
+  editTitle: (name: string) => `Limits for ${name}`,
+  useDefault: 'Use the default limits',
+  custom: 'Set limits for this person',
+  unlimited: 'No limit',
+  emptyMeans: 'Leave a box empty for no limit on it.',
+  saved: 'Limits saved.',
+  classTitle: 'Invite a class',
+  classMeaning:
+    'Paste one name per line. Each person gets their own invite link, made with the limits below. Links work once, for 7 days.',
+  classNames: 'Names, one per line',
+  classMake: (n: number) => `Make ${n} ${n === 1 ? 'link' : 'links'}`,
+  classReady: 'Send each person their own link. They are shown only once.',
+  copyAll: 'Copy all',
+  everyone: 'Everyone’s apps',
+  everyoneMeaning:
+    'Every account and its apps, with what each uses. Names and states only: nobody’s code, logs or variables.',
+  noApps: 'No apps yet.',
+  appStates: {
+    running: 'Running',
+    stopped: 'Stopped',
+    failed: 'Failed',
+    deploying: 'Deploying',
+    new: 'Not deployed yet',
+  },
+} as const
+
 /** The page behind an invite or password reset link. */
 export const linkCopy = {
   inviteTitle: 'Create your account',
