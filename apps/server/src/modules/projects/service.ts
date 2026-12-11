@@ -32,6 +32,7 @@ import {
   type TriggerMode,
   type CatalogInstall,
   type UserRole,
+  type CatalogService,
 } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
 import { projectLockKey, withAdvisoryLock } from '../../db/lock.ts'
@@ -321,6 +322,8 @@ type ImageAppInput = ProjectSettings &
     /** A catalog installer's own env vars (D60): set as written, after the template's. */
     extraEnv?: Record<string, string>
     catalogId?: string
+    /** An app imported from a compose file (D67): its other containers, run as its stack. */
+    services?: CatalogService[]
     web?: boolean
     ports?: { port: number; protocol: PortProtocol }[]
     /** The computer's own network (D54): only for a template that offers it. */
@@ -442,7 +445,7 @@ export async function installCatalogApp(
   return project
 }
 
-async function insertImageApp(
+export async function insertImageApp(
   ctx: Ctx,
   owner: ProjectOwner,
   input: ImageAppInput,
@@ -530,6 +533,7 @@ async function insertImageApp(
       kind: 'image',
       image: input.image,
       catalogId: input.catalogId ?? null,
+      services: template ? null : (input.services ?? null),
       // Two copies of an app must never write to the same storage at once.
       strategy: input.strategy ?? (hasStorage ? 'recreate' : 'rolling'),
       gpu: storage.gpu ?? false,
@@ -560,7 +564,7 @@ async function insertImageApp(
   await insertServiceVolumes(
     ctx.db,
     project.id,
-    (template?.services ?? []).flatMap((service) =>
+    (template?.services ?? input.services ?? []).flatMap((service) =>
       service.volumes.map((v) => ({ service: service.name, name: v.name, mountPath: v.mountPath })),
     ),
   )

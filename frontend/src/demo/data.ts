@@ -13,6 +13,7 @@ import {
   type AlertSettings,
   type AddonKind,
   type AddressView,
+  type ComposePlan,
   type DeploymentView,
   type FlightStats,
   type JobRunDetail,
@@ -1157,3 +1158,42 @@ export const demoOtherContainers = (): OtherContainer[] => [
     memoryBytes: null,
   },
 ]
+
+/** What the tour's compose import shows, for the example file on the page. */
+export function demoComposePlan(): ComposePlan {
+  return {
+    name: 'app',
+    appService: 'app',
+    services: [
+      {
+        name: 'db',
+        image: 'postgres:16',
+        role: 'service',
+        volumes: [{ name: 'pgdata', mountPath: '/var/lib/postgresql/data' }],
+        envKeys: ['POSTGRES_PASSWORD'],
+        memoryLimitMb: 512,
+      },
+      {
+        name: 'app',
+        image: 'ghcr.io/owner/app:1.2',
+        role: 'app',
+        volumes: [],
+        envKeys: ['DATABASE_URL'],
+        memoryLimitMb: null,
+      },
+    ],
+    notes: [
+      {
+        service: 'db',
+        severity: 'info',
+        message: 'Its ports are not published. The app reaches it at db:5432.',
+      },
+      {
+        service: 'app',
+        severity: 'info',
+        message: 'Its web page (port 8080) becomes the app’s address.',
+      },
+    ],
+    canImport: true,
+  }
+}

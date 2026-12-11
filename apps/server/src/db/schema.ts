@@ -18,6 +18,7 @@ import {
   DEFAULT_BUILD_TIMEOUT_MINUTES,
   DEFAULT_MEMORY_LIMIT_MB,
   type Quota,
+  type CatalogService,
 } from '@hangar/shared'
 import { sql } from 'drizzle-orm'
 import {
@@ -187,6 +188,8 @@ export const projects = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** The services of an app imported from a compose file (D67), run as its stack (D44). */
+    services: jsonb().$type<CatalogService[]>(),
     nextDeploymentNumber: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

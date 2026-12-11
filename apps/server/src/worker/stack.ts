@@ -28,14 +28,14 @@ const POLL_MS = 1_000
 export class StackError extends Error {}
 
 /**
- * The services of an app's template, in start order, then its add-ons (D63); none for an app
- * that is neither a stack nor has add-ons.
+ * The services of an app's template or compose file (D67), in start order, then its add-ons
+ * (D63); none for an app that is neither a stack nor has add-ons.
  */
 export function stackServices(ctx: Ctx, project: Project): CatalogService[] {
   const template =
     project.kind === 'image' && project.catalogId && project.image
       ? (findTemplate(ctx, project.catalogId)?.services ?? [])
-      : []
+      : (project.services ?? [])
   const addons = (project.addons ?? []).flatMap((kind) => findAddon(kind)?.service ?? [])
   return [...template, ...addons]
 }

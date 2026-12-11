@@ -1181,3 +1181,42 @@ export const otherContainer = z.object({
   memoryBytes: z.number().nullable(),
 })
 export type OtherContainer = z.infer<typeof otherContainer>
+
+// Compose import (D67)
+
+export const COMPOSE_NOTE_SEVERITIES = ['refused', 'changed', 'info'] as const
+export const composeInput = z.object({
+  yaml: z
+    .string()
+    .min(1, { error: 'Paste a compose file.' })
+    .max(100_000, { error: 'That file is too long to import.' }),
+  /** The app's name; defaults to the app service's. */
+  name: projectInput.shape.name.optional(),
+  /** Which service is the app; defaults to the first that publishes a port. */
+  appService: z.string().max(100).optional(),
+  deploy: z.boolean().optional(),
+})
+export const composeNote = z.object({
+  service: z.string().nullable(),
+  severity: z.enum(COMPOSE_NOTE_SEVERITIES),
+  message: z.string(),
+})
+export const composePlan = z.object({
+  name: z.string(),
+  appService: z.string().nullable(),
+  services: z.array(
+    z.object({
+      name: z.string(),
+      image: z.string(),
+      role: z.enum(['app', 'service']),
+      volumes: z.array(z.object({ name: z.string(), mountPath: z.string() })),
+      envKeys: z.array(z.string()),
+      memoryLimitMb: z.number().nullable(),
+    }),
+  ),
+  notes: z.array(composeNote),
+  canImport: z.boolean(),
+})
+export type ComposeInput = z.infer<typeof composeInput>
+export type ComposeNote = z.infer<typeof composeNote>
+export type ComposePlan = z.infer<typeof composePlan>

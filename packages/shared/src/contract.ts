@@ -329,6 +329,22 @@ export const contract = {
     body: s.imageAppInput,
     response: s.projectView,
   }),
+  /** What a compose file would create (D67), without creating anything. Admins only. */
+  planCompose: endpoint({
+    method: 'POST',
+    path: '/api/apps/compose/plan',
+    access: 'admin',
+    body: s.composeInput,
+    response: s.composePlan,
+  }),
+  /** Creates the app a compose file plans, when nothing in it is refused. */
+  importCompose: endpoint({
+    method: 'POST',
+    path: '/api/apps/compose',
+    access: 'admin',
+    body: s.composeInput,
+    response: s.projectView,
+  }),
   /** A catalog template, installed as the server's copy says. Standard templates: anyone. */
   installCatalogApp: endpoint({
     method: 'POST',

@@ -3,6 +3,7 @@ import {
   demoAccount,
   demoAlerts,
   demoAlertSettings,
+  demoComposePlan,
   demoDeployment,
   demoDeployments,
   demoEnvKeys,
@@ -82,6 +83,8 @@ export async function demoCall(
       return { ok: true }
     case 'getAlertSettings':
       return demoAlertSettings()
+    case 'planCompose':
+      return demoComposePlan()
     case 'storageOverview':
       return demoStorageOverview()
     case 'otherContainers':

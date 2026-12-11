@@ -91,6 +91,9 @@ export const CATEGORY_ORDER: CategoryId[] = [
 /** Drawn for "Run any image": a container. */
 export const IMAGE_SYMBOL = 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9'
 export const IMAGE_HUE = 220
+/** Drawn for "Import a compose file": stacked containers, as a compose file runs. */
+export const COMPOSE_SYMBOL =
+  'M4 5h16v4H4z M4 10h16v4H4z M4 15h16v4H4z M7 7h.01 M7 12h.01 M7 17h.01'
 
 /** Good first installs, in order: each replaces a cloud service most households pay for. */
 export const RECOMMENDED = [
