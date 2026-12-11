@@ -5,6 +5,7 @@ import * as b from './backups.ts'
 import * as m from './mail.ts'
 import * as mv from './moves.ts'
 import * as st from './starters.ts'
+import * as w from './widgets.ts'
 import * as s from './schemas.ts'
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -410,6 +411,29 @@ export const contract = {
     params: s.idParams,
     query: s.visitorsQuery,
     response: s.projectVisitorsView,
+  }),
+  /** The app's widget reading (D74): asked of the app's own API with the owner's token. */
+  appWidget: endpoint({
+    method: 'GET',
+    path: '/api/projects/:id/widget',
+    access: 'session',
+    params: s.idParams,
+    response: w.appWidgetView,
+  }),
+  setAppWidget: endpoint({
+    method: 'PUT',
+    path: '/api/projects/:id/widget',
+    access: 'session',
+    params: s.idParams,
+    body: w.appWidgetSetup,
+    response: w.appWidgetView,
+  }),
+  clearAppWidget: endpoint({
+    method: 'DELETE',
+    path: '/api/projects/:id/widget',
+    access: 'session',
+    params: s.idParams,
+    response: w.appWidgetView,
   }),
   /** How the app has been doing: its container, CPU and memory, addresses, and deploys. */
   projectInsight: endpoint({

@@ -191,7 +191,7 @@ export const dashboardCopy = {
     body: 'Every widget goes back to where a new install puts it. Your apps are not affected.',
     action: 'Reset layout',
   },
-  categories: { traffic: 'Traffic', instruments: 'Instruments', machine: 'Machine' },
+  categories: { traffic: 'Traffic', instruments: 'Instruments', machine: 'Machine', apps: 'Apps' },
   launcher: {
     empty: 'Apps you install show up here, one tile each.',
     browse: 'Browse apps',

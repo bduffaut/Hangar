@@ -78,6 +78,7 @@ async function toggle(next: boolean) {
 }
 .hg-visitors-switch p {
   margin: 0;
+  font-size: var(--hg-size-sm);
 }
 .hg-visitors-switch-row {
   display: flex;

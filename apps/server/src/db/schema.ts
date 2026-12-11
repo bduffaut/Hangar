@@ -364,6 +364,19 @@ export const uptimeDays = pgTable(
   (t) => [primaryKey({ columns: [t.projectId, t.day] })],
 )
 
+/**
+ * An app widget's token (D74), sealed with the instance key, and for Home Assistant the entities
+ * to show. One per app; removed with it.
+ */
+export const appWidgets = pgTable('app_widgets', {
+  projectId: uuid()
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  tokenSealed: text().notNull(),
+  entities: jsonb().$type<string[]>().notNull().default([]),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+})
+
 export const deployments = pgTable(
   'deployments',
   {

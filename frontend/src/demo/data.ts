@@ -4,12 +4,14 @@
 // renders it unchanged.
 import {
   catalogApp,
+  isAppWidgetKind,
   findAddon,
   nextCronRun,
   parseCron,
   serviceImage,
   type AccountView,
   type AlertList,
+  type AppWidgetView,
   type AlertSettings,
   type AddonKind,
   type AddressView,
@@ -863,6 +865,69 @@ const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b)
   const mid = Math.floor(sorted.length / 2)
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
+}
+
+/** The sample apps' home screen widgets (D74), as if each had a token. */
+export function demoAppWidget(projectId: string): AppWidgetView {
+  const record = projects.find((p) => p.view.id === projectId)
+  const kind = record?.view.catalogId
+  if (!isAppWidgetKind(kind)) {
+    throw Object.assign(new Error('This app has no widget.'), { status: 400, code: 'no_widget' })
+  }
+  const base = { kind, configured: true, entities: [], problem: null, at: new Date().toISOString() }
+  switch (kind) {
+    case 'jellyfin':
+      return {
+        ...base,
+        reading: {
+          kind,
+          sessions: 3,
+          playing: [
+            {
+              user: 'ben',
+              title: 'The Long Night',
+              series: 'Night Shift',
+              paused: false,
+              progress: 0.42,
+            },
+            { user: 'sam', title: 'Paper Planes', series: null, paused: true, progress: 0.81 },
+          ],
+        },
+      }
+    case 'immich':
+      return {
+        ...base,
+        reading: { kind, photos: 18_432, videos: 611, usageBytes: 214 * 1024 ** 3 },
+      }
+    case 'home-assistant': {
+      const entities = ['sensor.outside_temperature', 'light.living_room', 'lock.front_door']
+      return {
+        ...base,
+        entities,
+        reading: {
+          kind,
+          total: 142,
+          lightsOn: 3,
+          entities: [
+            { id: entities[0]!, name: 'Outside', state: '6.5', unit: '°C' },
+            { id: entities[1]!, name: 'Living room', state: 'on', unit: null },
+            { id: entities[2]!, name: 'Front door', state: 'locked', unit: null },
+          ],
+        },
+      }
+    }
+    case 'uptime-kuma':
+      return {
+        ...base,
+        reading: {
+          kind,
+          monitors: [
+            { name: 'benduffaut.com', state: 'up' },
+            { name: 'Jellyfin', state: 'up' },
+          ],
+        },
+      }
+  }
 }
 
 export function demoInsight(projectId: string): ProjectInsight {

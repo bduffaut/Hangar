@@ -4,6 +4,7 @@ import {
   demoAlerts,
   demoAlertSettings,
   demoAppBackups,
+  demoAppWidget,
   demoBackups,
   demoComposePlan,
   demoDeployment,
@@ -198,6 +199,8 @@ export async function demoCall(
       return demoVisitorsSettings()
     case 'projectVisitors':
       return demoProjectVisitors(id, (input.query?.range as '24h' | '7d' | '30d') ?? '24h')
+    case 'appWidget':
+      return demoAppWidget(id)
     case 'projectInsight':
       return demoInsight(id)
     case 'flightStats':

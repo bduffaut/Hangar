@@ -42,6 +42,7 @@ import DeviceEditor from './DeviceEditor.vue'
 import HttpsEditor from './HttpsEditor.vue'
 import VisitorsSwitch from './VisitorsSwitch.vue'
 import PreviewsSwitch from './PreviewsSwitch.vue'
+import AppWidgetSetup from './AppWidgetSetup.vue'
 import DatabasesEditor from './DatabasesEditor.vue'
 import StorageEditor from './StorageEditor.vue'
 import AppBackups from './AppBackups.vue'
@@ -463,6 +464,9 @@ function goTo(id: string) {
       </section>
       <section id="ps-visitors" class="hg-settings-section" data-section="Visitors">
         <VisitorsSwitch :project="project" />
+      </section>
+      <section id="ps-widget" class="hg-settings-section" data-section="Widget">
+        <AppWidgetSetup :project="project" />
       </section>
       <section id="ps-webhook" class="hg-settings-section" data-section="Webhook">
         <HgPanel

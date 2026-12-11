@@ -22,6 +22,7 @@ import { storageRoutes } from './modules/storage/routes.ts'
 import { systemRoutes } from './modules/system/routes.ts'
 import { userRoutes } from './modules/users/routes.ts'
 import { visitorRoutes } from './modules/visitors/routes.ts'
+import { widgetRoutes } from './modules/widgets/routes.ts'
 import { webhookRoutes } from './modules/webhooks/routes.ts'
 
 export function buildApp(ctx: Ctx) {
@@ -49,6 +50,7 @@ export function buildApp(ctx: Ctx) {
     backupRoutes(scoped)
     storageRoutes(scoped)
     visitorRoutes(scoped)
+    widgetRoutes(scoped)
     insightRoutes(scoped)
     metricsRoutes(scoped)
     webhookRoutes(scoped)

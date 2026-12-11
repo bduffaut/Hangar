@@ -1,7 +1,8 @@
-import { dashboardCopy } from '@hangar/shared'
+import { APP_WIDGET_KINDS, appWidgetCopy, dashboardCopy } from '@hangar/shared'
 import { rowsFor } from '../../dashboard/layout.ts'
 import { defineDashboardPlugin } from '../../dashboard/types.ts'
 import ActivityWidget from './ActivityWidget.vue'
+import AppWidget from './AppWidget.vue'
 import DeparturesWidget from './DeparturesWidget.vue'
 import GaugeWidget, { type Reading } from './GaugeWidget.vue'
 import LauncherWidget from './LauncherWidget.vue'
@@ -78,6 +79,19 @@ export const builtInWidgets = defineDashboardPlugin({
         component: GaugeWidget,
         props: { reading },
         size: { w: 3, h: rowsFor(150), minW: 2, minH: rowsFor(120) },
+      })
+    }
+    // Readings from apps' own APIs (D74), each set up with a token on its app's settings.
+    for (const kind of APP_WIDGET_KINDS) {
+      registerWidget({
+        id: `hangar.app.${kind}`,
+        title: appWidgetCopy[kind].title,
+        description: appWidgetCopy[kind].description,
+        category: categories.apps,
+        component: AppWidget,
+        props: { kind },
+        size: { w: 4, h: rowsFor(160), minW: 3 },
+        sizeToContent: true,
       })
     }
     registerWidget({

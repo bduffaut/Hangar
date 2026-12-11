@@ -73,6 +73,7 @@ async function toggle(next: boolean) {
 }
 .hg-previews p {
   margin: 0;
+  font-size: var(--hg-size-sm);
 }
 .hg-previews-row {
   display: flex;
