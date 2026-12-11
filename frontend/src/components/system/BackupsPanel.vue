@@ -440,6 +440,12 @@ const runSummary = (run: BackupRunView) => {
 </template>
 
 <style scoped>
+.hg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hg-space-2);
+}
 .hg-backups-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));

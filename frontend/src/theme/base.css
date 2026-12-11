@@ -294,9 +294,11 @@ pre {
  * library's own styles, below any component's scoped styles.
  */
 @layer hangar {
+  /* Buttons and fields set in the body size, so a row of them lines up with the text around it. */
   .p-button {
     min-height: 2.5rem;
     padding-inline: 1rem;
+    font-size: var(--hg-size-base);
     letter-spacing: 0.01em;
   }
   .p-button.p-button-sm {
@@ -358,6 +360,11 @@ pre {
     background: color-mix(in srgb, var(--hg-canvas) 55%, transparent);
     border-color: var(--hg-line);
   }
+  .p-inputtext,
+  .p-select-label,
+  .p-textarea {
+    font-size: var(--hg-size-base);
+  }
   .p-inputtext:enabled:focus,
   .p-select.p-focus,
   .p-textarea:focus {
@@ -368,6 +375,12 @@ pre {
     .p-inputtext,
     .p-select {
       min-height: 2.75rem;
+    }
+    /* Phones zoom into any field set smaller than 16px. */
+    .p-inputtext,
+    .p-select-label,
+    .p-textarea {
+      font-size: 1rem;
     }
   }
 

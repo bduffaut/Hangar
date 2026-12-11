@@ -173,7 +173,7 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
           />
           <label class="hg-compose-file">
             <input type="file" accept=".yml,.yaml,text/yaml" @change="readFile" />
-            <BaseIcon name="upload" :size="16" /> Open a file
+            <BaseIcon name="upload" :size="18" /> Open a file
           </label>
           <BaseButton
             variant="ghost"
@@ -284,14 +284,21 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
 .hg-back-icon {
   transform: rotate(180deg);
 }
+.hg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hg-space-1) var(--hg-space-2);
+}
 .hg-compose-file {
   display: inline-flex;
   align-items: center;
   gap: var(--hg-space-2);
-  padding: var(--hg-space-2) var(--hg-space-3);
+  min-height: 2.5rem;
+  padding: 0 var(--hg-space-3);
   border-radius: var(--hg-radius-md);
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   cursor: pointer;
   transition: color var(--hg-motion-fast) var(--hg-motion-easing);
 }

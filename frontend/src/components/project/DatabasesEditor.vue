@@ -177,6 +177,7 @@ async function remove() {
   border-radius: var(--hg-radius-sm);
   color: var(--addon-ink);
   background: color-mix(in srgb, var(--addon-ink) 14%, transparent);
+  flex: none;
   --addon-ink: var(--hg-accent);
 }
 [data-kind='postgres'] {
@@ -193,12 +194,12 @@ async function remove() {
 }
 .hg-addons-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   gap: var(--hg-space-2);
 }
 .hg-addon-choice {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--hg-space-3);
   padding: var(--hg-space-3);
   text-align: left;

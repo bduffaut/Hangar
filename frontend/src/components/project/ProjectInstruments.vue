@@ -687,6 +687,7 @@ const shortImage = (image: string) => image.replace(/@sha256:[a-f0-9]+$/, '')
   gap: var(--hg-space-1);
   padding: var(--hg-space-4) var(--hg-space-5) var(--hg-space-3) 0;
   min-width: 0;
+  container-type: inline-size;
 }
 .hg-gauge + .hg-gauge {
   padding-left: var(--hg-space-5);
@@ -701,10 +702,13 @@ const shortImage = (image: string) => image.replace(/@sha256:[a-f0-9]+$/, '')
   display: grid;
   gap: var(--hg-space-1);
 }
+/* One line always: a long reading like "12 h 47 min" shrinks to its column rather than
+   wrapping and making its gauge taller than its neighbours. */
 .hg-gauge-value {
   font-family: var(--hg-display);
   font-weight: var(--hg-weight-semibold);
-  font-size: var(--hg-size-xxl);
+  font-size: min(var(--hg-size-xxl), 17cqi);
+  white-space: nowrap;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;

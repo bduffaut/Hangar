@@ -124,7 +124,7 @@ const sections = computed(() =>
 const recommended = computed(() =>
   RECOMMENDED.map((id) => CATALOG.find((a) => a.id === id))
     .filter((a): a is CatalogApp => Boolean(a) && !installedOf.value.has(a!.id))
-    .slice(0, 3),
+    .slice(0, 4),
 )
 const resultLine = computed(() => {
   const n = shown.value.length
@@ -446,6 +446,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   padding-top: var(--hg-space-3);
   border-top: 1px solid var(--hg-line);
 }
+/* The ways to bring your own app sit together, under one line. */
+.hg-index-image + .hg-index-image {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 
 .hg-catalog-main {
   display: grid;
@@ -617,8 +623,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 .hg-featured-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  /* Four picks: two by two, or one row of four on very wide screens, never one left alone. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--hg-space-4);
+}
+@media (min-width: 110rem) {
+  .hg-featured-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .hg-grid {
   display: grid;
@@ -683,12 +695,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .hg-catalog-more {
   margin: 0;
   font-size: var(--hg-size-sm);
-}
-
-@media (max-width: 80rem) {
-  .hg-featured-grid {
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  }
 }
 
 /* Narrower: the index becomes a row of categories above the results. */

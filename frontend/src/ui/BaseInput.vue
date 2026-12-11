@@ -37,4 +37,10 @@ defineProps<{
   font-family: var(--hg-mono);
   font-size: var(--hg-size-sm);
 }
+/* Phones zoom into any field set smaller than 16px. */
+@media (pointer: coarse) {
+  .hg-mono {
+    font-size: 1rem;
+  }
+}
 </style>

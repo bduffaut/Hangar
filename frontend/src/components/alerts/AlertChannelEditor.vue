@@ -128,13 +128,14 @@ async function test() {
   gap: var(--hg-space-2);
   font-size: var(--hg-size-sm);
 }
+/* A grid, so the boxes line up in columns rather than ragged rows. */
 .hg-channel-kinds {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   gap: var(--hg-space-2) var(--hg-space-4);
 }
 .hg-channel-kinds-label {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   font-size: var(--hg-size-sm);
 }
 .hg-check {

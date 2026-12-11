@@ -264,20 +264,23 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
             >
               <BasePassword id="acc-github" v-model="githubToken" autocomplete="off" />
             </BaseField>
-            <div>
-              <BaseButton
-                :variant="githubApp ? 'secondary' : 'primary'"
-                icon="github"
-                label="Save token"
-                :disabled="!githubToken.trim() || busy !== null"
-                :loading="busy === 'github'"
-                @click="saveGithub(githubToken.trim())"
-              />
-            </div>
           </template>
           <BaseMessage v-if="errors.github" tone="error">{{ errors.github }}</BaseMessage>
-          <div v-if="githubConnected || account?.github.login">
+          <div
+            v-if="!githubApp || showToken || githubConnected || account?.github.login"
+            class="hg-actions"
+          >
             <BaseButton
+              v-if="!githubApp || showToken"
+              :variant="githubApp ? 'secondary' : 'primary'"
+              icon="github"
+              label="Save token"
+              :disabled="!githubToken.trim() || busy !== null"
+              :loading="busy === 'github'"
+              @click="saveGithub(githubToken.trim())"
+            />
+            <BaseButton
+              v-if="githubConnected || account?.github.login"
               variant="ghost"
               label="Disconnect"
               :disabled="busy !== null"

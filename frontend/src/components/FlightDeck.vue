@@ -294,9 +294,11 @@ const historyLabel = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The trace takes the room the panel has, so a deck as tall as Traffic beside it reads as a
+   chart rather than as empty space above a thin strip. */
 .hg-gauge-trace {
   align-self: end;
-  height: 2.25rem;
+  height: clamp(2.25rem, 100%, 6rem);
   margin-top: var(--hg-space-3);
 }
 

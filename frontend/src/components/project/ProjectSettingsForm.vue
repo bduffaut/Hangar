@@ -496,7 +496,7 @@ function goTo(id: string) {
       </section>
       <section id="ps-delete" class="hg-settings-section" data-section="Delete">
         <HgPanel title="Delete project" class="hg-danger">
-          <p class="hg-muted">{{ confirmCopy.deleteProject.body }}</p>
+          <p class="hg-muted hg-danger-body">{{ confirmCopy.deleteProject.body }}</p>
           <div class="hg-danger-action">
             <BaseButton
               variant="danger"
@@ -592,6 +592,8 @@ function goTo(id: string) {
   min-width: 0;
 }
 .hg-settings-section {
+  display: grid;
+  gap: var(--hg-space-5);
   scroll-margin-top: var(--hg-space-6);
 }
 .hg-settings-section:empty {
@@ -678,6 +680,11 @@ function goTo(id: string) {
 }
 .hg-danger {
   border-left: 3px solid var(--hg-danger);
+}
+.hg-danger-body {
+  margin: 0;
+  max-width: 62ch;
+  font-size: var(--hg-size-sm);
 }
 .hg-danger-action {
   margin-top: var(--hg-space-4);

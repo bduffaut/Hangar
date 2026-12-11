@@ -182,7 +182,12 @@ async function remove(user: UserView) {
     >
       <BaseSkeleton v-if="!users" height="6rem" />
       <ul v-else class="hg-people-list is-roster">
-        <li v-for="user in users" :key="user.id" :data-user="user.username">
+        <li
+          v-for="user in users"
+          :key="user.id"
+          :data-user="user.username"
+          :class="{ 'has-controls': user.id !== session.session?.user.id }"
+        >
           <span class="hg-people-badge" :class="`is-${user.role}`" aria-hidden="true">{{
             user.username.charAt(0).toUpperCase()
           }}</span>
@@ -487,15 +492,22 @@ async function remove(user: UserView) {
   justify-content: space-between;
   gap: var(--hg-space-3);
 }
-@media (max-width: 40rem) {
-  .hg-people-list.is-roster li {
+/* The roster sits in a half-width panel, so it answers to its own width, not the window's:
+   when a member's controls would squeeze their name, the controls drop under it. */
+.hg-people-list.is-roster {
+  container-type: inline-size;
+}
+@container (max-width: 40rem) {
+  .hg-people-list.is-roster li.has-controls {
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .hg-people-list.is-roster .hg-people-actions {
-    grid-column: 1 / -1;
+  .hg-people-list.is-roster li.has-controls .hg-people-actions {
+    grid-column: 2 / -1;
     flex-wrap: wrap;
     justify-content: flex-start;
   }
+}
+@media (max-width: 40rem) {
   .hg-people-form {
     grid-template-columns: minmax(0, 1fr);
   }
