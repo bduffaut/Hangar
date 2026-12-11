@@ -7,8 +7,9 @@
 //   node scripts/boot-templates.mjs <id> [<id> ...]       boot these and check them
 //
 // Everything it makes is named hgboot-<run>-… and removed afterwards, pass or fail. It never
-// touches other containers. Hardware (a USB device, the graphics chip, the computer's network)
-// is left out: those parts need a real computer, and the app must still start without them.
+// touches other containers. Hardware (the graphics chip, the computer's network) is left out:
+// those parts need a real computer, and the app must still start without them. An app that needs a
+// USB device to run at all (Zigbee2MQTT) cannot start here, so for it only the image is checked.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -265,6 +266,18 @@ async function main(argv) {
       continue
     }
     log(`${template.name} (${id})`)
+    if (template.device) {
+      const pulled = docker(['pull', '-q', template.image], { allowFail: true })
+      if (pulled.ok) {
+        log(
+          `✓ ${id}: the image pulls; it needs its ${template.device.label} to start, so not booted`,
+        )
+      } else {
+        log(`✗ ${id}: the image did not pull: ${pulled.err}`)
+        failed++
+      }
+      continue
+    }
     try {
       const seconds = await boot(
         template,
