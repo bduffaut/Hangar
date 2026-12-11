@@ -231,7 +231,7 @@ export function createGithub() {
     },
 
     /**
-     * Compose files in a repository at a branch (D69), found by name anywhere in its tree:
+     * Compose files in a repository at a branch (D67), found by name anywhere in its tree:
      * compose.yaml, docker-compose.yml, docker-compose.prod.yml and the like.
      */
     async listComposeFiles(token: string, slug: string, ref: string): Promise<string[]> {

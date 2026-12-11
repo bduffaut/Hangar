@@ -281,7 +281,7 @@ export const contract = {
     query: s.githubBranchesQuery,
     response: z.array(z.string()),
   }),
-  /** Compose files in a repository, to import one (D69). */
+  /** Compose files in a repository, to import one (D67). */
   githubComposeFiles: endpoint({
     method: 'GET',
     path: '/api/github/compose-files',

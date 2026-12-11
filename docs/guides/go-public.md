@@ -81,10 +81,20 @@ checking every minute.
    secret.
 3. On GitHub, open the repository's **Settings → Webhooks**. When your GitHub connection may add
    webhooks, Hangar has already added it there. Otherwise press **Add webhook**, paste the URL and
-   the secret, choose content type `application/json`, and keep the push event.
+   the secret, choose content type `application/json`, and pick **Pushes** and **Pull requests**.
 
 Only signed GitHub requests are accepted. GitHub's **Recent Deliveries** tab on the webhook shows
 whether each push reached Hangar.
+
+### A preview for each pull request
+
+With the webhook set, turn on **Pull request previews** in the app's Settings. Each pull request
+opened from a branch of the same repository gets an app of its own, named `<app>-pr-<number>`,
+with the app's settings and environment variables, fresh storage, and its own address. A new push
+to the branch deploys it again, and closing the pull request removes it with its data. Pull
+requests from forks never get a preview, since their code would run with your environment
+variables. A webhook added before previews existed needs **Pull requests** ticked under its
+events.
 
 ## Before you publish
 

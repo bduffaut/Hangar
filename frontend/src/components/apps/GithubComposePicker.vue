@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { api, messageOf } from '../../api/client.ts'
 import { BaseButton, BaseField, BaseMessage, BaseSelect } from '../../ui/index.ts'
 
-// Picks a compose file from one of your GitHub repositories (D69): the repository, its branch,
+// Picks a compose file from one of your GitHub repositories (D67): the repository, its branch,
 // then one of the compose files found in it. Reads it with your own GitHub connection.
 const emit = defineEmits<{ loaded: [yaml: string, repo: string] }>()
 

@@ -8,6 +8,26 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Added
 
+- **Preview deploys (D73).** Turn on **Pull request previews** in an app's Settings and each pull
+  request from a branch of its repository gets its own app and address, removed when the pull
+  request closes. Pull requests from forks never get one. The GitHub webhook needs the **Pull
+  requests** event as well as **Pushes**: edit an existing webhook in the repository's settings to
+  add it.
+- **Starter templates (D72).** Publish → Start something new makes a repository in your GitHub with
+  a small Node.js, Python, Go, or static app, and deploys it.
+- **App widgets (D74).** Jellyfin, Immich, Home Assistant, and Uptime Kuma can show what they are
+  doing on the home page: add the app's token under its Settings → Widget, then add the widget
+  with Customize.
+- **Email alerts (D69).** An alert channel can be an email address. An admin sets the mail server
+  once in Settings.
+- **Uptime history.** Each app's page shows 90 days of checks, a bar per day.
+- **Compose from GitHub.** Import a compose file straight from one of your repositories.
+- **SFTP backups (D70).** Back up to another computer over SFTP, with a key Hangar makes.
+- **Move an app to another Hangar (D71).** Export an app into one passphrase-locked file and bring
+  it in on another Hangar. See
+  [Move an app](docs/guides/updating.md#move-an-app-to-another-hangar).
+- **Template guide.** [docs/TEMPLATES.md](docs/TEMPLATES.md) explains how to add an app to the
+  catalog, with a review checklist; a workflow boots every changed template.
 - **Nightly backups (D68).** Settings → Backups copies Hangar's database and every app's kept
   folders each night into one encrypted backup, on the main disk, a drive, or any S3-compatible
   service (S3, B2, R2, Wasabi, MinIO). Old copies thin out over six months, a monthly check makes

@@ -31,7 +31,9 @@ change it), Hangar copies its database and every app's kept folders into one enc
 
 - **Where:** this computer's main disk, a drive you added as a library (pick one Hangar can write
   to), or off-site to any S3-compatible service: Amazon S3, Backblaze B2, Cloudflare R2, Wasabi,
-  or MinIO. Off-site is the one that survives losing the computer.
+  or MinIO, or another computer over SFTP. Off-site is the one that survives losing the computer.
+  For SFTP, Hangar makes its own key and shows one line to add to the other computer's
+  `~/.ssh/authorized_keys`; press **Back up now** to check it works.
 - **How long:** the last 7 nights, then one a week for 4 weeks, then one a month for 6 months.
   Copies share what did not change, so each night adds only what is new.
 - **While it copies:** each app is paused for a moment while its folder is copied, so the copy is
@@ -47,8 +49,15 @@ change it), Hangar copies its database and every app's kept folders into one enc
 the recovery password** and keep it with your copy of `/opt/hangar/.env` (see below). Without it,
 nobody can read the backups, Hangar included if this computer is lost.
 
-Libraries themselves (your own folders, often large) are not backed up. SFTP destinations are
-not supported yet.
+Libraries themselves (your own folders, often large) are not backed up.
+
+## Move an app to another Hangar
+
+On an app's **Settings → Move**, type a passphrase and press **Make the file**. Hangar writes one
+file with the app's settings, environment variables, jobs, and kept folders, locked with that
+passphrase; the app is paused for a moment while each folder is copied. On the other Hangar, open
+**Apps → Bring in an app**, pick the file, and type the passphrase. Drives, ports on the computer,
+USB devices, backups, and deploy history stay behind.
 
 ## What a backup needs
 
