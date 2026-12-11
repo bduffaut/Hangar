@@ -21,5 +21,8 @@ export function alertRoutes(http: Http) {
     checkChannels(body)
     return saveAlertSettings(ctx, auth.user.id, body)
   })
-  route(http, contract.testAlertChannel, ({ body }) => testChannel(ctx, body.channel))
+  // Each test sends a real message, so a few a minute is plenty.
+  route(http, contract.testAlertChannel, ({ body }) => testChannel(ctx, body.channel), {
+    rateLimit: 10,
+  })
 }

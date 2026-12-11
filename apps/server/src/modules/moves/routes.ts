@@ -52,6 +52,15 @@ export function moveRoutes(http: Http) {
     )
     scope.post(APP_IMPORT_PATH, async (request, reply) => {
       const session = await authenticate(ctx, request, reply)
+      // Checked again by importApp, but first here, so a file is never written to disk for
+      // someone who could not bring it in.
+      if (session.user.role !== 'admin') {
+        throw new UserError(
+          403,
+          'admin_only',
+          'Only an admin can bring an app in from another Hangar.',
+        )
+      }
       const passphrase = parseInput(
         archivePassphrase,
         decodeHeader(request.headers[APP_IMPORT_PASSPHRASE_HEADER]),
