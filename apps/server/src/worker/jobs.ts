@@ -15,8 +15,10 @@ import { reconcile, reconnectOwnerNetworks } from './reconciler.ts'
 import { removeStack } from './stack.ts'
 import { syncVisitorSites } from '../modules/visitors/service.ts'
 import { recordAppSamples } from '../modules/insight/service.ts'
+import { executeRun, pruneRuns, recoverRuns, startDueJobs } from './runs.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
+const RUN_CONCURRENCY = 3
 /** A deploy that a restart cut short this recently is tried again when Hangar starts. */
 const RETRY_INTERRUPTED_MS = 15 * 60_000
 
@@ -77,6 +79,7 @@ export async function recover(ctx: Ctx): Promise<void> {
     ctx.log.info({ container: container.name }, 'Removed a leftover stack service')
   }
 
+  await recoverRuns(ctx)
   await sweepBuildDirs(ctx)
   await reconcile(ctx)
 
@@ -108,7 +111,10 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
 
   await ctx.queue.work('build', handleDeployment)
   await ctx.queue.work('deploy', handleDeployment)
-  await ctx.queue.work('gc', () => collectGarbage(ctx))
+  await ctx.queue.work('gc', async () => {
+    await collectGarbage(ctx)
+    await pruneRuns(ctx)
+  })
   await ctx.queue.work('reconcile', () => reconcile(ctx))
   await ctx.queue.work('poll', () => pollProjects(ctx))
   await ctx.queue.work('addresses', async ({ projectId }) => {
@@ -118,6 +124,12 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   // Visitor tracking (D59): new public apps join Umami, and pages get its script.
   await ctx.queue.work('visitors', () => syncVisitorSites(ctx))
   await ctx.queue.work('samples', () => recordAppSamples(ctx))
+  // Jobs (D65): a few runs at once, so one slow job never holds up another app's.
+  const runs = new Map<string, AbortController>()
+  await ctx.events.subscribe('run_cancel', ({ runId }) => runs.get(runId)?.abort('cancel'))
+  await ctx.queue.work('run', ({ runId }) => executeRun(ctx, runId, runs), RUN_CONCURRENCY)
+  await ctx.queue.work('cron', () => startDueJobs(ctx))
+  await ctx.queue.schedule('cron', '* * * * *')
   await ctx.queue.schedule('gc', '17 * * * *')
   await ctx.queue.schedule('visitors', '* * * * *')
   await ctx.queue.schedule('poll', '* * * * *')
@@ -130,6 +142,7 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
       await ctx.queue.stopWorking()
       const inFlight = [...running.values()]
       for (const { controller } of inFlight) controller.abort(ABORT_SHUTDOWN)
+      for (const controller of runs.values()) controller.abort('shutdown')
       const timeout = new Promise((resolve) => setTimeout(resolve, SHUTDOWN_WAIT_MS))
       await Promise.race([Promise.allSettled(inFlight.map((job) => job.done)), timeout])
     },

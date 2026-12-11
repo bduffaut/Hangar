@@ -11,6 +11,8 @@ import {
   LOG_STREAMS,
   TRIGGER_MODES,
   USER_ROLES,
+  RUN_STATUSES,
+  RUN_TRIGGERS,
   DEFAULT_BUILD_TIMEOUT_MINUTES,
   DEFAULT_MEMORY_LIMIT_MB,
   type Quota,
@@ -58,6 +60,8 @@ export const addressStatus = pgEnum('address_status', ADDRESS_STATUSES)
 export const appKind = pgEnum('app_kind', APP_KINDS)
 export const deployStrategy = pgEnum('deploy_strategy', DEPLOY_STRATEGIES)
 export const portProtocol = pgEnum('port_protocol', PORT_PROTOCOLS)
+export const runStatus = pgEnum('run_status', RUN_STATUSES)
+export const runTrigger = pgEnum('run_trigger', RUN_TRIGGERS)
 
 export const users = pgTable('users', {
   id: id(),
@@ -410,4 +414,51 @@ export const keptSecrets = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique().on(t.ownerId, t.appName, t.key)],
+)
+
+/** Commands an app runs on a schedule (D65), each run in a fresh container of its live image. */
+export const jobs = pgTable(
+  'jobs',
+  {
+    id: id(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    command: text().notNull(),
+    /** Five cron fields, read in `timezone`. */
+    schedule: text().notNull(),
+    timezone: text().notNull(),
+    timeoutMinutes: integer().notNull().default(30),
+    enabled: boolean().notNull().default(true),
+    /** The minute it last started on schedule, so a minute is never run twice. */
+    lastScheduledAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique().on(t.projectId, t.name)],
+)
+
+/** One run of a job, or of a command typed in the app's command box (no job). */
+export const jobRuns = pgTable(
+  'job_runs',
+  {
+    id: id(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    jobId: uuid().references(() => jobs.id, { onDelete: 'cascade' }),
+    command: text().notNull(),
+    trigger: runTrigger().notNull(),
+    status: runStatus().notNull().default('running'),
+    exitCode: integer(),
+    error: text(),
+    /** The end of what it printed, at most RUN_OUTPUT_MAX_BYTES. */
+    output: text().notNull().default(''),
+    truncated: boolean().notNull().default(false),
+    timeoutMinutes: integer().notNull(),
+    startedAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.projectId, t.startedAt), index().on(t.jobId, t.startedAt)],
 )

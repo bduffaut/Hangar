@@ -7,6 +7,8 @@ export interface EventMap {
   deployment_status: { deploymentId: string; projectId: string; status: string }
   deployment_logs: { deploymentId: string; seq: number }
   deployment_cancel: { deploymentId: string }
+  /** Stop a job's run (D65); the worker running it stops its container. */
+  run_cancel: { runId: string }
   address_status: { projectId: string }
 }
 

@@ -10,6 +10,7 @@ import { insightRoutes } from './modules/insight/routes.ts'
 import { metricsRoutes } from './modules/metrics/routes.ts'
 import { projectRoutes } from './modules/projects/routes.ts'
 import { quotaRoutes } from './modules/quotas/routes.ts'
+import { jobRoutes } from './modules/jobs/routes.ts'
 import { settingsRoutes } from './modules/settings/routes.ts'
 import { storageRoutes } from './modules/storage/routes.ts'
 import { systemRoutes } from './modules/system/routes.ts'
@@ -33,6 +34,7 @@ export function buildApp(ctx: Ctx) {
     envVarRoutes(scoped)
     addonRoutes(scoped)
     quotaRoutes(scoped)
+    jobRoutes(scoped)
     storageRoutes(scoped)
     visitorRoutes(scoped)
     insightRoutes(scoped)

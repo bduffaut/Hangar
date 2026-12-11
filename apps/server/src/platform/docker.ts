@@ -28,6 +28,8 @@ export const LABELS = {
   /** On a stack service container (D44): its service name, and a hash of how it was made. */
   service: 'hangar.service',
   serviceSpec: 'hangar.service-spec',
+  /** On a job's run container (D65): the run it belongs to. */
+  run: 'hangar.run',
 } as const
 
 /** One mount of an app container: a Hangar volume, or a library folder from the computer. */
@@ -72,6 +74,21 @@ export interface AppContainerSpec {
   hostNetwork?: boolean
   /** Ports published on `hostIp` only (D51), never on every address of the computer. */
   ports?: { port: number; protocol: 'tcp' | 'udp'; hostPort: number; hostIp: string }[]
+}
+
+/** A job's run (D65): a fresh container of the app's live image that runs one command, then goes. */
+export interface RunContainerSpec {
+  name: string
+  image: string
+  projectId: string
+  runId: string
+  command: string
+  env: Record<string, string>
+  memoryLimitMb: number
+  network: string
+  extraNetworks?: string[]
+  mounts?: AppMount[]
+  hostNetwork?: boolean
 }
 
 /** A supporting container of a stack (D44): never routed, only on its stack's network. */
@@ -524,6 +541,69 @@ export function createDocker(docker = new Dockerode()) {
       }
     },
 
+    /**
+     * Runs one command in a fresh container (D65) with the app's limits and networks, passing
+     * what it prints to `onOutput` as it comes. Resolves with the exit code once it ends; abort
+     * `signal` to stop it. The container is always removed afterwards.
+     */
+    async runOnce(
+      spec: RunContainerSpec,
+      onOutput: (text: string) => void,
+      signal: AbortSignal,
+    ): Promise<number> {
+      const leftover = await inspectContainer(spec.name)
+      if (leftover) await docker.getContainer(leftover.Id).remove({ force: true, v: true })
+      const container = await docker.createContainer({
+        name: spec.name,
+        Image: spec.image,
+        // `sh -c`, so a command can use pipes and `&&`; the image's own entrypoint is skipped.
+        Entrypoint: ['sh', '-c'],
+        Cmd: [spec.command],
+        Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
+        Labels: {
+          [LABELS.managed]: 'true',
+          [LABELS.kind]: 'run',
+          [LABELS.project]: spec.projectId,
+          [LABELS.run]: spec.runId,
+        },
+        HostConfig: {
+          ...appHostConfig(spec),
+          RestartPolicy: { Name: 'no' },
+          ...(spec.hostNetwork ? { NetworkMode: 'host' } : {}),
+        },
+      })
+      try {
+        for (const network of spec.hostNetwork ? [] : (spec.extraNetworks ?? [])) {
+          await docker.getNetwork(network).connect({ Container: container.id })
+        }
+        const raw = (await container.attach({
+          stream: true,
+          stdout: true,
+          stderr: true,
+        })) as unknown as Readable
+        const out = new PassThrough()
+        docker.modem.demuxStream(raw, out, out)
+        out.on('data', (chunk: Buffer) => onOutput(chunk.toString('utf8')))
+        raw.on('error', () => {})
+        await container.start()
+        const stop = () => void container.stop({ t: 5 }).catch(() => {})
+        if (signal.aborted) stop()
+        signal.addEventListener('abort', stop, { once: true })
+        try {
+          const { StatusCode } = (await container.wait()) as { StatusCode: number }
+          // Let the last of the output arrive before the stream is dropped.
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          return StatusCode
+        } finally {
+          signal.removeEventListener('abort', stop)
+          raw.destroy()
+        }
+      } finally {
+        await container.remove({ force: true, v: true }).catch(() => {})
+      }
+    },
+
+    listManagedRuns: () => listManaged('run'),
     listManagedApps: (projectId?: string) => listManaged('app', projectId),
     listManagedServices: (projectId?: string) => listManaged('service', projectId),
     listTunnels: () => listManaged('tunnel'),
@@ -814,7 +894,7 @@ export function createDocker(docker = new Dockerode()) {
   return api
 
   async function listManaged(
-    kind: 'app' | 'service' | 'tunnel',
+    kind: 'app' | 'service' | 'tunnel' | 'run',
     projectId?: string,
   ): Promise<ManagedContainer[]> {
     const label = [`${LABELS.managed}=true`, `${LABELS.kind}=${kind}`]

@@ -18,6 +18,8 @@ import {
   DESIRED_STATES,
   LINK_KINDS,
   LOG_STREAMS,
+  RUN_STATUSES,
+  RUN_TRIGGERS,
   TRIGGER_MODES,
   USER_ROLES,
 } from './enums.ts'
@@ -35,6 +37,7 @@ import {
 } from './validation.ts'
 import { ADDON_KINDS } from './addons.ts'
 import { quotaShape } from './quotas.ts'
+import { isValidTimeZone, parseCron } from './cron.ts'
 
 const id = z.uuid()
 const timestamp = z.iso.datetime({ offset: true })
@@ -1018,3 +1021,72 @@ export const projectInsight = z.object({
   }),
 })
 export type ProjectInsight = z.infer<typeof projectInsight>
+
+// Jobs (D65): commands an app runs on a schedule, each run in a fresh container of its image.
+
+export const JOB_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/
+export const JOB_COMMAND_MAX_LENGTH = 4000
+export const JOB_TIMEOUT_MAX_MINUTES = 24 * 60
+export const MAX_JOBS_PER_APP = 20
+
+const jobCommand = z
+  .string()
+  .trim()
+  .min(1, { error: 'Enter a command to run.' })
+  .max(JOB_COMMAND_MAX_LENGTH, { error: 'That command is too long.' })
+export const jobInput = z.object({
+  name: z.string().trim().toLowerCase().regex(JOB_NAME_PATTERN, {
+    error: 'Use lowercase letters, numbers and dashes, like nightly-cleanup.',
+  }),
+  command: jobCommand,
+  schedule: z
+    .string()
+    .trim()
+    .refine((v) => parseCron(v) !== null, {
+      error: 'That schedule is not valid. Use five fields: minute hour day month weekday.',
+    }),
+  timezone: z.string().refine(isValidTimeZone, { error: 'That time zone is not known.' }),
+  timeoutMinutes: z.number().int().min(1).max(JOB_TIMEOUT_MAX_MINUTES).default(30),
+  enabled: z.boolean().default(true),
+})
+export const jobPatch = jobInput.partial()
+export const jobParams = z.object({ id, jobId: id })
+export const runParams = z.object({ id, runId: id })
+export const consoleInput = z.object({
+  command: jobCommand,
+  timeoutMinutes: z.number().int().min(1).max(60).default(10),
+})
+
+export const jobRunView = z.object({
+  id,
+  jobId: id.nullable(),
+  command: z.string(),
+  trigger: z.enum(RUN_TRIGGERS),
+  status: z.enum(RUN_STATUSES),
+  exitCode: z.number().int().nullable(),
+  /** What went wrong before the command could run, like an app with no deploy yet. */
+  error: z.string().nullable(),
+  startedAt: timestamp,
+  finishedAt: timestamp.nullable(),
+})
+export type JobRunView = z.infer<typeof jobRunView>
+export const jobRunDetail = jobRunView.extend({
+  /** What it printed, the end of it when it printed a lot. */
+  output: z.string(),
+  truncated: z.boolean(),
+})
+export type JobRunDetail = z.infer<typeof jobRunDetail>
+
+export const jobView = z.object({
+  id,
+  name: z.string(),
+  command: z.string(),
+  schedule: z.string(),
+  timezone: z.string(),
+  timeoutMinutes: z.number().int(),
+  enabled: z.boolean(),
+  nextRunAt: timestamp.nullable(),
+  lastRun: jobRunView.nullable(),
+  createdAt: timestamp,
+})
+export type JobView = z.infer<typeof jobView>

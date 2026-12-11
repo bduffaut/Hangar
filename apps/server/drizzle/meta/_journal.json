@@ -169,6 +169,13 @@
       "when": 1796982007499,
       "tag": "0023_quotas",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796982671975,
+      "tag": "0024_jobs",
+      "breakpoints": true
     }
   ]
 }
