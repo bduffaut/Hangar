@@ -457,3 +457,9 @@ pre {
     padding: 0.35rem 0.55rem;
   }
 }
+
+/* A form's fields, one under another, with room between one field's help and the next label. */
+.hg-form {
+  display: grid;
+  gap: var(--hg-space-5);
+}

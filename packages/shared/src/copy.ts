@@ -1289,3 +1289,27 @@ export const computerCopy = {
   running: 'Running',
   stopped: 'Stopped',
 } as const
+
+/** Moving an app to another Hangar (D71). */
+export const moveCopy = {
+  exportTitle: 'Move to another Hangar',
+  exportMeaning:
+    'Hangar puts this app’s settings, env vars, jobs, and kept folders into one file, locked with a passphrase you choose. Bring that file into the other Hangar under Apps.',
+  passphrase: 'Passphrase',
+  passphraseHelp:
+    'You type it again on the other Hangar. Hangar cannot open the file without it, so keep it somewhere safe.',
+  pauseNote: 'The app pauses for a moment while each folder is copied.',
+  make: 'Make the file',
+  making: 'Copying the app into one file…',
+  ready: (size: string) => `The file is ready (${size}). It downloads once, within 30 minutes.`,
+  download: 'Download',
+  importTitle: 'Bring in an app',
+  importMeaning:
+    'Pick a .hangar file made on another Hangar. This Hangar checks the whole file first, then makes the app with its kept folders and starts it.',
+  file: 'App file',
+  name: 'Name here',
+  nameHelp: 'Leave empty to keep the name it had.',
+  bringIn: 'Bring it in',
+  bringing: 'Checking the file and making the app…',
+  done: (name: string) => `${name} is here and starting.`,
+} as const

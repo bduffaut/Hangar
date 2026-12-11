@@ -221,6 +221,23 @@ async function checkHostnames(
   }
 }
 
+/** The addresses that would pass `checkHostnames` here, each on its own (D71). */
+export async function usableHostnames(
+  ctx: Ctx,
+  role: UserRole,
+  hostnames: string[],
+): Promise<string[]> {
+  const usable: string[] = []
+  for (const hostname of hostnames) {
+    const ok = await checkHostnames(ctx, role, null, [...usable, hostname]).then(
+      () => true,
+      () => false,
+    )
+    if (ok) usable.push(hostname)
+  }
+  return usable
+}
+
 /** In development, tests and the CLI deploy from local file:// repositories. */
 function isAllowedRepoUrl(ctx: Ctx, repoUrl: string, role: UserRole): boolean {
   if (!ctx.config.isProduction && repoUrl.startsWith('file:///')) return true

@@ -1403,7 +1403,7 @@ async function install() {
 .hg-form,
 .hg-form-locked {
   display: grid;
-  gap: var(--hg-space-4);
+  gap: var(--hg-space-5);
 }
 .hg-form-locked p {
   margin: 0;

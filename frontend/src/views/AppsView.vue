@@ -9,6 +9,7 @@ import {
   CATEGORY_ORDER,
   type CategoryId,
   COMPOSE_SYMBOL,
+  MOVE_SYMBOL,
   IMAGE_HUE,
   IMAGE_SYMBOL,
   matchesQuery,
@@ -195,6 +196,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               <path :d="COMPOSE_SYMBOL" />
             </svg>
             <span>Import a compose file</span>
+          </RouterLink>
+        </li>
+        <li v-if="session.isAdmin" class="hg-index-image">
+          <RouterLink :to="{ name: 'move-import' }" class="hg-index-item">
+            <svg class="hg-index-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <path :d="MOVE_SYMBOL" />
+            </svg>
+            <span>Bring in an app</span>
           </RouterLink>
         </li>
       </ul>

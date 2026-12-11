@@ -370,7 +370,7 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
 }
 .hg-form {
   display: grid;
-  gap: var(--hg-space-4);
+  gap: var(--hg-space-5);
 }
 .hg-actions {
   display: flex;

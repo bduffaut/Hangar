@@ -202,6 +202,22 @@ export function createDocker(docker = new Dockerode()) {
     }
   }
 
+  /** A stopped container holding one volume at /data, for copying its files in or out (D71). */
+  async function volumeCarrier(volume: string, image: string, readOnly: boolean) {
+    await api.ensureImage(image)
+    return docker.createContainer({
+      name: `hangar-move-${Math.random().toString(16).slice(2, 10)}`,
+      Image: image,
+      Entrypoint: ['true'],
+      Labels: { [LABELS.managed]: 'true', [LABELS.kind]: 'backup' },
+      NetworkDisabled: true,
+      HostConfig: {
+        Mounts: [{ Type: 'volume', Source: volume, Target: '/data', ReadOnly: readOnly }],
+        NetworkMode: 'none',
+      },
+    })
+  }
+
   /** Limits shared by apps and stack services: memory, processes, CPU weight, capabilities. */
   function appHostConfig(spec: { network: string; memoryLimitMb: number; mounts?: AppMount[] }) {
     return {
@@ -678,6 +694,37 @@ export function createDocker(docker = new Dockerode()) {
         }
       } finally {
         await container.remove({ force: true, v: true }).catch(() => {})
+      }
+    },
+
+    /**
+     * A volume's files as a tar stream, read through a container that is created and never started
+     * (D71). Every path in the stream starts with `data/`. Call `close` when the stream is read.
+     */
+    async readVolume(
+      volume: string,
+      image: string,
+    ): Promise<{ stream: Readable; close: () => Promise<void> }> {
+      const container = await volumeCarrier(volume, image, true)
+      try {
+        const stream = (await container.getArchive({ path: '/data' })) as unknown as Readable
+        return {
+          stream,
+          close: () => container.remove({ force: true, v: false }).then(() => undefined),
+        }
+      } catch (error) {
+        await container.remove({ force: true, v: false }).catch(() => {})
+        throw error
+      }
+    },
+
+    /** Unpacks a tar stream from `readVolume` into a volume, keeping owners and modes (D71). */
+    async writeVolume(volume: string, image: string, tar: Readable): Promise<void> {
+      const container = await volumeCarrier(volume, image, false)
+      try {
+        await container.putArchive(tar, { path: '/' })
+      } finally {
+        await container.remove({ force: true, v: false }).catch(() => {})
       }
     },
 

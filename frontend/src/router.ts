@@ -82,6 +82,13 @@ const dashboard: RouteRecordRaw[] = [
     meta: { shell: true, admin: true },
   },
   {
+    // A .hangar file from another Hangar (D71). Admins, as the server enforces.
+    path: '/apps/bring-in',
+    name: 'move-import',
+    component: () => import('./views/MoveImportView.vue'),
+    meta: { shell: true, admin: true },
+  },
+  {
     path: '/apps/:id',
     name: 'app-install',
     component: () => import('./views/AppInstallView.vue'),

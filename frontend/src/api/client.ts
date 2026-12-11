@@ -1,4 +1,13 @@
-import { type Contract, contract, type EndpointName, errorCopy } from '@hangar/shared'
+import {
+  APP_IMPORT_NAME_HEADER,
+  APP_IMPORT_PASSPHRASE_HEADER,
+  APP_IMPORT_PATH,
+  type Contract,
+  contract,
+  type EndpointName,
+  errorCopy,
+  type ImportAppResult,
+} from '@hangar/shared'
 import type { z } from 'zod'
 import { demoCall } from '../demo/api.ts'
 import { isDemo } from '../demo/mode.ts'
@@ -108,6 +117,58 @@ export async function api<N extends EndpointName>(
     )
   }
   return payload as CallResult<N>
+}
+
+/**
+ * Sends a .hangar file from another Hangar (D71). Not in the contract: the body is the file itself.
+ * Uses XMLHttpRequest for the upload's progress, which fetch does not report.
+ */
+export function uploadAppArchive(
+  file: File,
+  passphrase: string,
+  name: string,
+  onProgress: (share: number) => void,
+): Promise<ImportAppResult> {
+  if (isDemo()) {
+    return Promise.reject(new ApiError(400, 'tour', 'Bringing in an app is off in the tour.'))
+  }
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('POST', APP_IMPORT_PATH)
+    request.setRequestHeader('Content-Type', 'application/octet-stream')
+    request.setRequestHeader('Accept', 'application/json')
+    request.setRequestHeader(APP_IMPORT_PASSPHRASE_HEADER, encodeURIComponent(passphrase))
+    if (name) request.setRequestHeader(APP_IMPORT_NAME_HEADER, encodeURIComponent(name))
+    if (csrfToken) request.setRequestHeader('X-CSRF-Token', csrfToken)
+    request.withCredentials = true
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total)
+    }
+    request.onerror = () => reject(new ApiError(0, 'network', errorCopy.network))
+    request.onload = () => {
+      let payload: unknown = null
+      try {
+        payload = JSON.parse(request.responseText)
+      } catch {
+        // Not JSON: answered below as unexpected.
+      }
+      if (request.status >= 200 && request.status < 300) {
+        resolve(payload as ImportAppResult)
+        return
+      }
+      const error = (payload as { error?: { code: string; message: string; hint?: string } } | null)
+        ?.error
+      reject(
+        new ApiError(
+          request.status,
+          error?.code ?? 'unexpected',
+          error?.message ?? errorCopy.unexpected,
+          error?.hint,
+        ),
+      )
+    }
+    request.send(file)
+  })
 }
 
 /** A message for any thrown value, for toasts and inline errors. */

@@ -92,6 +92,9 @@ export const CATEGORY_ORDER: CategoryId[] = [
 export const IMAGE_SYMBOL = 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9'
 export const IMAGE_HUE = 220
 /** Drawn for "Import a compose file": stacked containers, as a compose file runs. */
+/** A box arriving from elsewhere: an app brought in from another Hangar (D71). */
+export const MOVE_SYMBOL = 'M3 12h9m0 0-3-3m3 3-3 3 M13 6h8v12h-8 M17 6v12'
+
 export const COMPOSE_SYMBOL =
   'M4 5h16v4H4z M4 10h16v4H4z M4 15h16v4H4z M7 7h.01 M7 12h.01 M7 17h.01'
 

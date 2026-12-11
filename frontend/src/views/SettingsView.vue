@@ -559,7 +559,7 @@ const saveTunnel = (token: string | null) =>
 }
 .hg-form {
   display: grid;
-  gap: var(--hg-space-4);
+  gap: var(--hg-space-5);
 }
 .hg-note {
   font-size: var(--hg-size-sm);

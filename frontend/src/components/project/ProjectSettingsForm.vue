@@ -35,6 +35,7 @@ import {
 } from '../../ui/index.ts'
 import CopyField from '../CopyField.vue'
 import AddressEditor from './AddressEditor.vue'
+import AppMove from './AppMove.vue'
 import AddressStatus from './AddressStatus.vue'
 import HgPanel from '../HgPanel.vue'
 import DeviceEditor from './DeviceEditor.vue'
@@ -483,6 +484,9 @@ function goTo(id: string) {
             </div>
           </div>
         </HgPanel>
+      </section>
+      <section id="ps-move" class="hg-settings-section" data-section="Move">
+        <AppMove :project="project" />
       </section>
       <section id="ps-delete" class="hg-settings-section" data-section="Delete">
         <HgPanel title="Delete project" class="hg-danger">
