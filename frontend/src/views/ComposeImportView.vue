@@ -5,6 +5,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
+import GithubComposePicker from '../components/apps/GithubComposePicker.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import {
   BaseButton,
@@ -88,6 +89,19 @@ async function create() {
   }
 }
 
+const fromGithub = ref(false)
+async function loadedFromGithub(text: string, repo: string) {
+  yaml.value = text
+  if (!name.value.trim())
+    name.value = repo
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40)
+  fromGithub.value = false
+  await check()
+}
+
 async function readFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
@@ -113,7 +127,7 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
 <template>
   <PageHeader
     title="Import a compose file"
-    subtitle="Paste a docker-compose.yml. Hangar shows what it would create before it creates anything."
+    subtitle="Paste a docker-compose.yml or pick one from GitHub. Hangar shows what it would create before it creates anything."
   >
     <template #before>
       <RouterLink :to="{ name: 'apps' }" class="hg-back">
@@ -161,7 +175,15 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
             <input type="file" accept=".yml,.yaml,text/yaml" @change="readFile" />
             <BaseIcon name="upload" :size="16" /> Open a file
           </label>
+          <BaseButton
+            variant="ghost"
+            icon="github"
+            label="From GitHub"
+            :aria-expanded="fromGithub"
+            @click="fromGithub = !fromGithub"
+          />
         </div>
+        <GithubComposePicker v-if="fromGithub" @loaded="loadedFromGithub" />
       </form>
     </HgPanel>
 

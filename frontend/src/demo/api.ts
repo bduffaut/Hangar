@@ -109,6 +109,10 @@ export async function demoCall(
       return demoRepos
     case 'githubBranches':
       return ['main', 'dev']
+    case 'githubComposeFiles':
+      return ['docker-compose.yml', 'deploy/compose.prod.yaml']
+    case 'githubComposeFile':
+      return { yaml: DEMO_COMPOSE }
     case 'listProjects':
       return demoProjects()
     case 'getProject':
@@ -211,3 +215,22 @@ export async function demoCall(
       throw new DemoActionError(name)
   }
 }
+
+/** The compose file the tour reads from a sample repository. */
+const DEMO_COMPOSE = `services:
+  app:
+    image: ghcr.io/you/notes:1.4
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgres://notes:notes@db:5432/notes
+    depends_on: [db]
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: notes
+      POSTGRES_PASSWORD: notes
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
+`

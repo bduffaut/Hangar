@@ -112,6 +112,10 @@ async function paginate<T>(token: string, path: string): Promise<T[]> {
   return items
 }
 
+/** A compose file's name, in any folder. */
+export const COMPOSE_FILE = /(^|\/)(docker-)?compose(\.[\w-]+)?\.ya?ml$/
+export const COMPOSE_FILE_MAX = 256 * 1024
+
 export function createGithub() {
   return {
     async currentUser(token: string): Promise<{ id: number; login: string }> {
@@ -224,6 +228,40 @@ export function createGithub() {
     async listBranches(token: string, slug: string): Promise<string[]> {
       const branches = await paginate<{ name: string }>(token, `/repos/${slug}/branches`)
       return branches.map((branch) => branch.name)
+    },
+
+    /**
+     * Compose files in a repository at a branch (D69), found by name anywhere in its tree:
+     * compose.yaml, docker-compose.yml, docker-compose.prod.yml and the like.
+     */
+    async listComposeFiles(token: string, slug: string, ref: string): Promise<string[]> {
+      const tree = await request<{ tree: { path: string; type: string }[] }>(
+        token,
+        `/repos/${slug}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
+      )
+      return tree.tree
+        .filter((entry) => entry.type === 'blob' && COMPOSE_FILE.test(entry.path))
+        .map((entry) => entry.path)
+        .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))
+        .slice(0, 50)
+    },
+
+    /** One text file from a repository, at most COMPOSE_FILE_MAX bytes. */
+    async readFile(token: string, slug: string, path: string, ref: string): Promise<string> {
+      const file = await request<{
+        type: string
+        size: number
+        encoding?: string
+        content?: string
+      }>(
+        token,
+        `/repos/${slug}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`,
+      )
+      if (file.type !== 'file' || file.encoding !== 'base64' || file.content === undefined) {
+        throw new GithubError(422, 'That path is not a file.')
+      }
+      if (file.size > COMPOSE_FILE_MAX) throw new GithubError(413, 'That file is too large.')
+      return Buffer.from(file.content, 'base64').toString('utf8')
     },
 
     /** Creates a push webhook. Needs a token with permission to administer the repository's hooks. */

@@ -358,7 +358,26 @@ export const githubRepo = z.object({
   defaultBranch: z.string(),
   updatedAt: z.string().nullable(),
 })
-export const githubBranchesQuery = z.object({ repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/) })
+const repoSlug = z.string().regex(/^[\w.-]+\/[\w.-]+$/)
+export const githubBranchesQuery = z.object({ repo: repoSlug })
+const gitRef = z
+  .string()
+  .min(1)
+  .max(250)
+  .regex(/^[\w./-]+$/)
+  .refine((ref) => !ref.includes('..'))
+export const githubComposeFilesQuery = z.object({ repo: repoSlug, ref: gitRef })
+export const githubComposeFileQuery = z.object({
+  repo: repoSlug,
+  ref: gitRef,
+  path: z
+    .string()
+    .min(1)
+    .max(500)
+    .regex(/^[\w ./-]+\.ya?ml$/)
+    .refine((path) => !path.split('/').includes('..') && !path.startsWith('/')),
+})
+export const githubComposeFile = z.object({ yaml: z.string() })
 
 // Projects
 

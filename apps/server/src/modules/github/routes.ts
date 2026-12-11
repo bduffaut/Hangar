@@ -54,6 +54,9 @@ function githubFailure(error: unknown): never {
       'GitHub could not find that repository with the saved token.',
     )
   }
+  if (error instanceof GithubError && (error.status === 413 || error.status === 422)) {
+    throw new UserError(400, 'github_file', error.message)
+  }
   throw new UserError(
     502,
     'github_unreachable',
@@ -123,5 +126,18 @@ export function githubRoutes(http: Http) {
   route(http, contract.githubBranches, async ({ auth, query }) => {
     const token = await requireToken(ctx, auth.user.id)
     return ctx.github.listBranches(token, query.repo).catch(githubFailure)
+  })
+
+  route(http, contract.githubComposeFiles, async ({ auth, query }) => {
+    const token = await requireToken(ctx, auth.user.id)
+    return ctx.github.listComposeFiles(token, query.repo, query.ref).catch(githubFailure)
+  })
+
+  route(http, contract.githubComposeFile, async ({ auth, query }) => {
+    const token = await requireToken(ctx, auth.user.id)
+    const yaml = await ctx.github
+      .readFile(token, query.repo, query.path, query.ref)
+      .catch(githubFailure)
+    return { yaml }
   })
 }
