@@ -1,6 +1,7 @@
 import {
   defaultDomain,
   isValidDomain,
+  type Quota,
   type Settings,
   type SettingsView,
   sslipDomain,
@@ -62,15 +63,22 @@ export async function settingsView(ctx: Ctx, userId: string): Promise<SettingsVi
     privateUrl: ctx.config.tailscaleHostname
       ? `${ctx.config.tailscaleHttps ? 'https' : 'http'}://${ctx.config.tailscaleHostname}`
       : null,
+    memberQuota: s.memberQuota,
   }
 }
 
 /** Changing an address re-renders every route. */
 export async function updateSettings(
   ctx: Ctx,
-  patch: { lanIp?: string; publicDomains?: string[] },
+  patch: { lanIp?: string; publicDomains?: string[]; memberQuota?: Quota },
 ): Promise<void> {
   const next: Partial<Settings> = {}
+  if (patch.memberQuota !== undefined) next.memberQuota = patch.memberQuota
+  // Limits alone change no address, so they skip re-rendering the routes.
+  if (patch.lanIp === undefined && patch.publicDomains === undefined) {
+    await setSettings(ctx.db, next)
+    return
+  }
   if (patch.lanIp !== undefined) {
     next.lanIp = patch.lanIp
     next.lanDomain = sslipDomain(patch.lanIp)

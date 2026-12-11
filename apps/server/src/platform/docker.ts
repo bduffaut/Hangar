@@ -28,6 +28,8 @@ export const LABELS = {
   /** On a stack service container (D44): its service name, and a hash of how it was made. */
   service: 'hangar.service',
   serviceSpec: 'hangar.service-spec',
+  /** On a job's run container (D65): the run it belongs to. */
+  run: 'hangar.run',
 } as const
 
 /** One mount of an app container: a Hangar volume, or a library folder from the computer. */
@@ -72,6 +74,34 @@ export interface AppContainerSpec {
   hostNetwork?: boolean
   /** Ports published on `hostIp` only (D51), never on every address of the computer. */
   ports?: { port: number; protocol: 'tcp' | 'udp'; hostPort: number; hostIp: string }[]
+}
+
+/** A job's run (D65): a fresh container of the app's live image that runs one command, then goes. */
+/** A short-lived backup helper (D68). */
+export interface HelperSpec {
+  name: string
+  image: string
+  command: string
+  env: Record<string, string>
+  mounts: { type: 'volume' | 'bind'; source: string; target: string; readOnly: boolean }[]
+  /** None when null. */
+  network: string | null
+  memoryMb?: number
+}
+const HELPER_OUTPUT_MAX = 256 * 1024
+
+export interface RunContainerSpec {
+  name: string
+  image: string
+  projectId: string
+  runId: string
+  command: string
+  env: Record<string, string>
+  memoryLimitMb: number
+  network: string
+  extraNetworks?: string[]
+  mounts?: AppMount[]
+  hostNetwork?: boolean
 }
 
 /** A supporting container of a stack (D44): never routed, only on its stack's network. */
@@ -170,6 +200,22 @@ export function createDocker(docker = new Dockerode()) {
       if (isNotFound(error)) return null
       throw error
     }
+  }
+
+  /** A stopped container holding one volume at /data, for copying its files in or out (D71). */
+  async function volumeCarrier(volume: string, image: string, readOnly: boolean) {
+    await api.ensureImage(image)
+    return docker.createContainer({
+      name: `hangar-move-${Math.random().toString(16).slice(2, 10)}`,
+      Image: image,
+      Entrypoint: ['true'],
+      Labels: { [LABELS.managed]: 'true', [LABELS.kind]: 'backup' },
+      NetworkDisabled: true,
+      HostConfig: {
+        Mounts: [{ Type: 'volume', Source: volume, Target: '/data', ReadOnly: readOnly }],
+        NetworkMode: 'none',
+      },
+    })
   }
 
   /** Limits shared by apps and stack services: memory, processes, CPU weight, capabilities. */
@@ -524,9 +570,194 @@ export function createDocker(docker = new Dockerode()) {
       }
     },
 
+    /**
+     * Runs one command in a fresh container (D65) with the app's limits and networks, passing
+     * what it prints to `onOutput` as it comes. Resolves with the exit code once it ends; abort
+     * `signal` to stop it. The container is always removed afterwards.
+     */
+    async runOnce(
+      spec: RunContainerSpec,
+      onOutput: (text: string) => void,
+      signal: AbortSignal,
+    ): Promise<number> {
+      const leftover = await inspectContainer(spec.name)
+      if (leftover) await docker.getContainer(leftover.Id).remove({ force: true, v: true })
+      const container = await docker.createContainer({
+        name: spec.name,
+        Image: spec.image,
+        // `sh -c`, so a command can use pipes and `&&`; the image's own entrypoint is skipped.
+        Entrypoint: ['sh', '-c'],
+        Cmd: [spec.command],
+        Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
+        Labels: {
+          [LABELS.managed]: 'true',
+          [LABELS.kind]: 'run',
+          [LABELS.project]: spec.projectId,
+          [LABELS.run]: spec.runId,
+        },
+        HostConfig: {
+          ...appHostConfig(spec),
+          RestartPolicy: { Name: 'no' },
+          ...(spec.hostNetwork ? { NetworkMode: 'host' } : {}),
+        },
+      })
+      try {
+        for (const network of spec.hostNetwork ? [] : (spec.extraNetworks ?? [])) {
+          await docker.getNetwork(network).connect({ Container: container.id })
+        }
+        const raw = (await container.attach({
+          stream: true,
+          stdout: true,
+          stderr: true,
+        })) as unknown as Readable
+        const out = new PassThrough()
+        docker.modem.demuxStream(raw, out, out)
+        out.on('data', (chunk: Buffer) => onOutput(chunk.toString('utf8')))
+        raw.on('error', () => {})
+        await container.start()
+        const stop = () => void container.stop({ t: 5 }).catch(() => {})
+        if (signal.aborted) stop()
+        signal.addEventListener('abort', stop, { once: true })
+        try {
+          const { StatusCode } = (await container.wait()) as { StatusCode: number }
+          // Let the last of the output arrive before the stream is dropped.
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          return StatusCode
+        } finally {
+          signal.removeEventListener('abort', stop)
+          raw.destroy()
+        }
+      } finally {
+        await container.remove({ force: true, v: true }).catch(() => {})
+      }
+    },
+
+    /**
+     * Runs a backup helper (D68) to the end and returns its exit code and the last of its output.
+     * It has no capabilities but reading every file, and no network unless given one.
+     */
+    async runHelper(
+      spec: HelperSpec,
+      signal?: AbortSignal,
+    ): Promise<{ exitCode: number; output: string }> {
+      const leftover = await inspectContainer(spec.name)
+      if (leftover) await docker.getContainer(leftover.Id).remove({ force: true, v: true })
+      await api.ensureImage(spec.image)
+      const container = await docker.createContainer({
+        name: spec.name,
+        Image: spec.image,
+        Entrypoint: ['sh', '-c'],
+        Cmd: [spec.command],
+        User: '0:0',
+        Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
+        Labels: { [LABELS.managed]: 'true', [LABELS.kind]: 'backup' },
+        HostConfig: {
+          Mounts: spec.mounts.map((m) => ({
+            Type: m.type,
+            Source: m.source,
+            Target: m.target,
+            ReadOnly: m.readOnly,
+          })),
+          NetworkMode: spec.network ?? 'none',
+          // Reading (and, for a restore, writing) any file, whoever owns it; nothing more.
+          CapDrop: ['ALL'],
+          CapAdd: ['DAC_OVERRIDE', 'DAC_READ_SEARCH', 'CHOWN', 'FOWNER', 'FSETID'],
+          SecurityOpt: ['no-new-privileges'],
+          Memory: (spec.memoryMb ?? 1024) * 1024 * 1024,
+          PidsLimit: 256,
+        },
+      })
+      try {
+        const raw = (await container.attach({
+          stream: true,
+          stdout: true,
+          stderr: true,
+        })) as unknown as Readable
+        const out = new PassThrough()
+        docker.modem.demuxStream(raw, out, out)
+        let output = ''
+        out.on('data', (chunk: Buffer) => {
+          output = (output + chunk.toString('utf8')).slice(-HELPER_OUTPUT_MAX)
+        })
+        raw.on('error', () => {})
+        await container.start()
+        const stop = () => void container.stop({ t: 10 }).catch(() => {})
+        if (signal?.aborted) stop()
+        signal?.addEventListener('abort', stop, { once: true })
+        try {
+          const { StatusCode } = (await container.wait()) as { StatusCode: number }
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          return { exitCode: StatusCode, output }
+        } finally {
+          signal?.removeEventListener('abort', stop)
+          raw.destroy()
+        }
+      } finally {
+        await container.remove({ force: true, v: true }).catch(() => {})
+      }
+    },
+
+    /**
+     * A volume's files as a tar stream, read through a container that is created and never started
+     * (D71). Every path in the stream starts with `data/`. Call `close` when the stream is read.
+     */
+    async readVolume(
+      volume: string,
+      image: string,
+    ): Promise<{ stream: Readable; close: () => Promise<void> }> {
+      const container = await volumeCarrier(volume, image, true)
+      try {
+        const stream = (await container.getArchive({ path: '/data' })) as unknown as Readable
+        return {
+          stream,
+          close: () => container.remove({ force: true, v: false }).then(() => undefined),
+        }
+      } catch (error) {
+        await container.remove({ force: true, v: false }).catch(() => {})
+        throw error
+      }
+    },
+
+    /** Unpacks a tar stream from `readVolume` into a volume, keeping owners and modes (D71). */
+    async writeVolume(volume: string, image: string, tar: Readable): Promise<void> {
+      const container = await volumeCarrier(volume, image, false)
+      try {
+        await container.putArchive(tar, { path: '/' })
+      } finally {
+        await container.remove({ force: true, v: false }).catch(() => {})
+      }
+    },
+
+    /** Freezes a container's processes, for a consistent copy of its storage (D68). */
+    async pauseContainer(idOrName: string): Promise<void> {
+      await docker.getContainer(idOrName).pause()
+    },
+    async unpauseContainer(idOrName: string): Promise<void> {
+      await docker
+        .getContainer(idOrName)
+        .unpause()
+        .catch((error: unknown) => {
+          if (!isNotFound(error)) throw error
+        })
+    },
+
+    /** The image and the networks of a container, such as Hangar's own database. */
+    async containerPlacement(
+      idOrName: string,
+    ): Promise<{ image: string; networks: string[] } | null> {
+      const info = await inspectContainer(idOrName)
+      if (!info) return null
+      return {
+        image: info.Config.Image,
+        networks: Object.keys(info.NetworkSettings.Networks ?? {}),
+      }
+    },
+
+    listManagedRuns: () => listManaged('run'),
     listManagedApps: (projectId?: string) => listManaged('app', projectId),
     listManagedServices: (projectId?: string) => listManaged('service', projectId),
     listTunnels: () => listManaged('tunnel'),
+    listOtherContainers: listOthers,
 
     /** Pulls an image if it is not present yet. */
     async ensureImage(ref: string): Promise<void> {
@@ -813,8 +1044,29 @@ export function createDocker(docker = new Dockerode()) {
   }
   return api
 
+  /** Containers Hangar did not start: read-only, for the System page. */
+  async function listOthers() {
+    const containers = await docker.listContainers({ all: true })
+    return (
+      containers
+        // Hangar's own containers (its compose project) are Hangar, not "other".
+        .filter(
+          (c) =>
+            c.Labels?.[LABELS.managed] !== 'true' &&
+            !['hangar', 'hangar-dev'].includes(c.Labels?.['com.docker.compose.project'] ?? ''),
+        )
+        .map((c) => ({
+          id: c.Id,
+          name: (c.Names[0] ?? '').replace(/^\//, ''),
+          image: c.Image,
+          running: c.State === 'running',
+          status: c.Status,
+        }))
+    )
+  }
+
   async function listManaged(
-    kind: 'app' | 'service' | 'tunnel',
+    kind: 'app' | 'service' | 'tunnel' | 'run',
     projectId?: string,
   ): Promise<ManagedContainer[]> {
     const label = [`${LABELS.managed}=true`, `${LABELS.kind}=${kind}`]

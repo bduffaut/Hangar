@@ -15,6 +15,10 @@ import { useRoute } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import CopyField from '../components/CopyField.vue'
 import HgPanel from '../components/HgPanel.vue'
+import StorageOverview from '../components/system/StorageOverview.vue'
+import BackupsPanel from '../components/system/BackupsPanel.vue'
+import MailServerPanel from '../components/system/MailServerPanel.vue'
+import OtherContainers from '../components/system/OtherContainers.vue'
 import LibrariesPanel from '../components/LibrariesPanel.vue'
 import PortsPanel from '../components/PortsPanel.vue'
 import VisitorsPanel from '../components/VisitorsPanel.vue'
@@ -381,7 +385,10 @@ const saveTunnel = (token: string | null) =>
         </div>
       </HgPanel>
 
+      <StorageOverview v-if="section === 'storage'" />
       <LibrariesPanel v-if="section === 'storage'" />
+
+      <BackupsPanel v-if="section === 'backups'" />
 
       <VisitorsPanel v-if="section === 'visitors'" />
 
@@ -401,6 +408,8 @@ const saveTunnel = (token: string | null) =>
           </dl>
           <BaseSkeleton v-else height="8rem" />
         </HgPanel>
+        <MailServerPanel />
+        <OtherContainers />
         <HgPanel title="On the command line" description="Run these on the server itself.">
           <dl class="hg-readout">
             <dt>Update Hangar</dt>
@@ -475,7 +484,7 @@ const saveTunnel = (token: string | null) =>
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--hg-space-5);
-  animation: hg-section-in 320ms var(--hg-motion-easing) both;
+  animation: hg-section-in 180ms var(--hg-motion-easing) both;
 }
 @keyframes hg-section-in {
   from {
@@ -504,6 +513,7 @@ const saveTunnel = (token: string | null) =>
   grid-column: 1 / -1;
 }
 .hg-settings-page.is-public,
+.hg-settings-page.is-backups,
 .hg-settings-page.is-visitors {
   max-width: 60rem;
 }
@@ -549,7 +559,7 @@ const saveTunnel = (token: string | null) =>
 }
 .hg-form {
   display: grid;
-  gap: var(--hg-space-4);
+  gap: var(--hg-space-5);
 }
 .hg-note {
   font-size: var(--hg-size-sm);

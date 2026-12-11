@@ -7,12 +7,12 @@ import {
   envOf,
   fieldOfError,
   matchesQuery,
-  monogram,
   needsNothing,
   needsOf,
   parseEnvText,
   RECOMMENDED,
 } from './catalog.ts'
+import { APP_GLYPHS, glyphOf } from './glyphs.ts'
 
 describe('the catalog pages', () => {
   it('list every category of the catalog, and recommend apps that exist', () => {
@@ -21,13 +21,11 @@ describe('the catalog pages', () => {
     for (const id of RECOMMENDED) expect(catalogApp(id)).not.toBeNull()
   })
 
-  it('marks apps with their initials or first letters', () => {
-    expect(monogram('Home Assistant')).toBe('HA')
-    expect(monogram('Minecraft (Bedrock)')).toBe('MB')
-    expect(monogram('IT-Tools')).toBe('IT')
-    expect(monogram('Immich')).toBe('Im')
-    expect(monogram('Paperless-ngx')).toBe('Pa')
-    expect(monogram('ntfy')).toBe('Nt')
+  it('gives every catalog app its own glyph, and no glyph to an app that is gone', () => {
+    const ids = new Set(CATALOG.map((app) => app.id))
+    for (const app of CATALOG) expect(APP_GLYPHS[app.id], app.id).toBeTruthy()
+    for (const id of Object.keys(APP_GLYPHS)) expect(ids.has(id), id).toBe(true)
+    for (const app of CATALOG) expect(glyphOf(app)).toMatch(/^M[\d.]/)
   })
 
   it('says what an app needs', () => {

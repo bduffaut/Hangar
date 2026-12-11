@@ -18,6 +18,8 @@ import {
   DESIRED_STATES,
   LINK_KINDS,
   LOG_STREAMS,
+  RUN_STATUSES,
+  RUN_TRIGGERS,
   TRIGGER_MODES,
   USER_ROLES,
 } from './enums.ts'
@@ -33,6 +35,16 @@ import {
   PASSWORD_MIN_LENGTH,
   USERNAME_PATTERN,
 } from './validation.ts'
+import { ADDON_KINDS } from './addons.ts'
+import { quotaShape } from './quotas.ts'
+import { isValidTimeZone, parseCron } from './cron.ts'
+import {
+  ALERT_CHANNEL_KINDS,
+  EMAIL_CHANNEL_PATTERN,
+  ALERT_KINDS,
+  MAX_ALERT_CHANNELS,
+  QUIET_TIME_PATTERN,
+} from './alerts.ts'
 
 const id = z.uuid()
 const timestamp = z.iso.datetime({ offset: true })
@@ -131,6 +143,8 @@ export const userView = z.object({
   username: z.string(),
   role: z.enum(USER_ROLES),
   projectCount: z.number().int(),
+  /** Its own quota (D64); null when the default for members applies (admins have none). */
+  quota: quotaShape.nullable(),
   createdAt: timestamp,
 })
 export type UserView = z.infer<typeof userView>
@@ -139,7 +153,52 @@ export const inviteInput = z.object({
   role: z.enum(USER_ROLES).default('member'),
   /** A note for the admin, like who the link is for. */
   label: z.string().trim().max(100, { error: 'Keep the note under 100 characters.' }).optional(),
+  /** The quota the account starts with (D64); the default for members when left out. */
+  quota: quotaShape.optional(),
 })
+
+/** A whole class at once (D64): one link per name, each starting with the same quota. */
+export const classInvitesInput = z.object({
+  names: z
+    .array(z.string().trim().min(1).max(100, { error: 'Keep each name under 100 characters.' }))
+    .min(1, { error: 'Add at least one name.' })
+    .max(100, { error: 'Invite at most 100 people at once.' }),
+  quota: quotaShape.optional(),
+})
+export const classInvites = z.array(
+  z.object({ name: z.string(), token: z.string(), expiresAt: timestamp }),
+)
+
+export const quotaUsage = z.object({
+  memoryMb: z.number().int(),
+  apps: z.number().int(),
+  storageBytes: z.number(),
+})
+/** An account's limits and what it uses now (D64). */
+export const quotaView = z.object({ limits: quotaShape, usage: quotaUsage })
+export type QuotaView = z.infer<typeof quotaView>
+export const userQuotaInput = z.object({ quota: quotaShape.nullable() })
+
+/** Everyone's apps on one page, for a teacher (D64): names and states, nothing inside them. */
+export const peopleAppsView = z.array(
+  z.object({
+    userId: id,
+    username: z.string(),
+    role: z.enum(USER_ROLES),
+    limits: quotaShape,
+    usage: quotaUsage,
+    apps: z.array(
+      z.object({
+        name: z.string(),
+        kind: z.enum(APP_KINDS),
+        catalogId: z.string().nullable(),
+        state: z.enum(['running', 'stopped', 'failed', 'deploying', 'new']),
+        memoryLimitMb: z.number().int(),
+      }),
+    ),
+  }),
+)
+export type PeopleAppsView = z.infer<typeof peopleAppsView>
 export const inviteView = z.object({
   id,
   role: z.enum(USER_ROLES),
@@ -192,6 +251,8 @@ export const settingsView = z.object({
    * https://hangar.tail1234.ts.net. Null when Hangar was installed without Tailscale.
    */
   privateUrl: z.string().nullable(),
+  /** What a member account may use unless an admin set its own limits (D64). */
+  memberQuota: quotaShape,
 })
 export type SettingsView = z.infer<typeof settingsView>
 
@@ -202,6 +263,7 @@ export const settingsPatch = z
     publicDomains: z
       .array(z.string().trim().toLowerCase().max(253, { error: 'That domain is too long.' }))
       .max(MAX_PUBLIC_DOMAINS, { error: `Hangar can use at most ${MAX_PUBLIC_DOMAINS} domains.` }),
+    memberQuota: quotaShape,
   })
   .partial()
 export const githubToken = z.object({
@@ -296,7 +358,26 @@ export const githubRepo = z.object({
   defaultBranch: z.string(),
   updatedAt: z.string().nullable(),
 })
-export const githubBranchesQuery = z.object({ repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/) })
+const repoSlug = z.string().regex(/^[\w.-]+\/[\w.-]+$/)
+export const githubBranchesQuery = z.object({ repo: repoSlug })
+const gitRef = z
+  .string()
+  .min(1)
+  .max(250)
+  .regex(/^[\w./-]+$/)
+  .refine((ref) => !ref.includes('..'))
+export const githubComposeFilesQuery = z.object({ repo: repoSlug, ref: gitRef })
+export const githubComposeFileQuery = z.object({
+  repo: repoSlug,
+  ref: gitRef,
+  path: z
+    .string()
+    .min(1)
+    .max(500)
+    .regex(/^[\w ./-]+\.ya?ml$/)
+    .refine((path) => !path.split('/').includes('..') && !path.startsWith('/')),
+})
+export const githubComposeFile = z.object({ yaml: z.string() })
 
 // Projects
 
@@ -396,6 +477,8 @@ export const projectPatch = projectInput
     privateHttps: z.boolean().optional(),
     /** Count visits to its public addresses with the computer's Umami (D59). */
     trackVisitors: z.boolean().optional(),
+    /** A preview app for each pull request from a branch of its repository (D73). */
+    previews: z.boolean().optional(),
     ...appStorage,
   })
   .partial()
@@ -491,6 +574,13 @@ export const catalogVersionsView = z.object({
 export type CatalogVersionsView = z.infer<typeof catalogVersionsView>
 
 export const catalogParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,64}$/) })
+
+export const addonInput = z.object({ kind: z.enum(ADDON_KINDS) })
+export const addonParams = z.object({ id, kind: z.enum(ADDON_KINDS) })
+export const addonRemoveQuery = z.object({
+  /** `delete` also removes its data; by default it is kept, so adding it back reopens it. */
+  data: z.enum(['keep', 'delete']).default('keep'),
+})
 
 export const projectDeleteQuery = z.object({
   /** `delete` also removes the app's storage; by default it is kept for a reinstall. */
@@ -626,6 +716,14 @@ export const addressView = z.object({
 })
 export type AddressView = z.infer<typeof addressView>
 
+/** What adding an add-on did (D63). */
+export const addonResult = z.object({
+  /** Env var names the project already had, kept instead of the add-on's values. */
+  kept: z.array(z.string()),
+  /** A new deploy started so the app picks up its new env vars. */
+  deploying: z.boolean(),
+})
+
 export const projectView = z.object({
   id,
   name: z.string(),
@@ -664,6 +762,12 @@ export const projectView = z.object({
   libraries: z.array(
     z.object({ libraryId: id, name: z.string(), mountPath: z.string(), readOnly: z.boolean() }),
   ),
+  /** Databases and caches attached to it (D63). */
+  addons: z.array(z.enum(ADDON_KINDS)),
+  /** Whether each pull request gets a preview app (D73). */
+  previews: z.boolean(),
+  /** For a preview: the app it previews and its pull request's number. */
+  preview: z.object({ of: id, ofName: z.string(), number: z.number().int() }).nullable(),
   repoUrl: z.string(),
   branch: z.string(),
   rootDir: z.string(),
@@ -898,6 +1002,8 @@ export type ProjectVisitorsView = z.infer<typeof projectVisitorsView>
 /** How long the readings on an app's page reach back. */
 export const INSIGHT_HOURS = 24
 export const INSIGHT_DAYS = 30
+/** How far back the uptime strip on an app's page reaches. */
+export const UPTIME_DAYS = 90
 
 export const projectInsight = z.object({
   /** Its container right now, as Docker reports it; null when nothing is running. */
@@ -947,5 +1053,234 @@ export const projectInsight = z.object({
     lastFailureAt: timestamp.nullable(),
     lastReadyAt: timestamp.nullable(),
   }),
+  /**
+   * The last 90 days, oldest first (`date` in UTC): the share of the address checks that
+   * answered, or for an app without one, of the minutes it should have run that it ran. Null on
+   * a day with nothing to count (stopped, or not there yet).
+   */
+  uptime: z.object({
+    days: z.array(z.object({ date: z.string(), percent: z.number().nullable() })),
+    /** Over all the days that count. */
+    percent: z.number().nullable(),
+  }),
 })
 export type ProjectInsight = z.infer<typeof projectInsight>
+
+// Jobs (D65): commands an app runs on a schedule, each run in a fresh container of its image.
+
+export const JOB_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/
+export const JOB_COMMAND_MAX_LENGTH = 4000
+// The job queue holds a task for at most a day, so a run stops a little before that.
+export const JOB_TIMEOUT_MAX_MINUTES = 23 * 60
+export const MAX_JOBS_PER_APP = 20
+
+const jobCommand = z
+  .string()
+  .trim()
+  .min(1, { error: 'Enter a command to run.' })
+  .max(JOB_COMMAND_MAX_LENGTH, { error: 'That command is too long.' })
+export const jobInput = z.object({
+  name: z.string().trim().toLowerCase().regex(JOB_NAME_PATTERN, {
+    error: 'Use lowercase letters, numbers and dashes, like nightly-cleanup.',
+  }),
+  command: jobCommand,
+  schedule: z
+    .string()
+    .trim()
+    .refine((v) => parseCron(v) !== null, {
+      error: 'That schedule is not valid. Use five fields: minute hour day month weekday.',
+    }),
+  timezone: z.string().refine(isValidTimeZone, { error: 'That time zone is not known.' }),
+  timeoutMinutes: z
+    .number()
+    .int()
+    .min(1, { error: `Give the job between 1 and ${JOB_TIMEOUT_MAX_MINUTES} minutes to run.` })
+    .max(JOB_TIMEOUT_MAX_MINUTES, {
+      error: `Give the job between 1 and ${JOB_TIMEOUT_MAX_MINUTES} minutes (23 hours) to run.`,
+    })
+    .default(30),
+  enabled: z.boolean().default(true),
+})
+export const jobPatch = jobInput.partial()
+export const jobParams = z.object({ id, jobId: id })
+export const runParams = z.object({ id, runId: id })
+export const consoleInput = z.object({
+  command: jobCommand,
+  timeoutMinutes: z.number().int().min(1).max(60).default(10),
+})
+
+export const jobRunView = z.object({
+  id,
+  jobId: id.nullable(),
+  command: z.string(),
+  trigger: z.enum(RUN_TRIGGERS),
+  status: z.enum(RUN_STATUSES),
+  exitCode: z.number().int().nullable(),
+  /** What went wrong before the command could run, like an app with no deploy yet. */
+  error: z.string().nullable(),
+  startedAt: timestamp,
+  finishedAt: timestamp.nullable(),
+})
+export type JobRunView = z.infer<typeof jobRunView>
+export const jobRunDetail = jobRunView.extend({
+  /** What it printed, the end of it when it printed a lot. */
+  output: z.string(),
+  truncated: z.boolean(),
+})
+export type JobRunDetail = z.infer<typeof jobRunDetail>
+
+export const jobView = z.object({
+  id,
+  name: z.string(),
+  command: z.string(),
+  schedule: z.string(),
+  timezone: z.string(),
+  timeoutMinutes: z.number().int(),
+  enabled: z.boolean(),
+  nextRunAt: timestamp.nullable(),
+  lastRun: jobRunView.nullable(),
+  createdAt: timestamp,
+})
+export type JobView = z.infer<typeof jobView>
+
+// Alerts (D66)
+
+const httpUrl = z
+  .url({ protocol: /^https?$/, message: 'Use a link that starts with https:// or http://' })
+  .max(2000)
+
+export const alertChannel = z
+  .object({
+    /** Chosen by the dashboard; only has to be unique among one person's channels. */
+    id: z.string().min(1).max(40),
+    kind: z.enum(ALERT_CHANNEL_KINDS),
+    name: z.string().trim().min(1).max(60),
+    /** A link, or for email `mailto:` and the address. */
+    url: z.string().trim().max(2000),
+    /** The kinds of alert this channel gets. */
+    kinds: z.array(z.enum(ALERT_KINDS)).max(ALERT_KINDS.length),
+    enabled: z.boolean(),
+  })
+  .superRefine((channel, check) => {
+    const ok =
+      channel.kind === 'email'
+        ? EMAIL_CHANNEL_PATTERN.test(channel.url)
+        : httpUrl.safeParse(channel.url).success
+    if (!ok) {
+      check.addIssue({
+        code: 'custom',
+        path: ['url'],
+        message:
+          channel.kind === 'email'
+            ? 'Enter an email address, like you@example.com'
+            : 'Use a link that starts with https:// or http://',
+      })
+    }
+  })
+export type AlertChannel = z.infer<typeof alertChannel>
+
+export const quietHours = z.object({
+  start: z.string().regex(QUIET_TIME_PATTERN, 'Use a time like 22:00'),
+  end: z.string().regex(QUIET_TIME_PATTERN, 'Use a time like 07:00'),
+  timezone: z.string().refine(isValidTimeZone, 'Unknown time zone'),
+})
+
+export const alertSettings = z.object({
+  channels: z
+    .array(alertChannel)
+    .max(MAX_ALERT_CHANNELS)
+    .refine((list) => new Set(list.map((c) => c.id)).size === list.length, 'Channel ids repeat'),
+  /** Alerts in these hours wait, and arrive together when they end. Null: none. */
+  quietHours: quietHours.nullable(),
+})
+export type AlertSettings = z.infer<typeof alertSettings>
+
+export const alertTestInput = z.object({ channel: alertChannel })
+export const alertTestResult = z.object({ ok: z.boolean(), error: z.string().nullable() })
+
+export const alertView = z.object({
+  id,
+  kind: z.enum(ALERT_KINDS),
+  title: z.string(),
+  body: z.string(),
+  projectName: z.string().nullable(),
+  createdAt: timestamp,
+  readAt: timestamp.nullable(),
+})
+export type AlertView = z.infer<typeof alertView>
+export const alertList = z.object({ alerts: z.array(alertView), unread: z.number().int() })
+export type AlertList = z.infer<typeof alertList>
+export const alertsRead = z.object({
+  /** The alerts to mark read; leave out to mark them all. */
+  ids: z.array(id).max(200).optional(),
+})
+
+// The computer (phase 5): where its disk goes, and the containers Hangar did not start.
+
+export const storageOverview = z.object({
+  disk: z.object({ usedBytes: z.number(), totalBytes: z.number() }),
+  imagesBytes: z.number(),
+  /** Data kept by each app (its volumes), largest first. Null sizes are still being measured. */
+  apps: z.array(z.object({ name: z.string(), bytes: z.number().nullable(), volumes: z.number() })),
+  /** Each registered library and how full the drive under it is. */
+  libraries: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      path: z.string(),
+      usedBytes: z.number().nullable(),
+      totalBytes: z.number().nullable(),
+    }),
+  ),
+})
+export type StorageOverview = z.infer<typeof storageOverview>
+
+export const otherContainer = z.object({
+  name: z.string(),
+  image: z.string(),
+  running: z.boolean(),
+  /** Docker's own words, like "Up 3 days" or "Exited (0) 2 hours ago". */
+  status: z.string(),
+  cpuPercent: z.number().nullable(),
+  memoryBytes: z.number().nullable(),
+})
+export type OtherContainer = z.infer<typeof otherContainer>
+
+// Compose import (D67)
+
+export const COMPOSE_NOTE_SEVERITIES = ['refused', 'changed', 'info'] as const
+export const composeInput = z.object({
+  yaml: z
+    .string()
+    .min(1, { error: 'Paste a compose file.' })
+    .max(100_000, { error: 'That file is too long to import.' }),
+  /** The app's name; defaults to the app service's. */
+  name: projectInput.shape.name.optional(),
+  /** Which service is the app; defaults to the first that publishes a port. */
+  appService: z.string().max(100).optional(),
+  deploy: z.boolean().optional(),
+})
+export const composeNote = z.object({
+  service: z.string().nullable(),
+  severity: z.enum(COMPOSE_NOTE_SEVERITIES),
+  message: z.string(),
+})
+export const composePlan = z.object({
+  name: z.string(),
+  appService: z.string().nullable(),
+  services: z.array(
+    z.object({
+      name: z.string(),
+      image: z.string(),
+      role: z.enum(['app', 'service']),
+      volumes: z.array(z.object({ name: z.string(), mountPath: z.string() })),
+      envKeys: z.array(z.string()),
+      memoryLimitMb: z.number().nullable(),
+    }),
+  ),
+  notes: z.array(composeNote),
+  canImport: z.boolean(),
+})
+export type ComposeInput = z.infer<typeof composeInput>
+export type ComposeNote = z.infer<typeof composeNote>
+export type ComposePlan = z.infer<typeof composePlan>

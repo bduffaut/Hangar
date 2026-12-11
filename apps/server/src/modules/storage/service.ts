@@ -467,7 +467,7 @@ async function measureDriveVolumes(ctx: Ctx, into: Map<string, number>): Promise
   )
 }
 
-async function volumeSizes(ctx: Ctx): Promise<Map<string, number>> {
+export async function volumeSizes(ctx: Ctx): Promise<Map<string, number>> {
   if (sizes && Date.now() - sizes.at < SIZE_CACHE_MS) return sizes.value
   measuring ??= ctx.docker
     .dataVolumeSizes()
@@ -582,4 +582,11 @@ export async function deleteAppVolumes(ctx: Ctx, project: Project): Promise<void
     await removeVolumeAndData(ctx, dataVolumeName(project.name, volume.name))
     if (volume.libraryId) await removeVolumeAndData(ctx, driveVolumeName(project.name, volume.name))
   }
+}
+
+/** Removes one of an app's kept folders and its data, such as an add-on's database (D63). */
+export async function deleteAppVolume(ctx: Ctx, project: Project, name: string): Promise<void> {
+  const volume = (await listAppVolumes(ctx.db, [project.id])).find((v) => v.name === name)
+  await removeVolumeAndData(ctx, dataVolumeName(project.name, name))
+  if (volume?.libraryId) await removeVolumeAndData(ctx, driveVolumeName(project.name, name))
 }

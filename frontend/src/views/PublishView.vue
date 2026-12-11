@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
+import StarterPicker from '../components/publish/StarterPicker.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { useNow } from '../composables/useNow.ts'
 import { goToGithub } from '../lib/github.ts'
@@ -236,6 +237,7 @@ const chooseRepos = () =>
             </li>
           </ul>
         </section>
+        <StarterPicker />
       </template>
     </div>
 

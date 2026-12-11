@@ -61,6 +61,10 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
       cwd: options.cwd,
       env: { ...options.env, ...baseEnv() },
       stdio: ['ignore', 'pipe', 'pipe'],
+      // Its own process group, so stopping it also stops what it started: `docker buildx` runs
+      // as a plugin process that holds the output open, and killing only `docker` left a cancelled
+      // build waiting on the plugin (for as long as a build it shared steps with kept running).
+      detached: true,
     })
     const tail: string[] = []
     let stdout = ''
@@ -86,11 +90,18 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
     readLines(child.stdout, 'stdout')
     readLines(child.stderr, 'stderr')
 
+    const signalAll = (signal: NodeJS.Signals) => {
+      try {
+        if (child.pid) process.kill(-child.pid, signal)
+      } catch {
+        // The group is already gone.
+      }
+    }
     let killTimer: NodeJS.Timeout | undefined
     const onAbort = () => {
       // SIGINT lets buildx cancel the build cleanly; SIGKILL if it does not exit in time.
-      child.kill('SIGINT')
-      killTimer = setTimeout(() => child.kill('SIGKILL'), KILL_GRACE_MS)
+      signalAll('SIGINT')
+      killTimer = setTimeout(() => signalAll('SIGKILL'), KILL_GRACE_MS)
     }
     options.signal?.addEventListener('abort', onAbort, { once: true })
 

@@ -61,6 +61,13 @@ export async function insertServiceVolumes(
   if (volumes.length) await db.insert(appVolumes).values(volumes.map((v) => ({ ...v, projectId })))
 }
 
+/** Forgets one kept folder of an app (its data is removed separately, or kept). */
+export async function deleteAppVolumeRow(db: Db, projectId: string, name: string): Promise<void> {
+  await db
+    .delete(appVolumes)
+    .where(and(eq(appVolumes.projectId, projectId), eq(appVolumes.name, name)))
+}
+
 export async function listAppVolumes(db: Db, projectIds: string[]): Promise<AppVolume[]> {
   if (projectIds.length === 0) return []
   return db

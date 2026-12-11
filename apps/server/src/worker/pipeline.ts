@@ -20,6 +20,7 @@ import {
   updateDeployment,
 } from '../modules/deployments/repo.ts'
 import { goLive, transition } from '../modules/deployments/service.ts'
+import { alertDeployFailed } from '../modules/alerts/service.ts'
 import { getEnv } from '../modules/env-vars/service.ts'
 import { getProject, listCurrentDeployments, type Project } from '../modules/projects/repo.ts'
 import { getSettings } from '../modules/settings/repo.ts'
@@ -604,4 +605,6 @@ async function fail(
     failureReason: reason,
     finishedAt,
   })
+  // A shutdown is not the app's fault; it is retried when Hangar starts again.
+  if (code !== 'interrupted') await alertDeployFailed(ctx, deployment, reason)
 }

@@ -3,7 +3,8 @@ import type { CatalogApp } from '@hangar/shared'
 import { computed } from 'vue'
 import { BaseIcon } from '../../ui/index.ts'
 import AppPlate from './AppPlate.vue'
-import { CATEGORIES, hueOf, monogram, needsOf } from './catalog.ts'
+import { CATEGORIES, hueOf, needsOf } from './catalog.ts'
+import { glyphOf } from './glyphs.ts'
 
 // One app in the catalog: its plate, name, what it does, what it needs, and whether it is already
 // here. The whole tile opens the app's page, which explains it even to those who cannot install it.
@@ -30,9 +31,8 @@ const needs = computed(() => needsOf(props.app).slice(0, props.feature ? 4 : 3))
   >
     <span class="hg-tile-head">
       <AppPlate
-        :mark="monogram(app.name)"
         :hue="hueOf(app)"
-        :symbol="CATEGORIES[app.category].symbol"
+        :glyph="glyphOf(app)"
         :size="feature ? 'lg' : 'md'"
         :icon="icon"
       />
@@ -74,6 +74,22 @@ const needs = computed(() => needsOf(props.app).slice(0, props.feature ? 4 : 3))
 .hg-tile:hover {
   border-color: color-mix(in srgb, var(--hg-accent) 70%, transparent);
   background: var(--hg-panel);
+}
+.hg-tile :deep([data-plate]) {
+  transition: transform var(--hg-motion-base) var(--hg-motion-easing);
+}
+.hg-tile:hover :deep([data-plate]) {
+  transform: translateY(-1px) scale(1.04);
+}
+.hg-tile:active :deep([data-plate]) {
+  transform: scale(0.98);
+  transition-duration: 60ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hg-tile :deep([data-plate]) {
+    transition: none;
+    transform: none;
+  }
 }
 .hg-tile:focus-visible {
   outline: 2px solid var(--hg-accent);

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { type CatalogApp, imageRepository } from '@hangar/shared'
 import AppPlate from './AppPlate.vue'
-import { CATEGORIES, hueOf, memoryLabel, monogram } from './catalog.ts'
+import { hueOf, memoryLabel } from './catalog.ts'
+import { glyphOf } from './glyphs.ts'
 
 // A stack (D44) as a small chart: the app, which gets the address, joined to the parts only it can
 // reach on its own private network.
@@ -13,12 +14,7 @@ const shortImage = (image: string) => imageRepository(image).split('/').slice(-1
   <figure class="hg-stack">
     <div class="hg-stack-chart">
       <div class="hg-stack-app">
-        <AppPlate
-          :mark="monogram(app.name)"
-          :hue="hueOf(app)"
-          :symbol="CATEGORIES[app.category].symbol"
-          size="sm"
-        />
+        <AppPlate :hue="hueOf(app)" :glyph="glyphOf(app)" size="sm" />
         <span class="hg-stack-text">
           <strong>{{ app.name }}</strong>
           <span>Has the address, up to {{ memoryLabel(memoryMb) }}</span>

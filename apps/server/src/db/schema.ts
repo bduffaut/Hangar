@@ -11,8 +11,16 @@ import {
   LOG_STREAMS,
   TRIGGER_MODES,
   USER_ROLES,
+  RUN_STATUSES,
+  RUN_TRIGGERS,
+  ALERT_KINDS,
+  type AlertSettings,
   DEFAULT_BUILD_TIMEOUT_MINUTES,
   DEFAULT_MEMORY_LIMIT_MB,
+  type Quota,
+  type CatalogService,
+  BACKUP_RUN_KINDS,
+  BACKUP_RUN_STATUSES,
 } from '@hangar/shared'
 import { sql } from 'drizzle-orm'
 import {
@@ -57,6 +65,11 @@ export const addressStatus = pgEnum('address_status', ADDRESS_STATUSES)
 export const appKind = pgEnum('app_kind', APP_KINDS)
 export const deployStrategy = pgEnum('deploy_strategy', DEPLOY_STRATEGIES)
 export const portProtocol = pgEnum('port_protocol', PORT_PROTOCOLS)
+export const runStatus = pgEnum('run_status', RUN_STATUSES)
+export const runTrigger = pgEnum('run_trigger', RUN_TRIGGERS)
+export const alertKind = pgEnum('alert_kind', ALERT_KINDS)
+export const backupRunKind = pgEnum('backup_run_kind', BACKUP_RUN_KINDS)
+export const backupRunStatus = pgEnum('backup_run_status', BACKUP_RUN_STATUSES)
 
 export const users = pgTable('users', {
   id: id(),
@@ -75,6 +88,10 @@ export const users = pgTable('users', {
   githubLogin: text(),
   /** The home screen's widget layout, as the dashboard saved it. Null means the default. */
   dashboardLayout: jsonb(),
+  /** Its own quota (D64), set by an admin; null means the default for members. */
+  quota: jsonb().$type<Quota>(),
+  /** Where its alerts go and its quiet hours (D66); null: the dashboard only. */
+  alertSettings: jsonb().$type<AlertSettings>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
@@ -105,6 +122,8 @@ export const accessLinks = pgTable(
     /** The role an invited account gets. */
     role: userRole().notNull().default('member'),
     label: text(),
+    /** The quota an invited account starts with (D64); null means the default for members. */
+    quota: jsonb().$type<Quota>(),
     createdBy: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -168,6 +187,18 @@ export const projects = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Databases and caches attached to it (D63), run as its stack's services. */
+    addons: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** The services of an app imported from a compose file (D67), run as its stack (D44). */
+    services: jsonb().$type<CatalogService[]>(),
+    /** Make a preview app for each pull request from a branch of its repository (D73). */
+    previews: boolean().notNull().default(false),
+    /** A preview (D73): the app it previews and its pull request's number. Removed with it. */
+    previewOf: uuid().references((): AnyPgColumn => projects.id, { onDelete: 'cascade' }),
+    previewNumber: integer(),
     nextDeploymentNumber: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -313,6 +344,39 @@ export const addressSamples = pgTable(
   (t) => [primaryKey({ columns: [t.projectId, t.hostname, t.at] })],
 )
 
+/**
+ * Uptime per app per day (UTC), kept for a year: minutes it should have run and did, and the
+ * address checks (D33) that answered. The app page draws the last 90 days from it.
+ */
+export const uptimeDays = pgTable(
+  'uptime_days',
+  {
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** YYYY-MM-DD, in UTC. */
+    day: text().notNull(),
+    minutesExpected: integer().notNull().default(0),
+    minutesUp: integer().notNull().default(0),
+    checks: integer().notNull().default(0),
+    live: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.day] })],
+)
+
+/**
+ * An app widget's token (D74), sealed with the instance key, and for Home Assistant the entities
+ * to show. One per app; removed with it.
+ */
+export const appWidgets = pgTable('app_widgets', {
+  projectId: uuid()
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  tokenSealed: text().notNull(),
+  entities: jsonb().$type<string[]>().notNull().default([]),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+})
+
 export const deployments = pgTable(
   'deployments',
   {
@@ -400,4 +464,123 @@ export const keptSecrets = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique().on(t.ownerId, t.appName, t.key)],
+)
+
+/** Commands an app runs on a schedule (D65), each run in a fresh container of its live image. */
+export const jobs = pgTable(
+  'jobs',
+  {
+    id: id(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    command: text().notNull(),
+    /** Five cron fields, read in `timezone`. */
+    schedule: text().notNull(),
+    timezone: text().notNull(),
+    timeoutMinutes: integer().notNull().default(30),
+    enabled: boolean().notNull().default(true),
+    /** The minute it last started on schedule, so a minute is never run twice. */
+    lastScheduledAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique().on(t.projectId, t.name)],
+)
+
+/** One run of a job, or of a command typed in the app's command box (no job). */
+export const jobRuns = pgTable(
+  'job_runs',
+  {
+    id: id(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    jobId: uuid().references(() => jobs.id, { onDelete: 'cascade' }),
+    command: text().notNull(),
+    trigger: runTrigger().notNull(),
+    status: runStatus().notNull().default('running'),
+    exitCode: integer(),
+    error: text(),
+    /** The end of what it printed, at most RUN_OUTPUT_MAX_BYTES. */
+    output: text().notNull().default(''),
+    truncated: boolean().notNull().default(false),
+    timeoutMinutes: integer().notNull(),
+    startedAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.projectId, t.startedAt), index().on(t.jobId, t.startedAt)],
+)
+
+/**
+ * One alert for one person (D66). Kept for 30 days; the dashboard lists the newest. `heldAt` is set
+ * when quiet hours held it back from their channels, `sentAt` when it went out (or was summed up
+ * after quiet hours).
+ */
+export const alerts = pgTable(
+  'alerts',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    projectId: uuid().references(() => projects.id, { onDelete: 'cascade' }),
+    kind: alertKind().notNull(),
+    title: text().notNull(),
+    body: text().notNull(),
+    /** Alerts with the same key are not repeated while one is recent (see the alerts service). */
+    dedupeKey: text().notNull(),
+    heldAt: timestamp({ withTimezone: true }),
+    sentAt: timestamp({ withTimezone: true }),
+    readAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId, t.createdAt), index().on(t.userId, t.dedupeKey)],
+)
+
+/** Each backup, check of the backups, and restore (D68), kept for the dashboard. */
+export const backupRuns = pgTable(
+  'backup_runs',
+  {
+    id: id(),
+    kind: backupRunKind().notNull(),
+    status: backupRunStatus().notNull().default('running'),
+    /** The app a restore was for; restores of a deleted app keep their row. */
+    projectId: uuid().references(() => projects.id, { onDelete: 'set null' }),
+    /** The backup a restore went back to. */
+    fromRunId: uuid(),
+    bytesAdded: bigint({ mode: 'number' }),
+    bytesTotal: bigint({ mode: 'number' }),
+    error: text(),
+    startedAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.kind, t.startedAt)],
+)
+
+/**
+ * One volume copied by one backup: a restic snapshot. A restore puts every snapshot of one run
+ * back. Rows go when restic forgets their snapshot.
+ */
+export const backupSnapshots = pgTable(
+  'backup_snapshots',
+  {
+    id: id(),
+    runId: uuid()
+      .notNull()
+      .references(() => backupRuns.id, { onDelete: 'cascade' }),
+    /** Null for Hangar's own database. */
+    projectId: uuid().references(() => projects.id, { onDelete: 'cascade' }),
+    /** The app volume's name, or `database` for Hangar's own. */
+    name: text().notNull(),
+    /** The stack service the volume belongs to (D44), or null for the app's own. */
+    service: text(),
+    /** The path inside the snapshot, where a restore puts it back. */
+    path: text().notNull(),
+    snapshotId: text().notNull(),
+    bytes: bigint({ mode: 'number' }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId, t.createdAt), index().on(t.runId)],
 )

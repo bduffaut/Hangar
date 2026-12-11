@@ -1,20 +1,32 @@
 import { catalogApp, imageTag, type EndpointName } from '@hangar/shared'
 import {
   demoAccount,
+  demoAlerts,
+  demoAlertSettings,
+  demoAppBackups,
+  demoAppWidget,
+  demoBackups,
+  demoComposePlan,
   demoDeployment,
   demoDeployments,
   demoEnvKeys,
   demoInsight,
+  demoJobs,
   demoLibraries,
+  demoOtherContainers,
+  demoPeopleApps,
   demoProject,
   demoProjects,
   demoProjectVisitors,
+  demoQuota,
+  demoRuns,
   demoRepos,
   demoSession,
   demoServices,
   demoSettings,
   demoStats,
   demoStorage,
+  demoStorageOverview,
   demoUsers,
   demoSystemInfo,
   demoVisitorsSettings,
@@ -59,6 +71,37 @@ export async function demoCall(
       return demoSettings
     case 'listUsers':
       return demoUsers
+    case 'listJobs':
+      return demoJobs(id)
+    case 'listJobRuns':
+      return demoRuns(id).map(({ output: _o, truncated: _t, ...run }) => run)
+    case 'getJobRun': {
+      const run = demoRuns(id).find((r) => r.id === input.params?.runId)
+      if (!run) throw notFound()
+      return run
+    }
+    case 'listAlerts':
+      return demoAlerts()
+    case 'readAlerts':
+      return { ok: true }
+    case 'getAlertSettings':
+      return demoAlertSettings()
+    case 'getBackups':
+      return demoBackups()
+    case 'getMailSettings':
+      return { settings: null }
+    case 'appBackups':
+      return demoAppBackups()
+    case 'planCompose':
+      return demoComposePlan()
+    case 'storageOverview':
+      return demoStorageOverview()
+    case 'otherContainers':
+      return demoOtherContainers()
+    case 'myQuota':
+      return demoQuota()
+    case 'peopleApps':
+      return demoPeopleApps()
     case 'listInvites':
       return []
     case 'getAccess':
@@ -67,6 +110,10 @@ export async function demoCall(
       return demoRepos
     case 'githubBranches':
       return ['main', 'dev']
+    case 'githubComposeFiles':
+      return ['docker-compose.yml', 'deploy/compose.prod.yaml']
+    case 'githubComposeFile':
+      return { yaml: DEMO_COMPOSE }
     case 'listProjects':
       return demoProjects()
     case 'getProject':
@@ -152,6 +199,8 @@ export async function demoCall(
       return demoVisitorsSettings()
     case 'projectVisitors':
       return demoProjectVisitors(id, (input.query?.range as '24h' | '7d' | '30d') ?? '24h')
+    case 'appWidget':
+      return demoAppWidget(id)
     case 'projectInsight':
       return demoInsight(id)
     case 'flightStats':
@@ -169,3 +218,22 @@ export async function demoCall(
       throw new DemoActionError(name)
   }
 }
+
+/** The compose file the tour reads from a sample repository. */
+const DEMO_COMPOSE = `services:
+  app:
+    image: ghcr.io/you/notes:1.4
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgres://notes:notes@db:5432/notes
+    depends_on: [db]
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: notes
+      POSTGRES_PASSWORD: notes
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
+`

@@ -35,12 +35,17 @@ import {
 } from '../../ui/index.ts'
 import CopyField from '../CopyField.vue'
 import AddressEditor from './AddressEditor.vue'
+import AppMove from './AppMove.vue'
 import AddressStatus from './AddressStatus.vue'
 import HgPanel from '../HgPanel.vue'
 import DeviceEditor from './DeviceEditor.vue'
 import HttpsEditor from './HttpsEditor.vue'
 import VisitorsSwitch from './VisitorsSwitch.vue'
+import PreviewsSwitch from './PreviewsSwitch.vue'
+import AppWidgetSetup from './AppWidgetSetup.vue'
+import DatabasesEditor from './DatabasesEditor.vue'
 import StorageEditor from './StorageEditor.vue'
+import AppBackups from './AppBackups.vue'
 
 const props = defineProps<{ project: ProjectView }>()
 const session = useSessionStore()
@@ -445,8 +450,14 @@ function goTo(id: string) {
       <section id="ps-https" class="hg-settings-section" data-section="Private https">
         <HttpsEditor :project="project" />
       </section>
+      <section id="ps-databases" class="hg-settings-section" data-section="Databases">
+        <DatabasesEditor :project="project" />
+      </section>
       <section id="ps-storage" class="hg-settings-section" data-section="Storage">
         <StorageEditor :project="project" />
+      </section>
+      <section id="ps-backups" class="hg-settings-section" data-section="Backups">
+        <AppBackups :project="project" />
       </section>
       <section id="ps-devices" class="hg-settings-section" data-section="USB device">
         <DeviceEditor v-if="session.isAdmin && project.devices.length" :project="project" />
@@ -454,11 +465,14 @@ function goTo(id: string) {
       <section id="ps-visitors" class="hg-settings-section" data-section="Visitors">
         <VisitorsSwitch :project="project" />
       </section>
+      <section id="ps-widget" class="hg-settings-section" data-section="Widget">
+        <AppWidgetSetup :project="project" />
+      </section>
       <section id="ps-webhook" class="hg-settings-section" data-section="Webhook">
         <HgPanel
           v-if="webhook"
           title="GitHub webhook"
-          description="Add this in the repository's Settings, under Webhooks, with content type application/json and the push event."
+          description="Add this in the repository's Settings, under Webhooks, with content type application/json and the push and pull request events."
         >
           <BaseMessage v-if="!webhook.url" tone="info">
             Webhooks need public access. Set a public domain in Settings first. Until then, Hangar
@@ -475,10 +489,14 @@ function goTo(id: string) {
             </div>
           </div>
         </HgPanel>
+        <PreviewsSwitch :project="project" />
+      </section>
+      <section id="ps-move" class="hg-settings-section" data-section="Move">
+        <AppMove :project="project" />
       </section>
       <section id="ps-delete" class="hg-settings-section" data-section="Delete">
         <HgPanel title="Delete project" class="hg-danger">
-          <p class="hg-muted">{{ confirmCopy.deleteProject.body }}</p>
+          <p class="hg-muted hg-danger-body">{{ confirmCopy.deleteProject.body }}</p>
           <div class="hg-danger-action">
             <BaseButton
               variant="danger"
@@ -574,6 +592,8 @@ function goTo(id: string) {
   min-width: 0;
 }
 .hg-settings-section {
+  display: grid;
+  gap: var(--hg-space-5);
   scroll-margin-top: var(--hg-space-6);
 }
 .hg-settings-section:empty {
@@ -660,6 +680,11 @@ function goTo(id: string) {
 }
 .hg-danger {
   border-left: 3px solid var(--hg-danger);
+}
+.hg-danger-body {
+  margin: 0;
+  max-width: 62ch;
+  font-size: var(--hg-size-sm);
 }
 .hg-danger-action {
   margin-top: var(--hg-space-4);

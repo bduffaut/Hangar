@@ -46,6 +46,9 @@ A few house rules, which keep the codebase easy to work in:
   `pnpm db:generate --name <change>`.
 - **Decisions** that change how things work get a row in the Decisions table of
   `docs/ARCHITECTURE.md`.
+- **New apps for the catalog** follow [docs/TEMPLATES.md](docs/TEMPLATES.md): how to write a
+  template, check that it starts with `node scripts/boot-templates.mjs <id>`, and the review
+  checklist.
 - Keep pull requests focused, and describe what changed and how you checked it.
 
 ## Releasing (maintainers)

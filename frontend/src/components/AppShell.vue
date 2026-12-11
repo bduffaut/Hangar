@@ -2,17 +2,19 @@
 // The app frame: a cockpit side rail on the left (a bottom bar and a slim top bar on phones), and
 // the page on the chart to its right. Each navigation is one moment: the page fades in while a
 // magenta course line draws across the top of it (the chart itself pans in ChartBackdrop).
-import { navCopy } from '@hangar/shared'
-import { computed } from 'vue'
+import { alertsCopy, navCopy } from '@hangar/shared'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../brand/BrandMark.vue'
 import { IS_SITE } from '../demo/mode.ts'
+import { useAlerts } from '../composables/useAlerts.ts'
 import { useLiveStore } from '../stores/live.ts'
 import { useProjectsStore } from '../stores/projects.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { type ThemePreference, useTheme } from '../theme/useTheme.ts'
 import { BaseIcon, type IconName } from '../ui/index.ts'
 import DemoSignUp from './DemoSignUp.vue'
+import AlertsDialog from './alerts/AlertsDialog.vue'
 import TourOverlay from './TourOverlay.vue'
 
 const session = useSessionStore()
@@ -26,6 +28,13 @@ const route = useRoute()
 const inProjects = computed(() => ['project', 'deployment'].includes(String(route.name)))
 const inPublish = computed(() => route.name === 'new-project')
 const theme = useTheme()
+
+// Alerts (D66): a bell with the count of new ones, opening the list.
+const alertsState = useAlerts()
+const alertsOpen = ref(false)
+onMounted(() => alertsState.start())
+onBeforeUnmount(() => alertsState.stop())
+const alertsLabel = computed(() => alertsCopy.open(alertsState.unread.value))
 
 interface NavItem {
   to: string
@@ -45,7 +54,12 @@ const nav = computed<NavItem[]>(() =>
       tour: 'publish',
       section: inPublish.value,
     } as NavItem,
-    { to: 'apps', label: navCopy.apps, icon: 'grid' } as NavItem,
+    {
+      to: 'apps',
+      label: navCopy.apps,
+      icon: 'grid',
+      section: route.name === 'app-install' || route.name === 'compose-import',
+    } as NavItem,
     showStart.value && ({ to: 'start', label: navCopy.getStarted, icon: 'flag' } as NavItem),
     session.isAdmin && ({ to: 'users', label: navCopy.users, icon: 'people' } as NavItem),
     session.isAdmin &&
@@ -125,6 +139,21 @@ async function signOut() {
         <button
           type="button"
           class="hg-rail-item"
+          :aria-label="alertsLabel"
+          :aria-haspopup="'dialog'"
+          @click="alertsOpen = true"
+        >
+          <span class="hg-rail-bell">
+            <BaseIcon name="bell" :size="19" />
+            <span v-if="alertsState.unread.value" class="hg-rail-count" aria-hidden="true">{{
+              alertsState.unread.value > 9 ? '9+' : alertsState.unread.value
+            }}</span>
+          </span>
+          <span class="hg-rail-label" aria-hidden="true">{{ alertsCopy.title }}</span>
+        </button>
+        <button
+          type="button"
+          class="hg-rail-item"
           :aria-label="currentTheme.label"
           @click="cycleTheme"
         >
@@ -160,6 +189,7 @@ async function signOut() {
     </div>
   </div>
   <TourOverlay />
+  <AlertsDialog v-model:visible="alertsOpen" />
 </template>
 
 <style scoped>
@@ -293,6 +323,36 @@ async function signOut() {
 .hg-rail-tools .hg-rail-item.router-link-active {
   color: var(--hg-ink);
 }
+.hg-rail-bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.hg-rail-count {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--hg-accent-fill);
+  color: var(--hg-on-accent);
+  font-size: 0.625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--hg-canvas);
+  animation: hg-count-in var(--hg-motion-base) var(--hg-motion-easing);
+}
+@keyframes hg-count-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
 .hg-rail-dot {
   flex: none;
   width: 19px;
@@ -391,12 +451,12 @@ async function signOut() {
   }
 }
 .hg-page {
-  animation: hg-page-in 520ms var(--hg-motion-easing) 140ms backwards;
+  animation: hg-page-in 200ms var(--hg-motion-easing) backwards;
 }
 @keyframes hg-page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

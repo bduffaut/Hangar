@@ -4,20 +4,37 @@
 // renders it unchanged.
 import {
   catalogApp,
+  isAppWidgetKind,
+  findAddon,
+  nextCronRun,
+  parseCron,
   serviceImage,
   type AccountView,
+  type AlertList,
+  type AppWidgetView,
+  type AlertSettings,
+  type AddonKind,
   type AddressView,
+  type AppBackupsView,
+  type BackupsView,
+  type ComposePlan,
   type DeploymentView,
   type FlightStats,
+  type JobRunDetail,
+  type JobView,
   type LibraryView,
   type LogLineView,
   type MetricsSample,
+  type OtherContainer,
+  type PeopleAppsView,
   type ProjectInsight,
   type ProjectView,
   type ProjectVisitorsView,
+  type QuotaView,
   type Session,
   type SettingsView,
   type ServiceView,
+  type StorageOverview,
   type StorageView,
   type SystemInfo,
   type VisitorRange,
@@ -65,6 +82,8 @@ interface Seed {
   catalogId?: string
   /** On the computer's own network (D54), as an admin can choose for Home Assistant. */
   hostNetwork?: boolean
+  /** Databases added beside the app (D63). */
+  addons?: AddonKind[]
 }
 
 const LIBRARY_ID = uuid(9, 1)
@@ -112,6 +131,7 @@ const SEEDS: Seed[] = [
     repo: 'you/recipes-api',
     hostnames: [`api.${DOMAIN}`],
     framework: 'Node.js',
+    addons: ['postgres'],
     commits: [
       'Cache search results for a minute',
       'Add pagination to /recipes',
@@ -277,6 +297,8 @@ function buildProjects(): ProjectRecord[] {
         httpsPort: template?.privateHttps ? 8401 : null,
         httpsUrl: template?.privateHttps ? 'https://hangar.tail1234.ts.net:8401' : null,
         httpsProblem: null,
+        previews: index === 1,
+        preview: null,
         // Public sites are counted by the sample Umami (D59).
         trackVisitors: true,
         visitorsTracked: seed.hostnames.length > 0,
@@ -307,6 +329,7 @@ function buildProjects(): ProjectRecord[] {
         hostnames: seed.hostnames,
         publicUrls: seed.hostnames.map((h) => `https://${h}`),
         addresses,
+        addons: seed.addons ?? [],
         createdAt: iso(createdAt),
       },
     }
@@ -321,10 +344,12 @@ const demoTemplate = (record: ProjectRecord) =>
 /** The parts of a sample app made of several (D44), all running. */
 export function demoServices(projectId: string): ServiceView[] {
   const record = projects.find((p) => p.view.id === projectId)
-  if (!record?.seed.image) return []
-  return (demoTemplate(record)?.services ?? []).map((service) => ({
+  if (!record) return []
+  const template = record.seed.image ? (demoTemplate(record)?.services ?? []) : []
+  const addons = (record.seed.addons ?? []).flatMap((kind) => findAddon(kind)?.service ?? [])
+  return [...template, ...addons].map((service) => ({
     name: service.name,
-    image: serviceImage(service, record.seed.image!),
+    image: serviceImage(service, record.seed.image ?? ''),
     state: 'running',
     memoryLimitMb: service.memoryLimitMb,
   }))
@@ -440,6 +465,7 @@ export const demoSettings: SettingsView = {
   tunnelConfigured: true,
   towerUrl: `http://tower.${LAN_DOMAIN}`,
   privateUrl: 'https://hangar.tail1234.ts.net',
+  memberQuota: { memoryMb: 4096, apps: 10, storageGb: 50 },
 }
 
 export const demoAccount: AccountView = {
@@ -454,6 +480,7 @@ export const demoUsers = [
     username: 'you',
     role: 'admin' as const,
     projectCount: 4,
+    quota: null,
     createdAt: iso(now() - 30 * DAY),
   },
   {
@@ -461,6 +488,7 @@ export const demoUsers = [
     username: 'sam',
     role: 'member' as const,
     projectCount: 0,
+    quota: null,
     createdAt: iso(now() - 6 * DAY),
   },
 ]
@@ -839,6 +867,69 @@ const median = (values: number[]) => {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
 }
 
+/** The sample apps' home screen widgets (D74), as if each had a token. */
+export function demoAppWidget(projectId: string): AppWidgetView {
+  const record = projects.find((p) => p.view.id === projectId)
+  const kind = record?.view.catalogId
+  if (!isAppWidgetKind(kind)) {
+    throw Object.assign(new Error('This app has no widget.'), { status: 400, code: 'no_widget' })
+  }
+  const base = { kind, configured: true, entities: [], problem: null, at: new Date().toISOString() }
+  switch (kind) {
+    case 'jellyfin':
+      return {
+        ...base,
+        reading: {
+          kind,
+          sessions: 3,
+          playing: [
+            {
+              user: 'ben',
+              title: 'The Long Night',
+              series: 'Night Shift',
+              paused: false,
+              progress: 0.42,
+            },
+            { user: 'sam', title: 'Paper Planes', series: null, paused: true, progress: 0.81 },
+          ],
+        },
+      }
+    case 'immich':
+      return {
+        ...base,
+        reading: { kind, photos: 18_432, videos: 611, usageBytes: 214 * 1024 ** 3 },
+      }
+    case 'home-assistant': {
+      const entities = ['sensor.outside_temperature', 'light.living_room', 'lock.front_door']
+      return {
+        ...base,
+        entities,
+        reading: {
+          kind,
+          total: 142,
+          lightsOn: 3,
+          entities: [
+            { id: entities[0]!, name: 'Outside', state: '6.5', unit: '°C' },
+            { id: entities[1]!, name: 'Living room', state: 'on', unit: null },
+            { id: entities[2]!, name: 'Front door', state: 'locked', unit: null },
+          ],
+        },
+      }
+    }
+    case 'uptime-kuma':
+      return {
+        ...base,
+        reading: {
+          kind,
+          monitors: [
+            { name: 'benduffaut.com', state: 'up' },
+            { name: 'Jellyfin', state: 'up' },
+          ],
+        },
+      }
+  }
+}
+
 export function demoInsight(projectId: string): ProjectInsight {
   const record = projects.find((p) => p.view.id === projectId)
   if (!record) throw Object.assign(new Error('Not found'), { status: 404, code: 'not_found' })
@@ -903,6 +994,19 @@ export function demoInsight(projectId: string): ProjectInsight {
   }
   const failures = record.deployments.filter((d) => d.status === 'failed')
   const template = demoTemplate(record)
+  // Uptime: apps in the tour arrived at different times; the blog had a rough night 12 days ago.
+  const firstUp = new Date(now() - 89 * DAY)
+  firstUp.setUTCHours(0, 0, 0, 0)
+  const arrived = Date.parse(record.view.createdAt)
+  const uptimeDays = Array.from({ length: 90 }, (_, i) => {
+    const at = firstUp.getTime() + i * DAY
+    const date = iso(at).slice(0, 10)
+    if (at + DAY < arrived || !up) return { date, percent: null }
+    const rough = record.view.name === 'blog' && i === 77
+    const percent = rough ? 93.75 : random() < 0.08 ? 99.3 + Math.round(random() * 6) / 10 : 100
+    return { date, percent }
+  })
+  const counted = uptimeDays.flatMap((d) => (d.percent === null ? [] : [d.percent]))
   return {
     container: up
       ? {
@@ -927,5 +1031,313 @@ export function demoInsight(projectId: string): ProjectInsight {
       lastFailureAt: failures.at(-1)?.finishedAt ?? null,
       lastReadyAt: ready.at(-1)?.finishedAt ?? null,
     },
+    uptime: {
+      days: uptimeDays,
+      percent: counted.length
+        ? Math.round((counted.reduce((a, b) => a + b, 0) / counted.length) * 100) / 100
+        : null,
+    },
+  }
+}
+
+/** What your account uses of its limits (D64). The admin of the tour has none. */
+export function demoQuota(): QuotaView {
+  const memoryMb = projects
+    .filter((p) => p.view.desiredState === 'running')
+    .reduce((sum, p) => sum + p.view.memoryLimitMb, 0)
+  return {
+    limits: { memoryMb: null, apps: null, storageGb: null },
+    usage: { memoryMb, apps: projects.length, storageBytes: 18.4 * 1024 ** 3 },
+  }
+}
+
+/** Everyone's apps, as a teacher sees them (D64). */
+export function demoPeopleApps(): PeopleAppsView {
+  const state = (p: ProjectRecord) =>
+    p.view.desiredState === 'stopped'
+      ? ('stopped' as const)
+      : p.deployments.at(-1)?.status === 'failed'
+        ? ('failed' as const)
+        : ('running' as const)
+  return [
+    {
+      userId: demoUsers[0]!.id,
+      username: 'you',
+      role: 'admin',
+      limits: { memoryMb: null, apps: null, storageGb: null },
+      usage: demoQuota().usage,
+      apps: projects.map((p) => ({
+        name: p.view.name,
+        kind: p.view.kind,
+        catalogId: p.view.catalogId,
+        state: state(p),
+        memoryLimitMb: p.view.memoryLimitMb,
+      })),
+    },
+    {
+      userId: demoUsers[1]!.id,
+      username: 'sam',
+      role: 'member',
+      limits: { memoryMb: 4096, apps: 10, storageGb: 50 },
+      usage: { memoryMb: 0, apps: 0, storageBytes: 0 },
+      apps: [],
+    },
+  ]
+}
+
+/** Sample jobs (D65): the recipes API cleans up at night and sends a weekly report. */
+export function demoJobs(projectId: string): JobView[] {
+  const record = projects.find((p) => p.view.id === projectId)
+  if (record?.view.name !== 'recipes-api') return []
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  const job = (n: number, name: string, command: string, schedule: string): JobView => {
+    const cron = parseCron(schedule)!
+    const last = demoRuns(projectId).find((r) => r.jobId === uuid(11, n)) ?? null
+    return {
+      id: uuid(11, n),
+      name,
+      command,
+      schedule,
+      timezone: zone,
+      timeoutMinutes: 30,
+      enabled: true,
+      nextRunAt: nextCronRun(cron, new Date(), zone)?.toISOString() ?? null,
+      lastRun: last,
+      createdAt: iso(now() - 9 * DAY),
+    }
+  }
+  return [
+    job(1, 'nightly-cleanup', 'node scripts/cleanup.js --older-than 30d', '0 3 * * *'),
+    job(2, 'weekly-report', 'node scripts/report.js | tee /data/reports/latest.txt', '0 9 * * 1'),
+  ]
+}
+
+const DEMO_OUTPUT = [
+  'Connecting to postgres:5432…',
+  'Found 1,284 sessions older than 30 days.',
+  'Deleted 1,284 sessions in 0.4 s.',
+  'Vacuumed the sessions table.',
+  'Done.',
+].join('\n')
+
+export function demoRuns(projectId: string): JobRunDetail[] {
+  const record = projects.find((p) => p.view.id === projectId)
+  if (record?.view.name !== 'recipes-api') return []
+  const start = (daysAgo: number, hour: number) => {
+    const d = new Date(now() - daysAgo * DAY)
+    d.setHours(hour, 0, 0, 0)
+    return d.getTime()
+  }
+  const run = (n: number, jobId: string | null, command: string, at: number, ok = true) => ({
+    id: uuid(12, n),
+    jobId,
+    command,
+    trigger: (jobId ? 'schedule' : 'console') as JobRunDetail['trigger'],
+    status: (ok ? 'succeeded' : 'failed') as JobRunDetail['status'],
+    exitCode: ok ? 0 : 1,
+    error: null,
+    startedAt: iso(at),
+    finishedAt: iso(at + 3_400),
+    output: ok ? DEMO_OUTPUT : 'Error: connect ECONNREFUSED 10.0.4.2:5432',
+    truncated: false,
+  })
+  return [
+    run(1, uuid(11, 1), 'node scripts/cleanup.js --older-than 30d', start(0, 3)),
+    run(2, null, 'npm run migrate', start(1, 14)),
+    run(3, uuid(11, 1), 'node scripts/cleanup.js --older-than 30d', start(1, 3)),
+    run(4, uuid(11, 1), 'node scripts/cleanup.js --older-than 30d', start(2, 3), false),
+    run(5, uuid(11, 2), 'node scripts/report.js | tee /data/reports/latest.txt', start(4, 9)),
+  ]
+}
+
+/** A few alerts of the kind a week brings (D66): one failed job, an app that went down and came back. */
+const demoAlertList = (): AlertList => {
+  const recipes = projects.find((p) => p.view.name === 'recipes-api')?.view
+  const bot = projects.find((p) => p.view.name === 'discord-bot')?.view
+  const alerts = [
+    {
+      id: uuid(14, 1),
+      kind: 'job_failed' as const,
+      title: 'recipes-api: job weekly-report failed',
+      body: 'It exited with code 1',
+      projectName: recipes?.name ?? null,
+      createdAt: iso(now() - 50 * 60_000),
+      readAt: null,
+    },
+    {
+      id: uuid(14, 2),
+      kind: 'app_recovered' as const,
+      title: 'discord-bot is running again',
+      body: 'It answered again after being down.',
+      projectName: bot?.name ?? null,
+      createdAt: iso(now() - 26 * HOUR),
+      readAt: iso(now() - 20 * HOUR),
+    },
+    {
+      id: uuid(14, 3),
+      kind: 'app_down' as const,
+      title: 'discord-bot is down',
+      body: 'It has not been running for 3 minutes. Its page shows the latest logs.',
+      projectName: bot?.name ?? null,
+      createdAt: iso(now() - 26.5 * HOUR),
+      readAt: iso(now() - 20 * HOUR),
+    },
+  ]
+  return { alerts, unread: alerts.filter((a) => !a.readAt).length }
+}
+export const demoAlerts = demoAlertList
+
+export const demoAlertSettings = (): AlertSettings => ({
+  channels: [
+    {
+      id: 'phone',
+      kind: 'ntfy',
+      name: 'My phone',
+      url: 'https://ntfy.sh/hangar-tour-example',
+      kinds: ['deploy_failed', 'job_failed', 'app_down', 'disk_nearly_full', 'temperature_high'],
+      enabled: true,
+    },
+  ],
+  quietHours: { start: '22:00', end: '07:00', timezone: 'UTC' },
+})
+
+/** Where the tour computer's disk goes. */
+export function demoStorageOverview(): StorageOverview {
+  const apps = projects
+    .map((record) => {
+      const volumes = demoStorage(record.view.id).volumes
+      return {
+        name: record.view.name,
+        bytes: volumes.reduce((sum, v) => sum + (v.sizeBytes ?? 0), 0),
+        volumes: volumes.length,
+      }
+    })
+    .filter((a) => a.volumes > 0)
+    .sort((a, b) => b.bytes - a.bytes)
+  return {
+    disk: { usedBytes: 291 * 1024 ** 3, totalBytes: 476 * 1024 ** 3 },
+    imagesBytes: 14.2 * 1024 ** 3,
+    apps,
+    libraries: demoLibraries.map((l, i) => ({
+      id: l.id,
+      name: l.name,
+      path: l.path,
+      usedBytes: (i === 0 ? 1.62 : 0.41) * 1024 ** 4,
+      totalBytes: 3.64 * 1024 ** 4,
+    })),
+  }
+}
+
+export const demoOtherContainers = (): OtherContainer[] => [
+  {
+    name: 'pihole',
+    image: 'pihole/pihole:2025.11.0',
+    running: true,
+    status: 'Up 12 days',
+    cpuPercent: 0.4,
+    memoryBytes: 92 * 1024 ** 2,
+  },
+  {
+    name: 'old-nextcloud',
+    image: 'nextcloud:29',
+    running: false,
+    status: 'Exited (0) 3 weeks ago',
+    cpuPercent: null,
+    memoryBytes: null,
+  },
+]
+
+/** What the tour's compose import shows, for the example file on the page. */
+export function demoComposePlan(): ComposePlan {
+  return {
+    name: 'app',
+    appService: 'app',
+    services: [
+      {
+        name: 'db',
+        image: 'postgres:16',
+        role: 'service',
+        volumes: [{ name: 'pgdata', mountPath: '/var/lib/postgresql/data' }],
+        envKeys: ['POSTGRES_PASSWORD'],
+        memoryLimitMb: 512,
+      },
+      {
+        name: 'app',
+        image: 'ghcr.io/owner/app:1.2',
+        role: 'app',
+        volumes: [],
+        envKeys: ['DATABASE_URL'],
+        memoryLimitMb: null,
+      },
+    ],
+    notes: [
+      {
+        service: 'db',
+        severity: 'info',
+        message: 'Its ports are not published. The app reaches it at db:5432.',
+      },
+      {
+        service: 'app',
+        severity: 'info',
+        message: 'Its web page (port 8080) becomes the app’s address.',
+      },
+    ],
+    canImport: true,
+  }
+}
+
+/** The tour's backups: nightly to an off-site bucket, the last one a moment ago. */
+export function demoBackups(): BackupsView {
+  const night = (daysAgo: number) => {
+    const at = new Date()
+    at.setDate(at.getDate() - daysAgo)
+    at.setHours(3, 0, 0, 0)
+    return at
+  }
+  const runs: BackupsView['runs'] = Array.from({ length: 6 }, (_, i) => ({
+    id: `00000000-0000-7000-8000-00000000000${i}`,
+    kind: 'backup' as const,
+    status: 'succeeded' as const,
+    projectName: null,
+    startedAt: night(i).toISOString(),
+    finishedAt: new Date(night(i).getTime() + 4 * 60_000).toISOString(),
+    bytesAdded: [212, 96, 404, 51, 133, 18_400][i]! * 1024 ** 2,
+    bytesTotal: 41.2 * 1024 ** 3,
+    error: null,
+  }))
+  const next = night(-1)
+  return {
+    settings: {
+      enabled: true,
+      time: '03:00',
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      keep: { daily: 7, weekly: 4, monthly: 6 },
+      destination: {
+        kind: 's3',
+        endpoint: 'https://s3.us-west-004.backblazeb2.com',
+        bucket: 'home-backups',
+        prefix: 'hangar',
+        region: '',
+        accessKeyId: '004a1b2c3d4e5f6000000001',
+        hasSecret: true,
+      },
+    },
+    runs,
+    nextAt: next.toISOString(),
+    lastSuccessAt: runs[0]!.finishedAt,
+    lastCheckAt: night(9).toISOString(),
+  }
+}
+
+export function demoAppBackups(): AppBackupsView {
+  return {
+    enabled: true,
+    volumes: 2,
+    points: demoBackups().runs.map((run) => ({
+      runId: run.id,
+      at: run.startedAt,
+      bytes: 3.4 * 1024 ** 3,
+      volumes: ['data', 'database'],
+    })),
   }
 }

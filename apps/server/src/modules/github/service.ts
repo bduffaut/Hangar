@@ -266,6 +266,7 @@ async function createInvitedUser(ctx: Ctx, flow: Flow, github: { id: number; log
           username,
           passwordHash: null,
           role: link.role,
+          quota: link.quota,
           githubUserId: github.id,
           githubLogin: github.login,
         })

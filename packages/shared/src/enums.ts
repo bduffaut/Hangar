@@ -27,3 +27,10 @@ export const ADDRESS_STATUSES = [
   'no_tunnel',
 ] as const
 export type AddressStatus = (typeof ADDRESS_STATUSES)[number]
+
+/** How a job's run finished (D65). `running` until it does. */
+export const RUN_STATUSES = ['running', 'succeeded', 'failed', 'cancelled'] as const
+export type RunStatus = (typeof RUN_STATUSES)[number]
+/** What started a run: its schedule, a person pressing Run, or the command box. */
+export const RUN_TRIGGERS = ['schedule', 'manual', 'console'] as const
+export type RunTrigger = (typeof RUN_TRIGGERS)[number]

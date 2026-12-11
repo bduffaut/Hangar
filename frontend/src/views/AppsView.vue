@@ -8,6 +8,8 @@ import {
   CATEGORIES,
   CATEGORY_ORDER,
   type CategoryId,
+  COMPOSE_SYMBOL,
+  MOVE_SYMBOL,
   IMAGE_HUE,
   IMAGE_SYMBOL,
   matchesQuery,
@@ -122,7 +124,7 @@ const sections = computed(() =>
 const recommended = computed(() =>
   RECOMMENDED.map((id) => CATALOG.find((a) => a.id === id))
     .filter((a): a is CatalogApp => Boolean(a) && !installedOf.value.has(a!.id))
-    .slice(0, 3),
+    .slice(0, 4),
 )
 const resultLine = computed(() => {
   const n = shown.value.length
@@ -188,6 +190,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <span>Run any image</span>
           </RouterLink>
         </li>
+        <li v-if="session.isAdmin" class="hg-index-image">
+          <RouterLink :to="{ name: 'compose-import' }" class="hg-index-item">
+            <svg class="hg-index-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <path :d="COMPOSE_SYMBOL" />
+            </svg>
+            <span>Import a compose file</span>
+          </RouterLink>
+        </li>
+        <li v-if="session.isAdmin" class="hg-index-image">
+          <RouterLink :to="{ name: 'move-import' }" class="hg-index-item">
+            <svg class="hg-index-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <path :d="MOVE_SYMBOL" />
+            </svg>
+            <span>Bring in an app</span>
+          </RouterLink>
+        </li>
       </ul>
     </nav>
 
@@ -209,34 +227,36 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           />
           <kbd aria-hidden="true">/</kbd>
         </label>
-        <div class="hg-filters" role="group" aria-label="Show only">
-          <button
-            type="button"
-            class="hg-chip"
-            :aria-pressed="only.has('anyone')"
-            @click="toggle('anyone')"
-          >
-            Anyone can install
-          </button>
-          <button
-            type="button"
-            class="hg-chip"
-            :aria-pressed="only.has('easy')"
-            @click="toggle('easy')"
-          >
-            Nothing to set up
-          </button>
-          <button
-            type="button"
-            class="hg-chip"
-            :aria-pressed="only.has('installed')"
-            @click="toggle('installed')"
-          >
-            Installed
-          </button>
-          <span class="hg-filters-rule" aria-hidden="true" />
+        <div class="hg-filters">
+          <span id="hg-show-label" class="hg-filters-label">Show</span>
+          <span class="hg-filters-row" role="group" aria-labelledby="hg-show-label">
+            <button
+              type="button"
+              class="hg-chip"
+              :aria-pressed="only.has('anyone')"
+              @click="toggle('anyone')"
+            >
+              Anyone can install
+            </button>
+            <button
+              type="button"
+              class="hg-chip"
+              :aria-pressed="only.has('easy')"
+              @click="toggle('easy')"
+            >
+              Nothing to set up
+            </button>
+            <button
+              type="button"
+              class="hg-chip"
+              :aria-pressed="only.has('installed')"
+              @click="toggle('installed')"
+            >
+              Installed
+            </button>
+          </span>
           <span id="hg-needs-label" class="hg-filters-label">Needs</span>
-          <span class="hg-filters-needs" role="group" aria-labelledby="hg-needs-label">
+          <span class="hg-filters-row" role="group" aria-labelledby="hg-needs-label">
             <button
               v-for="f in NEED_FILTERS"
               :key="f.id"
@@ -328,7 +348,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         :to="{ name: 'app-install', params: { id: 'image' } }"
         class="hg-any-image"
       >
-        <AppPlate mark="" :hue="IMAGE_HUE" :symbol="IMAGE_SYMBOL" size="md" />
+        <AppPlate :hue="IMAGE_HUE" :glyph="IMAGE_SYMBOL" size="md" />
         <span class="hg-any-image-text">
           <span class="hg-any-image-title">Run any image</span>
           <span class="hg-muted"
@@ -426,6 +446,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   padding-top: var(--hg-space-3);
   border-top: 1px solid var(--hg-line);
 }
+/* The ways to bring your own app sit together, under one line. */
+.hg-index-image + .hg-index-image {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 
 .hg-catalog-main {
   display: grid;
@@ -491,20 +517,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .hg-search input:not(:placeholder-shown) ~ kbd {
   display: none;
 }
-.hg-filters,
-.hg-filters-needs {
+/* Two labeled rows: what to show, and what the apps need. The labels share a column. */
+.hg-filters {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--hg-space-2) var(--hg-space-3);
+}
+.hg-filters-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--hg-space-2);
 }
-.hg-filters-rule {
-  width: 1px;
-  height: 1.5rem;
-  background: var(--hg-line);
-  margin-inline: var(--hg-space-1);
-}
 .hg-filters-label {
+  padding-top: 0.45rem;
   font-size: var(--hg-size-xs);
   color: var(--hg-ink-muted);
 }
@@ -596,8 +623,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 .hg-featured-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  /* Four picks: two by two, or one row of four on very wide screens, never one left alone. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--hg-space-4);
+}
+@media (min-width: 110rem) {
+  .hg-featured-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .hg-grid {
   display: grid;
@@ -664,12 +697,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   font-size: var(--hg-size-sm);
 }
 
-@media (max-width: 80rem) {
-  .hg-featured-grid {
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  }
-}
-
 /* Narrower: the index becomes a row of categories above the results. */
 @media (max-width: 60rem) {
   .hg-catalog {
@@ -713,14 +740,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 @media (max-width: 44rem) {
   /* One scrolling row of filters, so the apps start high on the screen. */
   .hg-filters {
-    flex-wrap: nowrap;
+    display: flex;
+    align-items: center;
+    gap: var(--hg-space-2);
     margin-inline: calc(var(--hg-space-4) * -1);
     padding-inline: var(--hg-space-4);
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .hg-filters-needs {
+  .hg-filters-row {
     flex-wrap: nowrap;
+  }
+  .hg-filters-label {
+    padding: 0 0 0 var(--hg-space-2);
+    white-space: nowrap;
+  }
+  .hg-filters-label:first-child {
+    display: none;
   }
   .hg-search kbd {
     display: none;

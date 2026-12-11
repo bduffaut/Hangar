@@ -3,16 +3,62 @@
 Each phase ends with something you can use on your own server, and each one becomes Decisions
 rows in [ARCHITECTURE.md](ARCHITECTURE.md) when it lands.
 
-## Where things stand (updated 2026-12-08)
+## Where things stand (updated 2026-12-11)
 
-| Phase                               | State                                                                                                                                        |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Apps with storage                | **Built and released in v0.4.0**, running on the maintainer's server.                                                                        |
-| 2. The app catalog                  | **Built** (D43–D49, D56): 19 templates including the Immich and Paperless-ngx stacks, the launcher, update checks, a guide per category.     |
-| 3. Smart home, games, private HTTPS | **Built** ([plan](#phase-3-plan)): steps 1–7 (D50–D55, D57) and every planned app but Valheim (waits until asked); left: real-server checks. |
-| 4. For students and projects        | Planned.                                                                                                                                     |
-| 5. See everything                   | Planned.                                                                                                                                     |
-| 6. Bring your own setup             | Planned.                                                                                                                                     |
+| Phase                               | State                                                                                                                                           |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Apps with storage                | **Built and released in v0.4.0**, running on the maintainer's server.                                                                           |
+| 2. The app catalog                  | **Built** (D43–D49, D56): 19 templates including the Immich and Paperless-ngx stacks, the launcher, update checks, a guide per category.        |
+| 3. Smart home, games, private HTTPS | **Built** ([plan](#phase-3-plan)): steps 1–7 (D50–D55, D57) and every planned app but Valheim (waits until asked); left: real-server checks.    |
+| 4. For students and projects        | **Built** ([summary](#what-phases-4-to-6-delivered)): add-ons, quotas, class mode, jobs, a command box, starters, previews (D63–D65, D72, D73). |
+| 5. See everything                   | **Built**: alerts with quiet hours and email, storage overview, other containers, app widgets, uptime history (D66, D69, D74).                  |
+| 6. Bring your own setup             | **Built**: compose import (also from GitHub), nightly backups to S3 or SFTP, moving an app, the template guide (D67, D68, D70, D71).            |
+
+### What phases 4 to 6 delivered
+
+None of this has run on the real server yet; each part was checked with unit tests, and the
+backup commands were also run against real Docker.
+
+- **Add-ons (D63):** PostgreSQL, MySQL, Redis, or MongoDB beside a project, on its private
+  network, with `DATABASE_URL` and friends put into its env vars.
+- **Quotas and class mode (D64):** limits per member on memory, apps, and storage, checked on the
+  server; a class invited at once, one link per name; one page with everyone's apps.
+- **Jobs (D65):** commands on a schedule or on demand, each in a fresh container of the live image,
+  with output kept per run. The command box on an app's page runs one command the same way (not an
+  interactive terminal).
+- **Alerts (D66):** failed deploys and jobs, an app down, a filling disk, heat, and failed backups,
+  in the dashboard and to ntfy, Discord, Slack, or a webhook, with quiet hours.
+- **Storage overview and other containers:** where the disk goes, per app and volume, and a
+  read-only list of the containers Hangar did not create.
+- **Compose import (D67):** paste a `docker-compose.yml`, see what Hangar would create and what it
+  refuses, then create the app and its stack.
+- **Backups (D68):** every night, Hangar's database and every app's kept folders into an encrypted
+  restic repository on the main disk, a drive, or S3; a monthly check; a restore per app.
+- **The look:** each catalog app has its own drawn glyph, the filters on Apps are tidier, and pages
+  settle faster.
+
+Added after (2026-12-11):
+
+- **Starter templates (D72):** "Start something new" on Publish makes a repository in your GitHub
+  with a small Node.js, Python, Go, or static app, and deploys it.
+- **Preview deploys (D73):** each pull request from a branch of the app's repository gets its own
+  app and address, removed when the pull request closes; forks never get one.
+- **Email alerts (D69):** an alert channel can be an email address, through a mail server an admin
+  sets once.
+- **App widgets (D74):** Jellyfin, Immich, Home Assistant, and Uptime Kuma readings on the home
+  page, with the app's own token kept on the server.
+- **Uptime history:** 90 days of checks per app, on its page.
+- **Compose from GitHub:** pick a compose file from one of your repositories instead of pasting it.
+- **SFTP backups (D70):** backups to another computer, with a key Hangar makes.
+- **Moving an app (D71):** export an app's settings, env vars, jobs, and kept folders into one
+  passphrase-locked file, and import it on another Hangar.
+- **Community templates:** [docs/TEMPLATES.md](TEMPLATES.md) with a review checklist, and a
+  workflow that boots every template a pull request changes, and all of them weekly.
+- **The look, again:** buttons and fields share the body text size, and rows, grids, and action
+  bars line up on every page.
+
+None of these has run on the real server, and the integration tests for previews and moves have
+not run outside CI.
 
 ### What phase 1 delivered (D42)
 

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Http } from '../../http/server.ts'
 import { queueDeployment } from '../deployments/service.ts'
 import { findProject, webhookSecret } from '../projects/service.ts'
+import { handlePullRequest, pullRequestEvent } from '../previews/service.ts'
 import { isValidGithubSignature } from './signature.ts'
 
 const pushEvent = z.object({
@@ -52,21 +53,26 @@ export function webhookRoutes({ app, ctx }: Http) {
 
         const event = request.headers['x-github-event']
         if (event === 'ping') return { ok: true }
-        if (event !== 'push') return reply.code(202).send({ ignored: `event ${String(event)}` })
+        if (event !== 'push' && event !== 'pull_request') {
+          return reply.code(202).send({ ignored: `event ${String(event)}` })
+        }
         if (project.triggerMode !== 'webhook') {
           return reply.code(202).send({ ignored: 'this project does not deploy on webhooks' })
+        }
+        if (event === 'pull_request') {
+          const pull = pullRequestEvent.safeParse(parseJson(body))
+          if (!pull.success) {
+            return reply
+              .code(400)
+              .send({ error: { code: 'invalid_input', message: 'Not a pull request event' } })
+          }
+          return reply.code(202).send(await handlePullRequest(ctx, project, pull.data))
         }
         if (project.desiredState === 'stopped') {
           return reply.code(202).send({ ignored: 'the app is stopped' })
         }
 
-        let json: unknown = null
-        try {
-          json = JSON.parse(body.toString('utf8'))
-        } catch {
-          // handled below as an invalid payload
-        }
-        const push = pushEvent.safeParse(json)
+        const push = pushEvent.safeParse(parseJson(body))
         if (!push.success) {
           return reply
             .code(400)
@@ -84,4 +90,13 @@ export function webhookRoutes({ app, ctx }: Http) {
       },
     )
   })
+}
+
+/** The body as JSON, or null when it is not; the event's own schema then refuses it. */
+function parseJson(body: Buffer): unknown {
+  try {
+    return JSON.parse(body.toString('utf8'))
+  } catch {
+    return null
+  }
 }

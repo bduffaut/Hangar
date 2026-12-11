@@ -191,7 +191,7 @@ export const dashboardCopy = {
     body: 'Every widget goes back to where a new install puts it. Your apps are not affected.',
     action: 'Reset layout',
   },
-  categories: { traffic: 'Traffic', instruments: 'Instruments', machine: 'Machine' },
+  categories: { traffic: 'Traffic', instruments: 'Instruments', machine: 'Machine', apps: 'Apps' },
   launcher: {
     empty: 'Apps you install show up here, one tile each.',
     browse: 'Browse apps',
@@ -254,6 +254,8 @@ export const projectTabsCopy = {
   radio: 'Radio',
   radioMeaning: 'Live output from the running app',
   environment: 'Environment',
+  jobs: 'Jobs',
+  jobsMeaning: 'Commands it runs on a schedule, and a box to run one now',
   visitors: 'Visitors',
   visitorsMeaning: 'Who opens its public addresses, counted by Umami',
   settings: 'Settings',
@@ -461,6 +463,124 @@ export const usersCopy = {
         : 'This deletes the account. It cannot be undone.',
     action: 'Delete account',
   }),
+} as const
+
+/** Jobs and the command box on an app's page (D65). */
+export const jobsCopy = {
+  consoleTitle: 'Run a command',
+  consoleMeaning:
+    'Runs once in a fresh copy of the live app, with its variables, storage and databases. Good for migrations and one-off tasks.',
+  consolePlaceholder: 'npm run migrate',
+  run: 'Run',
+  stop: 'Stop',
+  title: 'Scheduled jobs',
+  meaning:
+    'Commands this app runs on a schedule, each in a fresh copy of the live app that goes away when it finishes. A stopped app skips its jobs.',
+  none: 'No jobs yet. Add one for a nightly cleanup, a report, or anything else that runs on a timer.',
+  add: 'Add a job',
+  edit: 'Edit',
+  save: 'Save job',
+  delete: 'Delete',
+  runNow: 'Run now',
+  name: 'Name',
+  nameHelp: 'Lowercase letters, numbers and dashes.',
+  command: 'Command',
+  commandHelp: 'Run with sh -c in the app’s image, so pipes and && work.',
+  schedule: 'When',
+  custom: 'Custom',
+  cronHelp: 'Five fields: minute hour day month weekday, like 30 3 * * * for 03:30 every day.',
+  timezone: (zone: string) => `Times are in ${zone}.`,
+  timeout: 'Stop it after (minutes)',
+  enabled: 'On',
+  paused: 'Paused',
+  next: 'Next',
+  never: 'Not scheduled',
+  history: 'Recent runs',
+  noRuns: 'Nothing has run yet.',
+  waiting: 'Starting…',
+  noOutput: 'It printed nothing.',
+  truncated: 'Only the end of the output is kept.',
+  deleteConfirm: (name: string) => ({
+    title: `Delete ${name}?`,
+    body: 'The job stops running, and its past runs are deleted.',
+    action: 'Delete job',
+  }),
+  statuses: {
+    running: 'Running',
+    succeeded: 'Finished',
+    failed: 'Failed',
+    cancelled: 'Stopped',
+  },
+  triggers: { schedule: 'On schedule', manual: 'Run by hand', console: 'Command box' },
+  exit: (code: number) => `exit code ${code}`,
+  presets: [
+    { label: 'Every 15 minutes', value: '*/15 * * * *' },
+    { label: 'Every hour', value: '0 * * * *' },
+    { label: 'Every day at 03:00', value: '0 3 * * *' },
+    { label: 'Every Monday at 09:00', value: '0 9 * * 1' },
+    { label: 'On the 1st of each month', value: '0 2 1 * *' },
+  ],
+} as const
+
+/** Databases beside an app (D63). */
+export const addonsCopy = {
+  title: 'Databases',
+  meaning:
+    'Run a database next to this app. Only this app can reach it, its data is kept across deploys, and the app gets the address it needs.',
+  gives: 'The app gets',
+  note: 'Passwords are made for you and stored with the app’s environment variables. Variables you already set keep their values.',
+  remove: 'Remove',
+  removeTitle: (name: string) => `Remove ${name}?`,
+  removeBody: 'The database stops, and its variables are taken off the app.',
+  dataLabel: 'Its data',
+  keepData: 'Keep the data',
+  deleteData: 'Delete the data',
+  keepMeaning: 'Add it again later and it starts with everything it had, password included.',
+  deleteMeaning: 'Every table and record in it is deleted. This cannot be undone.',
+  added: (name: string) => `${name} is added. It starts on the next deploy.`,
+  addedDeploying: (name: string) => `${name} is added. The app is redeploying with it now.`,
+  kept: (keys: string[]) =>
+    `${keys.join(', ')} already had ${keys.length === 1 ? 'a value' : 'values'}, so ${keys.length === 1 ? 'it was' : 'they were'} left as set.`,
+  removed: (name: string) => `${name} is removed.`,
+} as const
+
+/** Limits on what an account can run, and the class view for a teacher (D64). */
+export const quotaCopy = {
+  title: 'Limits',
+  yours: 'What your account can use',
+  none: 'No limits',
+  memory: 'Memory',
+  apps: 'Apps',
+  storage: 'Storage',
+  of: (used: string, limit: string | null) => (limit ? `${used} of ${limit}` : used),
+  defaultTitle: 'Limits for new members',
+  defaultMeaning:
+    'Each member account can use up to this much. Admins have no limits. You can change one person’s limits from their row.',
+  edit: 'Limits',
+  editTitle: (name: string) => `Limits for ${name}`,
+  useDefault: 'Use the default limits',
+  custom: 'Set limits for this person',
+  unlimited: 'No limit',
+  emptyMeans: 'Leave a box empty for no limit on it.',
+  saved: 'Limits saved.',
+  classTitle: 'Invite a class',
+  classMeaning:
+    'Paste one name per line. Each person gets their own invite link, made with the limits below. Links work once, for 7 days.',
+  classNames: 'Names, one per line',
+  classMake: (n: number) => `Make ${n} ${n === 1 ? 'link' : 'links'}`,
+  classReady: 'Send each person their own link. They are shown only once.',
+  copyAll: 'Copy all',
+  everyone: 'Everyone’s apps',
+  everyoneMeaning:
+    'Every account and its apps, with what each uses. Names and states only: nobody’s code, logs or variables.',
+  noApps: 'No apps yet.',
+  appStates: {
+    running: 'Running',
+    stopped: 'Stopped',
+    failed: 'Failed',
+    deploying: 'Deploying',
+    new: 'Not deployed yet',
+  },
 } as const
 
 /** The page behind an invite or password reset link. */
@@ -1020,6 +1140,10 @@ export const settingsCopy = {
     network: { label: 'Network', description: 'How devices at home reach this server.' },
     public: { label: 'Public access', description: 'Your domains, through a Cloudflare Tunnel.' },
     storage: { label: 'Storage', description: 'Folders apps may use, and the data they keep.' },
+    backups: {
+      label: 'Backups',
+      description: 'Nightly copies of every app’s data, off-site if you like.',
+    },
     visitors: { label: 'Visitors', description: 'Who opens your public sites, counted by Umami.' },
     system: { label: 'System', description: 'The machine and the Hangar running on it.' },
   },
@@ -1065,4 +1189,142 @@ export const legalCopy = {
       },
     ],
   },
+} as const
+
+/** Alerts (D66): the bell, the list, and where they are sent. */
+export const alertsCopy = {
+  title: 'Alerts',
+  open: (unread: number) => (unread ? `Alerts, ${unread} new` : 'Alerts'),
+  none: 'Nothing to report. Failed deploys, failed jobs, apps that go down, and a filling disk show up here.',
+  markRead: 'Mark all read',
+  openApp: 'Open app',
+  kinds: {
+    deploy_failed: 'A deploy failed',
+    job_failed: 'A scheduled job failed',
+    app_down: 'An app went down',
+    app_recovered: 'An app is back up',
+    disk_nearly_full: 'The disk is nearly full',
+    temperature_high: 'The computer is running hot',
+    backup_failed: 'A backup did not finish',
+  },
+  adminOnly: 'Admins only',
+  settingsTitle: 'Where alerts go',
+  settingsMeaning:
+    'Alerts always show under the bell. Add a link to also get them on your phone or in a chat.',
+  channelsNone: 'Only in the dashboard for now.',
+  add: 'Add a channel',
+  link: 'Link or email',
+  linkHelp:
+    'An email address, an ntfy topic (like https://ntfy.sh/your-topic), a Discord or Slack webhook, or any address that takes a JSON post.',
+  emailNotReady: 'Email needs a mail server first. An admin can add one in Settings, under System.',
+  name: 'Name',
+  kind: {
+    ntfy: 'ntfy',
+    discord: 'Discord',
+    slack: 'Slack',
+    webhook: 'Webhook',
+    email: 'Email',
+  },
+  sends: 'Send these',
+  test: 'Send a test',
+  testSent: 'Sent. Check that it arrived.',
+  save: 'Save',
+  saved: 'Alert settings saved',
+  remove: 'Remove',
+  on: 'On',
+  quietTitle: 'Quiet hours',
+  quietMeaning:
+    'Alerts wait during these hours and arrive together when they end. They still show under the bell.',
+  quietFrom: 'From',
+  quietTo: 'Until',
+  quietZone: (zone: string) => `In ${zone}.`,
+} as const
+
+/** The mail server alert emails go through (D69). */
+export const mailCopy = {
+  title: 'Email',
+  meaning:
+    'The mail server Hangar sends alert emails through. Once it is set, anyone can add an email address under Account, in Where alerts go.',
+  none: 'No mail server yet. Alerts still reach the dashboard and any links people added.',
+  add: 'Add a mail server',
+  host: 'Mail server',
+  hostHelp: 'Your provider’s SMTP server, like smtp.fastmail.com or smtp.gmail.com.',
+  port: 'Port',
+  security: 'Connection',
+  securities: { tls: 'TLS', starttls: 'STARTTLS', none: 'Plain' },
+  securityHelp:
+    'TLS on 465 and STARTTLS on 587 are both encrypted. Plain is only for a relay on your own network.',
+  username: 'User name',
+  password: 'Password',
+  passwordKept: 'Leave empty to keep the saved password.',
+  passwordHelp: 'Most providers want an app password here, not the one you sign in with.',
+  from: 'Send from',
+  fromHelp: 'The address alerts come from, like Hangar <hangar@example.com>.',
+  save: 'Save',
+  saved: 'Mail server saved',
+  remove: 'Remove',
+  removed: 'Mail server removed',
+  testHint: 'To check it, add your email under Account, in Where alerts go, and send a test.',
+} as const
+
+/** The computer's storage and its other containers (phase 5). */
+export const computerCopy = {
+  storageTitle: 'Where the disk goes',
+  storageMeaning: 'The disk Hangar runs on, and what fills it.',
+  disk: 'Disk',
+  free: (bytes: string) => `${bytes} free`,
+  nearlyFull: 'The disk is nearly full. Remove old data or app images, or add a drive.',
+  images: 'App images',
+  apps: 'App data',
+  appsNone: 'No app keeps data yet.',
+  measuring: 'Measuring…',
+  volumes: (n: number) => `${n} ${n === 1 ? 'volume' : 'volumes'}`,
+  libraries: 'Libraries',
+  librariesMeaning: 'How full the drive under each library is.',
+  unreadable: 'Could not read',
+  othersTitle: 'Other containers',
+  othersMeaning:
+    'Containers on this computer that Hangar did not start. Hangar only shows them; manage them where they came from.',
+  othersNone: 'None. Everything running in Docker here is Hangar’s.',
+  running: 'Running',
+  stopped: 'Stopped',
+} as const
+
+/** Moving an app to another Hangar (D71). */
+export const moveCopy = {
+  exportTitle: 'Move to another Hangar',
+  exportMeaning:
+    'Hangar puts this app’s settings, env vars, jobs, and kept folders into one file, locked with a passphrase you choose. Bring that file into the other Hangar under Apps.',
+  passphrase: 'Passphrase',
+  passphraseHelp:
+    'You type it again on the other Hangar. Hangar cannot open the file without it, so keep it somewhere safe.',
+  pauseNote: 'The app pauses for a moment while each folder is copied.',
+  make: 'Make the file',
+  making: 'Copying the app into one file…',
+  ready: (size: string) => `The file is ready (${size}). It downloads once, within 30 minutes.`,
+  download: 'Download',
+  importTitle: 'Bring in an app',
+  importMeaning:
+    'Pick a .hangar file made on another Hangar. This Hangar checks the whole file first, then makes the app with its kept folders and starts it.',
+  file: 'App file',
+  name: 'Name here',
+  nameHelp: 'Leave empty to keep the name it had.',
+  bringIn: 'Bring it in',
+  bringing: 'Checking the file and making the app…',
+  done: (name: string) => `${name} is here and starting.`,
+} as const
+
+/** Starter templates (D72). */
+export const starterCopy = {
+  title: 'Start something new',
+  meaning: 'Hangar makes a repository in your GitHub with a small working app, and deploys it.',
+  dialogTitle: (name: string) => `New ${name} app`,
+  repoName: 'Repository name',
+  repoHelp: 'Made in your own GitHub account. The app on Hangar takes the same name.',
+  private: 'Private repository',
+  privateHelp: 'Only you can see the code. The app itself is reachable as usual.',
+  make: 'Make and deploy',
+  making: 'Making the repository…',
+  cancel: 'Cancel',
+  made: (name: string) => `${name} is on GitHub and building now.`,
 } as const

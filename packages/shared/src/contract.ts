@@ -1,6 +1,11 @@
 // Every JSON endpoint of the API in one place. The server registers its routes from this table and
 // the dashboard derives its typed client from it, so the two cannot drift apart.
 import { z } from 'zod'
+import * as b from './backups.ts'
+import * as m from './mail.ts'
+import * as mv from './moves.ts'
+import * as st from './starters.ts'
+import * as w from './widgets.ts'
 import * as s from './schemas.ts'
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -228,6 +233,33 @@ export const contract = {
     body: s.inviteInput,
     response: s.createdLink,
   }),
+  createClassInvites: endpoint({
+    method: 'POST',
+    path: '/api/invites/class',
+    access: 'admin',
+    body: s.classInvitesInput,
+    response: s.classInvites,
+  }),
+  setUserQuota: endpoint({
+    method: 'PUT',
+    path: '/api/users/:id/quota',
+    access: 'admin',
+    params: s.idParams,
+    body: s.userQuotaInput,
+    response: s.userView,
+  }),
+  peopleApps: endpoint({
+    method: 'GET',
+    path: '/api/people/apps',
+    access: 'admin',
+    response: s.peopleAppsView,
+  }),
+  myQuota: endpoint({
+    method: 'GET',
+    path: '/api/me/quota',
+    access: 'session',
+    response: s.quotaView,
+  }),
   revokeInvite: endpoint({
     method: 'DELETE',
     path: '/api/invites/:id',
@@ -248,6 +280,21 @@ export const contract = {
     access: 'session',
     query: s.githubBranchesQuery,
     response: z.array(z.string()),
+  }),
+  /** Compose files in a repository, to import one (D67). */
+  githubComposeFiles: endpoint({
+    method: 'GET',
+    path: '/api/github/compose-files',
+    access: 'admin',
+    query: s.githubComposeFilesQuery,
+    response: z.array(z.string()),
+  }),
+  githubComposeFile: endpoint({
+    method: 'GET',
+    path: '/api/github/compose-file',
+    access: 'admin',
+    query: s.githubComposeFileQuery,
+    response: s.githubComposeFile,
   }),
 
   listProjects: endpoint({
@@ -302,6 +349,22 @@ export const contract = {
     body: s.imageAppInput,
     response: s.projectView,
   }),
+  /** What a compose file would create (D67), without creating anything. Admins only. */
+  planCompose: endpoint({
+    method: 'POST',
+    path: '/api/apps/compose/plan',
+    access: 'admin',
+    body: s.composeInput,
+    response: s.composePlan,
+  }),
+  /** Creates the app a compose file plans, when nothing in it is refused. */
+  importCompose: endpoint({
+    method: 'POST',
+    path: '/api/apps/compose',
+    access: 'admin',
+    body: s.composeInput,
+    response: s.projectView,
+  }),
   /** A catalog template, installed as the server's copy says. Standard templates: anyone. */
   installCatalogApp: endpoint({
     method: 'POST',
@@ -348,6 +411,29 @@ export const contract = {
     params: s.idParams,
     query: s.visitorsQuery,
     response: s.projectVisitorsView,
+  }),
+  /** The app's widget reading (D74): asked of the app's own API with the owner's token. */
+  appWidget: endpoint({
+    method: 'GET',
+    path: '/api/projects/:id/widget',
+    access: 'session',
+    params: s.idParams,
+    response: w.appWidgetView,
+  }),
+  setAppWidget: endpoint({
+    method: 'PUT',
+    path: '/api/projects/:id/widget',
+    access: 'session',
+    params: s.idParams,
+    body: w.appWidgetSetup,
+    response: w.appWidgetView,
+  }),
+  clearAppWidget: endpoint({
+    method: 'DELETE',
+    path: '/api/projects/:id/widget',
+    access: 'session',
+    params: s.idParams,
+    response: w.appWidgetView,
   }),
   /** How the app has been doing: its container, CPU and memory, addresses, and deploys. */
   projectInsight: endpoint({
@@ -441,6 +527,88 @@ export const contract = {
     params: s.idParams,
     response: s.projectView,
   }),
+  addAddon: endpoint({
+    method: 'POST',
+    path: '/api/projects/:id/addons',
+    access: 'session',
+    params: s.idParams,
+    body: s.addonInput,
+    response: s.addonResult,
+  }),
+  removeAddon: endpoint({
+    method: 'DELETE',
+    path: '/api/projects/:id/addons/:kind',
+    access: 'session',
+    params: s.addonParams,
+    query: s.addonRemoveQuery,
+    response: s.ok,
+  }),
+  listJobs: endpoint({
+    method: 'GET',
+    path: '/api/projects/:id/jobs',
+    access: 'session',
+    params: s.idParams,
+    response: z.array(s.jobView),
+  }),
+  createJob: endpoint({
+    method: 'POST',
+    path: '/api/projects/:id/jobs',
+    access: 'session',
+    params: s.idParams,
+    body: s.jobInput,
+    response: s.jobView,
+  }),
+  updateJob: endpoint({
+    method: 'PATCH',
+    path: '/api/projects/:id/jobs/:jobId',
+    access: 'session',
+    params: s.jobParams,
+    body: s.jobPatch,
+    response: s.jobView,
+  }),
+  deleteJob: endpoint({
+    method: 'DELETE',
+    path: '/api/projects/:id/jobs/:jobId',
+    access: 'session',
+    params: s.jobParams,
+    response: s.ok,
+  }),
+  runJob: endpoint({
+    method: 'POST',
+    path: '/api/projects/:id/jobs/:jobId/run',
+    access: 'session',
+    params: s.jobParams,
+    response: s.jobRunView,
+  }),
+  listJobRuns: endpoint({
+    method: 'GET',
+    path: '/api/projects/:id/runs',
+    access: 'session',
+    params: s.idParams,
+    response: z.array(s.jobRunView),
+  }),
+  getJobRun: endpoint({
+    method: 'GET',
+    path: '/api/projects/:id/runs/:runId',
+    access: 'session',
+    params: s.runParams,
+    response: s.jobRunDetail,
+  }),
+  stopJobRun: endpoint({
+    method: 'POST',
+    path: '/api/projects/:id/runs/:runId/stop',
+    access: 'session',
+    params: s.runParams,
+    response: s.ok,
+  }),
+  runCommand: endpoint({
+    method: 'POST',
+    path: '/api/projects/:id/console',
+    access: 'session',
+    params: s.idParams,
+    body: s.consoleInput,
+    response: s.jobRunView,
+  }),
   projectServices: endpoint({
     method: 'GET',
     path: '/api/projects/:id/services',
@@ -454,6 +622,21 @@ export const contract = {
     access: 'session',
     params: s.idParams,
     response: s.appVersionView,
+  }),
+  createStarter: endpoint({
+    method: 'POST',
+    path: '/api/starters',
+    access: 'session',
+    body: st.createStarterInput,
+    response: s.projectView,
+  }),
+  exportApp: endpoint({
+    method: 'POST',
+    path: '/api/projects/:id/export',
+    access: 'session',
+    params: s.idParams,
+    body: mv.exportAppInput,
+    response: mv.exportAppResult,
   }),
   projectWebhook: endpoint({
     method: 'GET',
@@ -535,6 +718,106 @@ export const contract = {
     path: '/api/system/info',
     access: 'admin',
     response: s.systemInfo,
+  }),
+  // Backups (D68): the computer's, set up by an admin; each app's own, restored by its owner.
+  getMailSettings: endpoint({
+    method: 'GET',
+    path: '/api/system/mail',
+    access: 'admin',
+    response: m.mailSettingsView,
+  }),
+  updateMailSettings: endpoint({
+    method: 'PUT',
+    path: '/api/system/mail',
+    access: 'admin',
+    body: z.object({ settings: m.mailSettingsInput.nullable() }),
+    response: m.mailSettingsView,
+  }),
+  getBackups: endpoint({
+    method: 'GET',
+    path: '/api/system/backups',
+    access: 'admin',
+    response: b.backupsView,
+  }),
+  updateBackups: endpoint({
+    method: 'PUT',
+    path: '/api/system/backups',
+    access: 'admin',
+    body: b.backupSettingsInput,
+    response: b.backupsView,
+  }),
+  runBackup: endpoint({
+    method: 'POST',
+    path: '/api/system/backups/run',
+    access: 'admin',
+    response: s.ok,
+  }),
+  /** The repository's password, to read the backups from anywhere else. */
+  revealBackupPassword: endpoint({
+    method: 'POST',
+    path: '/api/system/backups/password',
+    access: 'admin',
+    response: z.object({ password: z.string(), repository: z.string() }),
+  }),
+  appBackups: endpoint({
+    method: 'GET',
+    path: '/api/projects/:id/backups',
+    access: 'session',
+    params: s.idParams,
+    response: b.appBackupsView,
+  }),
+  restoreApp: endpoint({
+    method: 'POST',
+    path: '/api/projects/:id/backups/restore',
+    access: 'session',
+    params: s.idParams,
+    body: b.restoreInput,
+    response: s.ok,
+  }),
+  storageOverview: endpoint({
+    method: 'GET',
+    path: '/api/system/storage',
+    access: 'admin',
+    response: s.storageOverview,
+  }),
+  otherContainers: endpoint({
+    method: 'GET',
+    path: '/api/system/containers',
+    access: 'admin',
+    response: z.array(s.otherContainer),
+  }),
+  listAlerts: endpoint({
+    method: 'GET',
+    path: '/api/alerts',
+    access: 'session',
+    response: s.alertList,
+  }),
+  readAlerts: endpoint({
+    method: 'POST',
+    path: '/api/alerts/read',
+    access: 'session',
+    body: s.alertsRead,
+    response: s.ok,
+  }),
+  getAlertSettings: endpoint({
+    method: 'GET',
+    path: '/api/me/alerts',
+    access: 'session',
+    response: s.alertSettings,
+  }),
+  updateAlertSettings: endpoint({
+    method: 'PUT',
+    path: '/api/me/alerts',
+    access: 'session',
+    body: s.alertSettings,
+    response: s.alertSettings,
+  }),
+  testAlertChannel: endpoint({
+    method: 'POST',
+    path: '/api/me/alerts/test',
+    access: 'session',
+    body: s.alertTestInput,
+    response: s.alertTestResult,
   }),
 } as const
 

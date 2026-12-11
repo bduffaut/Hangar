@@ -8,6 +8,47 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Added
 
+- **Preview deploys (D73).** Turn on **Pull request previews** in an app's Settings and each pull
+  request from a branch of its repository gets its own app and address, removed when the pull
+  request closes. Pull requests from forks never get one. The GitHub webhook needs the **Pull
+  requests** event as well as **Pushes**: edit an existing webhook in the repository's settings to
+  add it.
+- **Starter templates (D72).** Publish → Start something new makes a repository in your GitHub with
+  a small Node.js, Python, Go, or static app, and deploys it.
+- **App widgets (D74).** Jellyfin, Immich, Home Assistant, and Uptime Kuma can show what they are
+  doing on the home page: add the app's token under its Settings → Widget, then add the widget
+  with Customize.
+- **Email alerts (D69).** An alert channel can be an email address. An admin sets the mail server
+  once in Settings.
+- **Uptime history.** Each app's page shows 90 days of checks, a bar per day.
+- **Compose from GitHub.** Import a compose file straight from one of your repositories.
+- **SFTP backups (D70).** Back up to another computer over SFTP, with a key Hangar makes.
+- **Move an app to another Hangar (D71).** Export an app into one passphrase-locked file and bring
+  it in on another Hangar. See
+  [Move an app](docs/guides/updating.md#move-an-app-to-another-hangar).
+- **Template guide.** [docs/TEMPLATES.md](docs/TEMPLATES.md) explains how to add an app to the
+  catalog, with a review checklist; a workflow boots every changed template.
+- **Nightly backups (D68).** Settings → Backups copies Hangar's database and every app's kept
+  folders each night into one encrypted backup, on the main disk, a drive, or any S3-compatible
+  service (S3, B2, R2, Wasabi, MinIO). Old copies thin out over six months, a monthly check makes
+  sure the backup opens, and each app has a **Restore** under its Settings. See
+  [Nightly backups](docs/guides/updating.md#nightly-backups).
+- **Import a compose file (D67).** Apps → Import a compose file: paste a `docker-compose.yml`, see
+  each service, its memory and folders, and what Hangar changed or refuses (build steps,
+  privileged mode, the Docker socket, raw host folders), then create the app and its stack.
+- **Alerts (D66).** A bell in the sidebar for failed deploys and jobs, an app that went down, a
+  filling disk, heat, and failed backups. Send them to ntfy, Discord, Slack, or any webhook, pick
+  which kinds each gets, and set quiet hours.
+- **Where the disk goes, and the other containers.** Settings → Storage shows the space per app
+  and folder, and a read-only list of the containers on this computer that Hangar did not create.
+- **Jobs (D65).** A **Jobs** tab on each app: run a command once (like a database migration) or on
+  a schedule (like a nightly cleanup), each in a fresh copy of the app, with what it printed kept
+  per run.
+- **Databases for your projects (D63).** Add PostgreSQL, MySQL, Redis, or MongoDB to a project in
+  one click; its connection details go into the project's environment variables.
+- **Limits and class mode (D64).** Admins set limits on memory, apps, and storage for members, as a
+  default or per person, and teachers invite a whole class at once with one link per name.
+
 - **Eleven more apps:** Nextcloud (files, calendar, and contacts, with its own database and
   cache), Stirling-PDF, IT-Tools, linkding, FreshRSS, Memos, Trilium Notes, Homebox, Grafana, n8n,
   and Open WebUI. Apps that can make their admin account while installing (Nextcloud, Stirling-PDF,
@@ -34,12 +75,23 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 - **Ad blocking for all your devices** is now a guide of its own
   ([apps-adblock.md](docs/guides/apps-adblock.md)), and the tour has a sample Home Assistant.
 
+### Changed
+
+- **A drawn icon for every app.** Each app in the catalog has its own picture of what it does, on
+  a plate in its category's color, on the Apps page, the install page, and the launcher.
+- **Quicker and calmer pages.** Pages settle in a fifth of a second instead of two thirds, the
+  chart behind list and form pages is fainter, and the Apps filters sit in two labeled rows.
+
 ### Fixed
 
 - **Reinstalling an app over its kept data works.** Its generated passwords are kept with the data, so databases inside it (Immich, Paperless, Umami, Nextcloud) open again (D61).
 
 - **Big video uploads no longer stop halfway (D58).** The proxy gave up on any upload that took
   more than a minute, so Immich's phone backup failed on large videos. It now waits up to an hour.
+
+- **Cancelling a build stops it at once.** A build that reused steps from one a restart had cut
+  short could not be cancelled until that earlier build finished, and other deploys waited
+  behind it.
 
 ## [0.4.0] - 2026-12-01
 

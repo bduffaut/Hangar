@@ -37,9 +37,9 @@ import {
   IMAGE_HUE,
   IMAGE_SYMBOL,
   memoryLabel,
-  monogram,
   stackMemoryMb,
 } from '../components/apps/catalog.ts'
+import { glyphOf } from '../components/apps/glyphs.ts'
 import InstallEnvEditor from '../components/apps/InstallEnvEditor.vue'
 import StackDiagram from '../components/apps/StackDiagram.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -590,14 +590,8 @@ async function install() {
         <BaseIcon name="chevron" :size="14" class="hg-app-back-icon" /> All apps
       </RouterLink>
       <div class="hg-app-id">
-        <AppPlate
-          v-if="template"
-          :mark="monogram(template.name)"
-          :hue="hueOf(template)"
-          :symbol="CATEGORIES[template.category].symbol"
-          size="lg"
-        />
-        <AppPlate v-else mark="" :hue="IMAGE_HUE" :symbol="IMAGE_SYMBOL" size="lg" />
+        <AppPlate v-if="template" :hue="hueOf(template)" :glyph="glyphOf(template)" size="lg" />
+        <AppPlate v-else :hue="IMAGE_HUE" :glyph="IMAGE_SYMBOL" size="lg" />
         <div class="hg-app-titles">
           <h1 class="hg-app-name">{{ template?.name ?? 'Run any image' }}</h1>
           <p class="hg-app-summary">
@@ -1409,7 +1403,7 @@ async function install() {
 .hg-form,
 .hg-form-locked {
   display: grid;
-  gap: var(--hg-space-4);
+  gap: var(--hg-space-5);
 }
 .hg-form-locked p {
   margin: 0;

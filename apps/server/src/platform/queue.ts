@@ -15,6 +15,14 @@ export interface JobMap {
   visitors: Record<string, never>
   /** Records what each running app uses, for its page (modules/insight). */
   samples: Record<string, never>
+  /** Runs one job run (D65), in a fresh container of the app's image. */
+  run: { runId: string }
+  /** Starts the jobs whose schedule is due this minute. */
+  cron: Record<string, never>
+  /** Sends one alert to its person's channels (D66). */
+  alert: { alertId: string }
+  /** One backup, check of the backups, or restore (D68), one at a time. */
+  backup: { runId: string }
 }
 
 export type JobName = keyof JobMap
@@ -30,6 +38,13 @@ const QUEUE_OPTIONS: Record<JobName, { expireInSeconds: number }> = {
   addresses: { expireInSeconds: 300 },
   visitors: { expireInSeconds: 120 },
   samples: { expireInSeconds: 120 },
+  // A run enforces its own time limit (at most 23 hours); the queue gives up a little after. The
+  // queue refuses any limit over a day.
+  run: { expireInSeconds: 23 * 3600 + 600 },
+  cron: { expireInSeconds: 120 },
+  alert: { expireInSeconds: 120 },
+  // A first backup of a lot of photos can take hours.
+  backup: { expireInSeconds: 23 * 3600 },
 }
 
 export function createQueue(options: { connectionString: string; log: Logger }) {
@@ -61,16 +76,21 @@ export function createQueue(options: { connectionString: string; log: Logger }) 
       await boss.send(name, data)
     },
 
-    /** Handles one job at a time from this process. */
+    /** Handles one job at a time from this process, or `concurrency` at once. */
     async work<N extends JobName>(
       name: N,
       handler: (data: JobMap[N]) => Promise<void>,
+      concurrency = 1,
     ): Promise<void> {
       await start()
       working.add(name)
-      await boss.work<JobMap[N]>(name, { batchSize: 1, localConcurrency: 1 }, async ([job]) => {
-        if (job) await handler(job.data)
-      })
+      await boss.work<JobMap[N]>(
+        name,
+        { batchSize: 1, localConcurrency: concurrency },
+        async ([job]) => {
+          if (job) await handler(job.data)
+        },
+      )
     },
 
     async schedule(name: JobName, cron: string): Promise<void> {

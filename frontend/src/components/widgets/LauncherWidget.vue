@@ -5,6 +5,9 @@ import { RouterLink } from 'vue-router'
 import type { DashboardWidgetProps } from '../../dashboard/index.ts'
 import { IS_SITE } from '../../demo/mode.ts'
 import { useClipboard } from '../../composables/useClipboard.ts'
+import AppPlate from '../apps/AppPlate.vue'
+import { hueOf } from '../apps/catalog.ts'
+import { glyphOf } from '../apps/glyphs.ts'
 
 // A tile per app and project, like a folder of bookmarks: its icon, its name, and a dot for its
 // status. A live one opens its address in a new tab; anything else opens its page in Hangar.
@@ -26,11 +29,13 @@ const tiles = computed(() =>
       const live = running && (project.web ? !!project.url : true)
       // Your own devices reach the private address; a public one is the fallback.
       const href = live && project.web ? (project.url ?? project.publicUrls[0] ?? null) : null
+      const app = catalogApp(project.catalogId ?? '')
       return {
         project,
+        app,
         href,
         address,
-        label: catalogApp(project.catalogId ?? '')?.name ?? project.name,
+        label: app?.name ?? project.name,
         light: light(project, live),
       }
     }),
@@ -45,8 +50,8 @@ function light(project: ProjectView, live: boolean): Light {
   return 'none'
 }
 
-// The icon is the app's own, which Hangar fetches from the running app (D45). Apps without one
-// (or not running) get their first letter. The public site's tour has no real apps to ask.
+// The icon is the app's own, which Hangar fetches from the running app (D45). Catalog apps without
+// one (or not running) get their plate, like on the Apps page; anything else its first letter. The public site's tour has no real apps to ask.
 const broken = reactive(new Set<string>())
 const clip = useClipboard()
 const copyAddress = (address: string) => clip(address, copy.copied(address))
@@ -85,7 +90,15 @@ const iconOf = (href: string | null, id: string) =>
           :class="`is-${tile.light}`"
           :data-app="tile.project.name"
         >
-          <span class="hg-launcher-icon" aria-hidden="true">
+          <AppPlate
+            v-if="tile.app"
+            class="hg-launcher-plate"
+            :hue="hueOf(tile.app)"
+            :glyph="glyphOf(tile.app)"
+            size="sm"
+            :icon="iconOf(tile.href, tile.project.id)"
+          />
+          <span v-else class="hg-launcher-icon" aria-hidden="true">
             <img
               v-if="iconOf(tile.href, tile.project.id)"
               :src="iconOf(tile.href, tile.project.id)!"
@@ -166,6 +179,9 @@ const iconOf = (href: string | null, id: string) =>
   font-size: var(--hg-size-lg);
   color: var(--hg-ink-muted);
   overflow: hidden;
+}
+.hg-launcher-tile .hg-launcher-plate {
+  --plate-size: 2.75rem;
 }
 .hg-launcher-icon img {
   width: 1.9rem;

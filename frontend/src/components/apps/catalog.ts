@@ -1,8 +1,8 @@
 import { CATALOG, type CatalogApp, ENV_KEY_PATTERN } from '@hangar/shared'
 
 // What the Apps pages know about the catalog beyond the templates themselves: how categories are
-// named and drawn, which apps are good first installs, what each app needs, and how an app is
-// drawn without fetching anyone's logo (the plate: a monogram over its category's symbol).
+// named and drawn, which apps are good first installs, what each app needs, and the hue an app's
+// plate is drawn in (its glyph is in glyphs.ts).
 
 export type CategoryId = CatalogApp['category']
 
@@ -91,6 +91,12 @@ export const CATEGORY_ORDER: CategoryId[] = [
 /** Drawn for "Run any image": a container. */
 export const IMAGE_SYMBOL = 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9'
 export const IMAGE_HUE = 220
+/** Drawn for "Import a compose file": stacked containers, as a compose file runs. */
+/** A box arriving from elsewhere: an app brought in from another Hangar (D71). */
+export const MOVE_SYMBOL = 'M3 12h9m0 0-3-3m3 3-3 3 M13 6h8v12h-8 M17 6v12'
+
+export const COMPOSE_SYMBOL =
+  'M4 5h16v4H4z M4 10h16v4H4z M4 15h16v4H4z M7 7h.01 M7 12h.01 M7 17h.01'
 
 /** Good first installs, in order: each replaces a cloud service most households pay for. */
 export const RECOMMENDED = [
@@ -104,17 +110,6 @@ export const RECOMMENDED = [
   'actual',
   'uptime-kuma',
 ]
-
-/** An app's mark: initials of its words (`HA`), or its first two letters (`Im`). */
-export function monogram(name: string): string {
-  const words = name.replace(/[()]/g, ' ').split(/\s+/).filter(Boolean)
-  if (words.length > 1) return (words[0]![0]! + words[1]![0]!).toUpperCase()
-  const word = words[0] ?? '?'
-  // IT-Tools, Stirling-PDF, Node-RED: capitalised parts give their initials.
-  const parts = word.split('-').filter(Boolean)
-  if (parts.length > 1 && parts.every((p) => /^[A-Z]/.test(p))) return parts[0]![0]! + parts[1]![0]!
-  return word.slice(0, 1).toUpperCase() + word.slice(1, 2).toLowerCase()
-}
 
 /** A small, stable shift of the category hue per app, so neighbours are told apart. */
 export function hueOf(app: Pick<CatalogApp, 'id' | 'category'>): number {

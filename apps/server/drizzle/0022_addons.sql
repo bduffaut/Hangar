@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "addons" text[] DEFAULT '{}'::text[] NOT NULL;

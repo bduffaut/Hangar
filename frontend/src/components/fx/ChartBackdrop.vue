@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The living chart behind every page (see chart.ts and docs/DESIGN.md). Mounted once in App.vue.
 // It never takes input, is hidden from assistive technology, pans to each page's own position on
-// the chart, runs at most 30 frames a second, stops while the tab is hidden, and holds still for
-// people who ask for reduced motion.
+// the chart, drifts at about 30 frames a second and pans at the screen's own rate, stops while the
+// tab is hidden, and holds still for people who ask for reduced motion.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { backdrop, palettes } from '../../theme/tokens.ts'
 import { isDark } from '../../theme/useTheme.ts'
@@ -77,8 +77,12 @@ function paint(now = performance.now()) {
 
 function frame(now: number) {
   raf = requestAnimationFrame(frame)
-  // About 30 frames a second, 24 on phones: plenty for something this slow.
-  if (now - last < (narrow() ? 41 : 32)) return
+  // Flying between pages runs at the screen's own rate, so the pan glides. Drifting in place runs
+  // at about 30 frames a second (24 on phones), plenty for something this slow. The small
+  // allowance keeps that a steady every-other-frame on a 60 Hz screen instead of a stutter
+  // between 30 and 20 when a frame lands a millisecond early.
+  const interval = pan ? 0 : narrow() ? 1000 / 24 : 1000 / 30
+  if (now - last < interval - 3) return
   last = now
   paint(now)
 }
@@ -171,7 +175,12 @@ watch(isDark, () => {
 </script>
 
 <template>
-  <div class="hg-backdrop" aria-hidden="true" :style="{ '--hg-backdrop-vignette': vignette }">
+  <div
+    class="hg-backdrop"
+    :class="{ 'is-quiet': !focus }"
+    aria-hidden="true"
+    :style="{ '--hg-backdrop-vignette': vignette }"
+  >
     <canvas ref="canvas" class="hg-backdrop-canvas" />
   </div>
 </template>
@@ -188,6 +197,12 @@ watch(isDark, () => {
   display: block;
   width: 100%;
   height: 100%;
+  transition: opacity 600ms ease;
+}
+/* Pages of lists and forms keep the chart faint, so their content reads first; the home page and
+   an app's own page, where the chart is the point, show it in full. */
+.hg-backdrop.is-quiet .hg-backdrop-canvas {
+  opacity: 0.45;
 }
 /* The edges settle into the canvas color, so the chart frames the page instead of filling it. */
 .hg-backdrop::after {
