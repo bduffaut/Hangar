@@ -163,7 +163,7 @@ export async function projectInsight(ctx: Ctx, project: Project): Promise<Projec
  * Once a minute (worker): what each running app uses right now, then forget what is older than a
  * day. Docker's stats call takes about a second per container, so they are asked together.
  */
-export async function recordAppSamples(ctx: Ctx): Promise<void> {
+export async function recordAppSamples(ctx: Ctx): Promise<Set<string>> {
   // Only apps the database still lists: a leftover container would break the foreign key.
   const known = new Set((await listProjects(ctx.db)).map((p) => p.id))
   const running = (await ctx.docker.listManagedApps()).filter(
@@ -193,4 +193,6 @@ export async function recordAppSamples(ctx: Ctx): Promise<void> {
   } finally {
     await pruneSamples(ctx.db)
   }
+  // Which apps have a running container, for the alerts about apps that went down (D66).
+  return new Set(running.map((app) => app.projectId!))
 }

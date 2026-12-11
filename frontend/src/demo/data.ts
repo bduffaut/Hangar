@@ -9,6 +9,8 @@ import {
   parseCron,
   serviceImage,
   type AccountView,
+  type AlertList,
+  type AlertSettings,
   type AddonKind,
   type AddressView,
   type DeploymentView,
@@ -18,6 +20,7 @@ import {
   type LibraryView,
   type LogLineView,
   type MetricsSample,
+  type OtherContainer,
   type PeopleAppsView,
   type ProjectInsight,
   type ProjectView,
@@ -26,6 +29,7 @@ import {
   type Session,
   type SettingsView,
   type ServiceView,
+  type StorageOverview,
   type StorageView,
   type SystemInfo,
   type VisitorRange,
@@ -1056,3 +1060,100 @@ export function demoRuns(projectId: string): JobRunDetail[] {
     run(5, uuid(11, 2), 'node scripts/report.js | tee /data/reports/latest.txt', start(4, 9)),
   ]
 }
+
+/** A few alerts of the kind a week brings (D66): one failed job, an app that went down and came back. */
+const demoAlertList = (): AlertList => {
+  const recipes = projects.find((p) => p.view.name === 'recipes-api')?.view
+  const bot = projects.find((p) => p.view.name === 'discord-bot')?.view
+  const alerts = [
+    {
+      id: uuid(14, 1),
+      kind: 'job_failed' as const,
+      title: 'recipes-api: job weekly-report failed',
+      body: 'It exited with code 1',
+      projectName: recipes?.name ?? null,
+      createdAt: iso(now() - 50 * 60_000),
+      readAt: null,
+    },
+    {
+      id: uuid(14, 2),
+      kind: 'app_recovered' as const,
+      title: 'discord-bot is running again',
+      body: 'It answered again after being down.',
+      projectName: bot?.name ?? null,
+      createdAt: iso(now() - 26 * HOUR),
+      readAt: iso(now() - 20 * HOUR),
+    },
+    {
+      id: uuid(14, 3),
+      kind: 'app_down' as const,
+      title: 'discord-bot is down',
+      body: 'It has not been running for 3 minutes. Its page shows the latest logs.',
+      projectName: bot?.name ?? null,
+      createdAt: iso(now() - 26.5 * HOUR),
+      readAt: iso(now() - 20 * HOUR),
+    },
+  ]
+  return { alerts, unread: alerts.filter((a) => !a.readAt).length }
+}
+export const demoAlerts = demoAlertList
+
+export const demoAlertSettings = (): AlertSettings => ({
+  channels: [
+    {
+      id: 'phone',
+      kind: 'ntfy',
+      name: 'My phone',
+      url: 'https://ntfy.sh/hangar-tour-example',
+      kinds: ['deploy_failed', 'job_failed', 'app_down', 'disk_nearly_full', 'temperature_high'],
+      enabled: true,
+    },
+  ],
+  quietHours: { start: '22:00', end: '07:00', timezone: 'UTC' },
+})
+
+/** Where the tour computer's disk goes. */
+export function demoStorageOverview(): StorageOverview {
+  const apps = projects
+    .map((record) => {
+      const volumes = demoStorage(record.view.id).volumes
+      return {
+        name: record.view.name,
+        bytes: volumes.reduce((sum, v) => sum + (v.sizeBytes ?? 0), 0),
+        volumes: volumes.length,
+      }
+    })
+    .filter((a) => a.volumes > 0)
+    .sort((a, b) => b.bytes - a.bytes)
+  return {
+    disk: { usedBytes: 291 * 1024 ** 3, totalBytes: 476 * 1024 ** 3 },
+    imagesBytes: 14.2 * 1024 ** 3,
+    apps,
+    libraries: demoLibraries.map((l, i) => ({
+      id: l.id,
+      name: l.name,
+      path: l.path,
+      usedBytes: (i === 0 ? 1.62 : 0.41) * 1024 ** 4,
+      totalBytes: 3.64 * 1024 ** 4,
+    })),
+  }
+}
+
+export const demoOtherContainers = (): OtherContainer[] => [
+  {
+    name: 'pihole',
+    image: 'pihole/pihole:2025.11.0',
+    running: true,
+    status: 'Up 12 days',
+    cpuPercent: 0.4,
+    memoryBytes: 92 * 1024 ** 2,
+  },
+  {
+    name: 'old-nextcloud',
+    image: 'nextcloud:29',
+    running: false,
+    status: 'Exited (0) 3 weeks ago',
+    cpuPercent: null,
+    memoryBytes: null,
+  },
+]

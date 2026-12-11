@@ -4,6 +4,7 @@ export type IconName = keyof typeof paths
 
 const paths = {
   plus: 'M12 5v14M5 12h14',
+  bell: 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0',
   home: 'M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9',
   people:
     'M15 20a5.5 5.5 0 0 0-11 0M9.5 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM21 20a5.5 5.5 0 0 0-3.5-5.1M15.5 5.2a3.5 3.5 0 0 1 0 6.6',

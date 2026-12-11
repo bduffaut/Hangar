@@ -607,6 +607,7 @@ export function createDocker(docker = new Dockerode()) {
     listManagedApps: (projectId?: string) => listManaged('app', projectId),
     listManagedServices: (projectId?: string) => listManaged('service', projectId),
     listTunnels: () => listManaged('tunnel'),
+    listOtherContainers: listOthers,
 
     /** Pulls an image if it is not present yet. */
     async ensureImage(ref: string): Promise<void> {
@@ -892,6 +893,27 @@ export function createDocker(docker = new Dockerode()) {
     },
   }
   return api
+
+  /** Containers Hangar did not start: read-only, for the System page. */
+  async function listOthers() {
+    const containers = await docker.listContainers({ all: true })
+    return (
+      containers
+        // Hangar's own containers (its compose project) are Hangar, not "other".
+        .filter(
+          (c) =>
+            c.Labels?.[LABELS.managed] !== 'true' &&
+            !['hangar', 'hangar-dev'].includes(c.Labels?.['com.docker.compose.project'] ?? ''),
+        )
+        .map((c) => ({
+          id: c.Id,
+          name: (c.Names[0] ?? '').replace(/^\//, ''),
+          image: c.Image,
+          running: c.State === 'running',
+          status: c.Status,
+        }))
+    )
+  }
 
   async function listManaged(
     kind: 'app' | 'service' | 'tunnel' | 'run',

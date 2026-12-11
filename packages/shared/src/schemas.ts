@@ -38,6 +38,12 @@ import {
 import { ADDON_KINDS } from './addons.ts'
 import { quotaShape } from './quotas.ts'
 import { isValidTimeZone, parseCron } from './cron.ts'
+import {
+  ALERT_CHANNEL_KINDS,
+  ALERT_KINDS,
+  MAX_ALERT_CHANNELS,
+  QUIET_TIME_PATTERN,
+} from './alerts.ts'
 
 const id = z.uuid()
 const timestamp = z.iso.datetime({ offset: true })
@@ -1090,3 +1096,88 @@ export const jobView = z.object({
   createdAt: timestamp,
 })
 export type JobView = z.infer<typeof jobView>
+
+// Alerts (D66)
+
+const httpUrl = z
+  .url({ protocol: /^https?$/, message: 'Use a link that starts with https:// or http://' })
+  .max(2000)
+
+export const alertChannel = z.object({
+  /** Chosen by the dashboard; only has to be unique among one person's channels. */
+  id: z.string().min(1).max(40),
+  kind: z.enum(ALERT_CHANNEL_KINDS),
+  name: z.string().trim().min(1).max(60),
+  url: httpUrl,
+  /** The kinds of alert this channel gets. */
+  kinds: z.array(z.enum(ALERT_KINDS)).max(ALERT_KINDS.length),
+  enabled: z.boolean(),
+})
+export type AlertChannel = z.infer<typeof alertChannel>
+
+export const quietHours = z.object({
+  start: z.string().regex(QUIET_TIME_PATTERN, 'Use a time like 22:00'),
+  end: z.string().regex(QUIET_TIME_PATTERN, 'Use a time like 07:00'),
+  timezone: z.string().refine(isValidTimeZone, 'Unknown time zone'),
+})
+
+export const alertSettings = z.object({
+  channels: z
+    .array(alertChannel)
+    .max(MAX_ALERT_CHANNELS)
+    .refine((list) => new Set(list.map((c) => c.id)).size === list.length, 'Channel ids repeat'),
+  /** Alerts in these hours wait, and arrive together when they end. Null: none. */
+  quietHours: quietHours.nullable(),
+})
+export type AlertSettings = z.infer<typeof alertSettings>
+
+export const alertTestInput = z.object({ channel: alertChannel })
+export const alertTestResult = z.object({ ok: z.boolean(), error: z.string().nullable() })
+
+export const alertView = z.object({
+  id,
+  kind: z.enum(ALERT_KINDS),
+  title: z.string(),
+  body: z.string(),
+  projectName: z.string().nullable(),
+  createdAt: timestamp,
+  readAt: timestamp.nullable(),
+})
+export type AlertView = z.infer<typeof alertView>
+export const alertList = z.object({ alerts: z.array(alertView), unread: z.number().int() })
+export type AlertList = z.infer<typeof alertList>
+export const alertsRead = z.object({
+  /** The alerts to mark read; leave out to mark them all. */
+  ids: z.array(id).max(200).optional(),
+})
+
+// The computer (phase 5): where its disk goes, and the containers Hangar did not start.
+
+export const storageOverview = z.object({
+  disk: z.object({ usedBytes: z.number(), totalBytes: z.number() }),
+  imagesBytes: z.number(),
+  /** Data kept by each app (its volumes), largest first. Null sizes are still being measured. */
+  apps: z.array(z.object({ name: z.string(), bytes: z.number().nullable(), volumes: z.number() })),
+  /** Each registered library and how full the drive under it is. */
+  libraries: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      path: z.string(),
+      usedBytes: z.number().nullable(),
+      totalBytes: z.number().nullable(),
+    }),
+  ),
+})
+export type StorageOverview = z.infer<typeof storageOverview>
+
+export const otherContainer = z.object({
+  name: z.string(),
+  image: z.string(),
+  running: z.boolean(),
+  /** Docker's own words, like "Up 3 days" or "Exited (0) 2 hours ago". */
+  status: z.string(),
+  cpuPercent: z.number().nullable(),
+  memoryBytes: z.number().nullable(),
+})
+export type OtherContainer = z.infer<typeof otherContainer>

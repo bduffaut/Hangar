@@ -1,4 +1,5 @@
 export * from './addons.ts'
+export * from './alerts.ts'
 export * from './apps.ts'
 export * from './quotas.ts'
 export * from './constants.ts'
@@ -28,6 +29,10 @@ export type {
   AddressCheckResult,
   AddressEvent,
   AddressView,
+  AlertChannel,
+  AlertList,
+  AlertSettings,
+  AlertView,
   AppVersionView,
   CatalogInstall,
   CreatedLink,
@@ -44,6 +49,7 @@ export type {
   GithubFinished,
   GithubPurpose,
   LogLineView,
+  OtherContainer,
   MetricsSample,
   ProjectInsight,
   ProjectView,
@@ -52,6 +58,7 @@ export type {
   ServiceView,
   Session,
   SettingsView,
+  StorageOverview,
   StorageView,
   SystemInfo,
   UserView,

@@ -6,6 +6,7 @@ import { api, messageOf } from '../api/client.ts'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
 import MyLimits from '../components/people/MyLimits.vue'
+import AlertSettingsPanel from '../components/alerts/AlertSettingsPanel.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { goToGithub } from '../lib/github.ts'
 import { useSessionStore } from '../stores/session.ts'
@@ -288,6 +289,7 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
     </div>
     <div class="hg-account-col">
       <MyLimits />
+      <AlertSettingsPanel />
       <HgPanel title="Appearance">
         <BaseSegmented v-model="themeChoice" :options="themeOptions" label="Color theme" />
       </HgPanel>

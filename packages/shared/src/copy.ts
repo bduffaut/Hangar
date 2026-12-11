@@ -1186,3 +1186,72 @@ export const legalCopy = {
     ],
   },
 } as const
+
+/** Alerts (D66): the bell, the list, and where they are sent. */
+export const alertsCopy = {
+  title: 'Alerts',
+  open: (unread: number) => (unread ? `Alerts, ${unread} new` : 'Alerts'),
+  none: 'Nothing to report. Failed deploys, failed jobs, apps that go down, and a filling disk show up here.',
+  markRead: 'Mark all read',
+  openApp: 'Open app',
+  kinds: {
+    deploy_failed: 'A deploy failed',
+    job_failed: 'A scheduled job failed',
+    app_down: 'An app went down',
+    app_recovered: 'An app is back up',
+    disk_nearly_full: 'The disk is nearly full',
+    temperature_high: 'The computer is running hot',
+  },
+  adminOnly: 'Admins only',
+  settingsTitle: 'Where alerts go',
+  settingsMeaning:
+    'Alerts always show under the bell. Add a link to also get them on your phone or in a chat.',
+  channelsNone: 'Only in the dashboard for now.',
+  add: 'Add a channel',
+  link: 'Link',
+  linkHelp:
+    'An ntfy topic (like https://ntfy.sh/your-topic), a Discord or Slack webhook, or any address that takes a JSON post.',
+  name: 'Name',
+  kind: {
+    ntfy: 'ntfy',
+    discord: 'Discord',
+    slack: 'Slack',
+    webhook: 'Webhook',
+  },
+  sends: 'Send these',
+  test: 'Send a test',
+  testSent: 'Sent. Check that it arrived.',
+  save: 'Save',
+  saved: 'Alert settings saved',
+  remove: 'Remove',
+  on: 'On',
+  quietTitle: 'Quiet hours',
+  quietMeaning:
+    'Alerts wait during these hours and arrive together when they end. They still show under the bell.',
+  quietFrom: 'From',
+  quietTo: 'Until',
+  quietZone: (zone: string) => `In ${zone}.`,
+} as const
+
+/** The computer's storage and its other containers (phase 5). */
+export const computerCopy = {
+  storageTitle: 'Where the disk goes',
+  storageMeaning: 'The disk Hangar runs on, and what fills it.',
+  disk: 'Disk',
+  free: (bytes: string) => `${bytes} free`,
+  nearlyFull: 'The disk is nearly full. Remove old data or app images, or add a drive.',
+  images: 'App images',
+  apps: 'App data',
+  appsNone: 'No app keeps data yet.',
+  measuring: 'Measuring…',
+  volumes: (n: number) => `${n} ${n === 1 ? 'volume' : 'volumes'}`,
+  libraries: 'Libraries',
+  librariesMeaning: 'How full the drive under each library is.',
+  unreadable: 'Could not read',
+  othersTitle: 'Other containers',
+  othersMeaning:
+    'Containers on this computer that Hangar did not start. Hangar only shows them; manage them where they came from.',
+  othersNone: 'None. Everything running in Docker here is Hangar’s.',
+  running: 'Running',
+  stopped: 'Stopped',
+} as const

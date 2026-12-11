@@ -15,6 +15,13 @@ import { reconcile, reconnectOwnerNetworks } from './reconciler.ts'
 import { removeStack } from './stack.ts'
 import { syncVisitorSites } from '../modules/visitors/service.ts'
 import { recordAppSamples } from '../modules/insight/service.ts'
+import {
+  checkAppsUp,
+  checkComputer,
+  deliverAlert,
+  sendHeldAlerts,
+} from '../modules/alerts/service.ts'
+import { pruneAlerts } from '../modules/alerts/repo.ts'
 import { executeRun, pruneRuns, recoverRuns, startDueJobs } from './runs.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
@@ -114,6 +121,7 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   await ctx.queue.work('gc', async () => {
     await collectGarbage(ctx)
     await pruneRuns(ctx)
+    await pruneAlerts(ctx.db)
   })
   await ctx.queue.work('reconcile', () => reconcile(ctx))
   await ctx.queue.work('poll', () => pollProjects(ctx))
@@ -123,12 +131,26 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   })
   // Visitor tracking (D59): new public apps join Umami, and pages get its script.
   await ctx.queue.work('visitors', () => syncVisitorSites(ctx))
-  await ctx.queue.work('samples', () => recordAppSamples(ctx))
+  // Each minute: what apps use, then whether any went down and whether the computer is fine.
+  await ctx.queue.work('samples', async () => {
+    const up = await recordAppSamples(ctx)
+    await checkAppsUp(ctx, up).catch((error: unknown) =>
+      ctx.log.warn({ err: error }, 'Could not check which apps are down'),
+    )
+    await checkComputer(ctx).catch((error: unknown) =>
+      ctx.log.warn({ err: error }, 'Could not check the disk and temperature'),
+    )
+  })
+  // Alerts (D66): each is sent on its own, and what quiet hours held goes out when they end.
+  await ctx.queue.work('alert', ({ alertId }) => deliverAlert(ctx, alertId))
   // Jobs (D65): a few runs at once, so one slow job never holds up another app's.
   const runs = new Map<string, AbortController>()
   await ctx.events.subscribe('run_cancel', ({ runId }) => runs.get(runId)?.abort('cancel'))
   await ctx.queue.work('run', ({ runId }) => executeRun(ctx, runId, runs), RUN_CONCURRENCY)
-  await ctx.queue.work('cron', () => startDueJobs(ctx))
+  await ctx.queue.work('cron', async () => {
+    await startDueJobs(ctx)
+    await sendHeldAlerts(ctx)
+  })
   await ctx.queue.schedule('cron', '* * * * *')
   await ctx.queue.schedule('gc', '17 * * * *')
   await ctx.queue.schedule('visitors', '* * * * *')

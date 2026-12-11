@@ -1,6 +1,9 @@
 import { sql } from 'drizzle-orm'
 import type { Ctx } from '../../context.ts'
-import { hasGpu } from '../../platform/host.ts'
+import { driveUsage, hasGpu } from '../../platform/host.ts'
+import { listProjects } from '../projects/repo.ts'
+import { listLibraries } from '../storage/repo.ts'
+import { volumeSizes } from '../storage/service.ts'
 
 /** Answers only when the database does, so Docker's health check notices a lost connection. */
 export async function health(ctx: Ctx) {
@@ -84,4 +87,60 @@ export async function flightStats(ctx: Ctx, ownerId: string) {
         : Math.round(Number(totals.median)),
     lastDeployAt: totals?.last ? new Date(totals.last).toISOString() : null,
   }
+}
+
+/** Where the disk goes (admins): the disk itself, app images, each app's data, each library. */
+export async function storageOverview(ctx: Ctx) {
+  const [host, imagesBytes, projects, volumes, measured, libraries] = await Promise.all([
+    ctx.hostMetrics.sample(),
+    ctx.docker.imageDiskUsage(),
+    listProjects(ctx.db),
+    ctx.docker.listDataVolumes(),
+    volumeSizes(ctx),
+    listLibraries(ctx.db),
+  ])
+  const byApp = new Map<string, { bytes: number | null; volumes: number }>()
+  for (const volume of volumes) {
+    if (!volume.app) continue
+    const entry = byApp.get(volume.app) ?? { bytes: 0, volumes: 0 }
+    const size = measured.get(volume.name)
+    entry.volumes += 1
+    entry.bytes = entry.bytes === null || size === undefined ? null : entry.bytes + size
+    byApp.set(volume.app, entry)
+  }
+  const known = new Set(projects.map((p) => p.name))
+  const usage = await Promise.all(libraries.map((l) => driveUsage(ctx, l.path).catch(() => null)))
+  return {
+    disk: { usedBytes: host.diskUsedBytes, totalBytes: host.diskTotalBytes },
+    imagesBytes,
+    apps: [...byApp]
+      .filter(([name]) => known.has(name))
+      .map(([name, entry]) => ({ name, ...entry }))
+      .sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0)),
+    libraries: libraries.map((l, i) => ({
+      id: l.id,
+      name: l.name,
+      path: l.path,
+      usedBytes: usage[i]?.usedBytes ?? null,
+      totalBytes: usage[i]?.totalBytes ?? null,
+    })),
+  }
+}
+
+/** Containers on this computer that Hangar did not start, with what they use right now. */
+export async function otherContainers(ctx: Ctx) {
+  const others = await ctx.docker.listOtherContainers()
+  const stats = await Promise.all(
+    others.map((c) => (c.running ? ctx.docker.containerStats(c.id).catch(() => null) : null)),
+  )
+  return others
+    .map((c, i) => ({
+      name: c.name,
+      image: c.image,
+      running: c.running,
+      status: c.status,
+      cpuPercent: stats[i]?.cpuPercent ?? null,
+      memoryBytes: stats[i] ? Math.round(stats[i].memoryUsedBytes) : null,
+    }))
+    .sort((a, b) => Number(b.running) - Number(a.running) || a.name.localeCompare(b.name))
 }

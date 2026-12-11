@@ -1,12 +1,15 @@
 import { catalogApp, imageTag, type EndpointName } from '@hangar/shared'
 import {
   demoAccount,
+  demoAlerts,
+  demoAlertSettings,
   demoDeployment,
   demoDeployments,
   demoEnvKeys,
   demoInsight,
   demoJobs,
   demoLibraries,
+  demoOtherContainers,
   demoPeopleApps,
   demoProject,
   demoProjects,
@@ -19,6 +22,7 @@ import {
   demoSettings,
   demoStats,
   demoStorage,
+  demoStorageOverview,
   demoUsers,
   demoSystemInfo,
   demoVisitorsSettings,
@@ -72,6 +76,16 @@ export async function demoCall(
       if (!run) throw notFound()
       return run
     }
+    case 'listAlerts':
+      return demoAlerts()
+    case 'readAlerts':
+      return { ok: true }
+    case 'getAlertSettings':
+      return demoAlertSettings()
+    case 'storageOverview':
+      return demoStorageOverview()
+    case 'otherContainers':
+      return demoOtherContainers()
     case 'myQuota':
       return demoQuota()
     case 'peopleApps':

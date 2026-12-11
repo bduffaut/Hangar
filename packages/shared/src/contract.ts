@@ -645,6 +645,51 @@ export const contract = {
     access: 'admin',
     response: s.systemInfo,
   }),
+  storageOverview: endpoint({
+    method: 'GET',
+    path: '/api/system/storage',
+    access: 'admin',
+    response: s.storageOverview,
+  }),
+  otherContainers: endpoint({
+    method: 'GET',
+    path: '/api/system/containers',
+    access: 'admin',
+    response: z.array(s.otherContainer),
+  }),
+  listAlerts: endpoint({
+    method: 'GET',
+    path: '/api/alerts',
+    access: 'session',
+    response: s.alertList,
+  }),
+  readAlerts: endpoint({
+    method: 'POST',
+    path: '/api/alerts/read',
+    access: 'session',
+    body: s.alertsRead,
+    response: s.ok,
+  }),
+  getAlertSettings: endpoint({
+    method: 'GET',
+    path: '/api/me/alerts',
+    access: 'session',
+    response: s.alertSettings,
+  }),
+  updateAlertSettings: endpoint({
+    method: 'PUT',
+    path: '/api/me/alerts',
+    access: 'session',
+    body: s.alertSettings,
+    response: s.alertSettings,
+  }),
+  testAlertChannel: endpoint({
+    method: 'POST',
+    path: '/api/me/alerts/test',
+    access: 'session',
+    body: s.alertTestInput,
+    response: s.alertTestResult,
+  }),
 } as const
 
 export type Contract = typeof contract

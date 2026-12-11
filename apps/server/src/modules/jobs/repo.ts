@@ -11,6 +11,11 @@ export const listJobs = (db: Db, projectId: string): Promise<Job[]> =>
 export const listEnabledJobs = (db: Db): Promise<Job[]> =>
   db.select().from(jobs).where(eq(jobs.enabled, true))
 
+export async function getJobById(db: Db, jobId: string): Promise<Job | null> {
+  const [row] = await db.select().from(jobs).where(eq(jobs.id, jobId))
+  return row ?? null
+}
+
 export async function getJob(db: Db, projectId: string, jobId: string): Promise<Job | null> {
   const [row] = await db
     .select()

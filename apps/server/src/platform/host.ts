@@ -262,3 +262,26 @@ export async function driveFolderSize(
   const bytes = Number(output)
   return exitCode === 0 && Number.isFinite(bytes) ? bytes : null
 }
+
+/** How full the disk under a library is, in bytes, as `df` sees it; null when it cannot be read. */
+export async function driveUsage(
+  ctx: Ctx,
+  libraryPath: string,
+): Promise<{ usedBytes: number; totalBytes: number } | null> {
+  const { exitCode, output } = await ctx.docker.runProbe({
+    image: await image(ctx),
+    cmd: ['df', '-kP', '/drive'],
+    binds: [`${libraryPath}:/drive:ro`],
+    strict: true,
+  })
+  return exitCode === 0 ? parseDf(output) : null
+}
+
+/** Reads `df -kP`: the second line holds the total and used 1K blocks. */
+export function parseDf(output: string): { usedBytes: number; totalBytes: number } | null {
+  const fields = output.trim().split('\n')[1]?.trim().split(/\s+/) ?? []
+  const total = Number(fields[1])
+  const used = Number(fields[2])
+  if (!Number.isFinite(total) || !Number.isFinite(used) || total <= 0) return null
+  return { usedBytes: used * 1024, totalBytes: total * 1024 }
+}

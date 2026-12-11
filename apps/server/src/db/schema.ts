@@ -13,6 +13,8 @@ import {
   USER_ROLES,
   RUN_STATUSES,
   RUN_TRIGGERS,
+  ALERT_KINDS,
+  type AlertSettings,
   DEFAULT_BUILD_TIMEOUT_MINUTES,
   DEFAULT_MEMORY_LIMIT_MB,
   type Quota,
@@ -62,6 +64,7 @@ export const deployStrategy = pgEnum('deploy_strategy', DEPLOY_STRATEGIES)
 export const portProtocol = pgEnum('port_protocol', PORT_PROTOCOLS)
 export const runStatus = pgEnum('run_status', RUN_STATUSES)
 export const runTrigger = pgEnum('run_trigger', RUN_TRIGGERS)
+export const alertKind = pgEnum('alert_kind', ALERT_KINDS)
 
 export const users = pgTable('users', {
   id: id(),
@@ -82,6 +85,8 @@ export const users = pgTable('users', {
   dashboardLayout: jsonb(),
   /** Its own quota (D64), set by an admin; null means the default for members. */
   quota: jsonb().$type<Quota>(),
+  /** Where its alerts go and its quiet hours (D66); null: the dashboard only. */
+  alertSettings: jsonb().$type<AlertSettings>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
@@ -461,4 +466,30 @@ export const jobRuns = pgTable(
     finishedAt: timestamp({ withTimezone: true }),
   },
   (t) => [index().on(t.projectId, t.startedAt), index().on(t.jobId, t.startedAt)],
+)
+
+/**
+ * One alert for one person (D66). Kept for 30 days; the dashboard lists the newest. `heldAt` is set
+ * when quiet hours held it back from their channels, `sentAt` when it went out (or was summed up
+ * after quiet hours).
+ */
+export const alerts = pgTable(
+  'alerts',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    projectId: uuid().references(() => projects.id, { onDelete: 'cascade' }),
+    kind: alertKind().notNull(),
+    title: text().notNull(),
+    body: text().notNull(),
+    /** Alerts with the same key are not repeated while one is recent (see the alerts service). */
+    dedupeKey: text().notNull(),
+    heldAt: timestamp({ withTimezone: true }),
+    sentAt: timestamp({ withTimezone: true }),
+    readAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId, t.createdAt), index().on(t.userId, t.dedupeKey)],
 )

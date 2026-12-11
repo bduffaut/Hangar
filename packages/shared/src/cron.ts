@@ -95,7 +95,7 @@ export function isValidTimeZone(zone: string): boolean {
 
 const formatters = new Map<string, Intl.DateTimeFormat>()
 /** The wall clock in a time zone at an instant. */
-function wallClock(date: Date, zone: string) {
+export function zonedParts(date: Date, zone: string) {
   let format = formatters.get(zone)
   if (!format) {
     format = new Intl.DateTimeFormat('en-US', {
@@ -119,7 +119,7 @@ function wallClock(date: Date, zone: string) {
   }
 }
 
-function dayMatches(cron: Cron, clock: ReturnType<typeof wallClock>): boolean {
+function dayMatches(cron: Cron, clock: ReturnType<typeof zonedParts>): boolean {
   const day = cron.day.has(clock.day)
   const weekday = cron.weekday.has(clock.weekday)
   return cron.month.has(clock.month) && (cron.dayOrWeekday ? day || weekday : day && weekday)
@@ -127,7 +127,7 @@ function dayMatches(cron: Cron, clock: ReturnType<typeof wallClock>): boolean {
 
 /** Whether a schedule is due in the minute that contains `date`. */
 export function cronMatches(cron: Cron, date: Date, zone: string): boolean {
-  const clock = wallClock(date, zone)
+  const clock = zonedParts(date, zone)
   return cron.minute.has(clock.minute) && cron.hour.has(clock.hour) && dayMatches(cron, clock)
 }
 
@@ -139,7 +139,7 @@ export function nextCronRun(cron: Cron, from: Date, zone: string): Date | null {
   let t = Math.floor(from.getTime() / MINUTE) * MINUTE + MINUTE
   const end = t + 366 * 24 * HOUR
   while (t < end) {
-    const clock = wallClock(new Date(t), zone)
+    const clock = zonedParts(new Date(t), zone)
     if (!dayMatches(cron, clock) || !cron.hour.has(clock.hour)) {
       // Skip to the next hour; zones with half-hour offsets still land on each hour's start.
       t += (60 - clock.minute) * MINUTE

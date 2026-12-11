@@ -2,6 +2,7 @@ import { cronMatches, parseCron } from '@hangar/shared'
 import type { Ctx } from '../context.ts'
 import { getDeployment } from '../modules/deployments/repo.ts'
 import { getEnv } from '../modules/env-vars/service.ts'
+import { alertJobFailed } from '../modules/alerts/service.ts'
 import * as repo from '../modules/jobs/repo.ts'
 import { RUN_OUTPUT_MAX_BYTES, RUNS_KEPT_PER_APP, startRun } from '../modules/jobs/service.ts'
 import { getProject } from '../modules/projects/repo.ts'
@@ -37,11 +38,20 @@ export async function executeRun(
   const finish = async (patch: Partial<repo.JobRun>) => {
     // A run someone stopped stays "cancelled"; everything else records how it ended.
     const now = await repo.getRun(ctx.db, runId)
+    const cancelled = now?.status === 'cancelled'
     await repo.updateRun(ctx.db, runId, {
       ...patch,
-      ...(now?.status === 'cancelled' ? { status: 'cancelled' } : {}),
+      ...(cancelled ? { status: 'cancelled' } : {}),
       finishedAt: new Date(),
     })
+    // The owner hears about failed jobs (D66), but not about the command box: they are watching.
+    if (patch.status === 'failed' && !cancelled && run.trigger !== 'console') {
+      const job = run.jobId ? await repo.getJobById(ctx.db, run.jobId) : null
+      const reason =
+        patch.error ??
+        (patch.exitCode != null ? `It exited with code ${patch.exitCode}` : 'It failed')
+      await alertJobFailed(ctx, run, job?.name ?? null, reason)
+    }
   }
 
   const project = await getProject(ctx.db, run.projectId)

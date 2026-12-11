@@ -19,6 +19,8 @@ export interface JobMap {
   run: { runId: string }
   /** Starts the jobs whose schedule is due this minute. */
   cron: Record<string, never>
+  /** Sends one alert to its person's channels (D66). */
+  alert: { alertId: string }
 }
 
 export type JobName = keyof JobMap
@@ -37,6 +39,7 @@ const QUEUE_OPTIONS: Record<JobName, { expireInSeconds: number }> = {
   // A run enforces its own time limit (at most a day); the queue gives up a little after.
   run: { expireInSeconds: 24 * 3600 + 600 },
   cron: { expireInSeconds: 120 },
+  alert: { expireInSeconds: 120 },
 }
 
 export function createQueue(options: { connectionString: string; log: Logger }) {

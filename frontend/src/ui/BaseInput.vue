@@ -4,7 +4,7 @@ import InputText from 'primevue/inputtext'
 const model = defineModel<string>({ default: '' })
 defineProps<{
   id: string
-  type?: 'text' | 'url' | 'search' | 'number'
+  type?: 'text' | 'url' | 'search' | 'number' | 'time'
   placeholder?: string
   invalid?: boolean
   autocomplete?: string
