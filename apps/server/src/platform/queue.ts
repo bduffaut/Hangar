@@ -38,8 +38,9 @@ const QUEUE_OPTIONS: Record<JobName, { expireInSeconds: number }> = {
   addresses: { expireInSeconds: 300 },
   visitors: { expireInSeconds: 120 },
   samples: { expireInSeconds: 120 },
-  // A run enforces its own time limit (at most a day); the queue gives up a little after.
-  run: { expireInSeconds: 24 * 3600 + 600 },
+  // A run enforces its own time limit (at most 23 hours); the queue gives up a little after. The
+  // queue refuses any limit over a day.
+  run: { expireInSeconds: 23 * 3600 + 600 },
   cron: { expireInSeconds: 120 },
   alert: { expireInSeconds: 120 },
   // A first backup of a lot of photos can take hours.

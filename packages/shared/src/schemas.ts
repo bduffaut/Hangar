@@ -1070,7 +1070,8 @@ export type ProjectInsight = z.infer<typeof projectInsight>
 
 export const JOB_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/
 export const JOB_COMMAND_MAX_LENGTH = 4000
-export const JOB_TIMEOUT_MAX_MINUTES = 24 * 60
+// The job queue holds a task for at most a day, so a run stops a little before that.
+export const JOB_TIMEOUT_MAX_MINUTES = 23 * 60
 export const MAX_JOBS_PER_APP = 20
 
 const jobCommand = z
@@ -1090,7 +1091,14 @@ export const jobInput = z.object({
       error: 'That schedule is not valid. Use five fields: minute hour day month weekday.',
     }),
   timezone: z.string().refine(isValidTimeZone, { error: 'That time zone is not known.' }),
-  timeoutMinutes: z.number().int().min(1).max(JOB_TIMEOUT_MAX_MINUTES).default(30),
+  timeoutMinutes: z
+    .number()
+    .int()
+    .min(1, { error: `Give the job between 1 and ${JOB_TIMEOUT_MAX_MINUTES} minutes to run.` })
+    .max(JOB_TIMEOUT_MAX_MINUTES, {
+      error: `Give the job between 1 and ${JOB_TIMEOUT_MAX_MINUTES} minutes (23 hours) to run.`,
+    })
+    .default(30),
   enabled: z.boolean().default(true),
 })
 export const jobPatch = jobInput.partial()
