@@ -254,6 +254,8 @@ export const projectTabsCopy = {
   radio: 'Radio',
   radioMeaning: 'Live output from the running app',
   environment: 'Environment',
+  jobs: 'Jobs',
+  jobsMeaning: 'Commands it runs on a schedule, and a box to run one now',
   visitors: 'Visitors',
   visitorsMeaning: 'Who opens its public addresses, counted by Umami',
   settings: 'Settings',
@@ -461,6 +463,63 @@ export const usersCopy = {
         : 'This deletes the account. It cannot be undone.',
     action: 'Delete account',
   }),
+} as const
+
+/** Jobs and the command box on an app's page (D65). */
+export const jobsCopy = {
+  consoleTitle: 'Run a command',
+  consoleMeaning:
+    'Runs once in a fresh copy of the live app, with its variables, storage and databases. Good for migrations and one-off tasks.',
+  consolePlaceholder: 'npm run migrate',
+  run: 'Run',
+  stop: 'Stop',
+  title: 'Scheduled jobs',
+  meaning:
+    'Commands this app runs on a schedule, each in a fresh copy of the live app that goes away when it finishes. A stopped app skips its jobs.',
+  none: 'No jobs yet. Add one for a nightly cleanup, a report, or anything else that runs on a timer.',
+  add: 'Add a job',
+  edit: 'Edit',
+  save: 'Save job',
+  delete: 'Delete',
+  runNow: 'Run now',
+  name: 'Name',
+  nameHelp: 'Lowercase letters, numbers and dashes.',
+  command: 'Command',
+  commandHelp: 'Run with sh -c in the app’s image, so pipes and && work.',
+  schedule: 'When',
+  custom: 'Custom',
+  cronHelp: 'Five fields: minute hour day month weekday, like 30 3 * * * for 03:30 every day.',
+  timezone: (zone: string) => `Times are in ${zone}.`,
+  timeout: 'Stop it after (minutes)',
+  enabled: 'On',
+  paused: 'Paused',
+  next: 'Next',
+  never: 'Not scheduled',
+  history: 'Recent runs',
+  noRuns: 'Nothing has run yet.',
+  waiting: 'Starting…',
+  noOutput: 'It printed nothing.',
+  truncated: 'Only the end of the output is kept.',
+  deleteConfirm: (name: string) => ({
+    title: `Delete ${name}?`,
+    body: 'The job stops running, and its past runs are deleted.',
+    action: 'Delete job',
+  }),
+  statuses: {
+    running: 'Running',
+    succeeded: 'Finished',
+    failed: 'Failed',
+    cancelled: 'Stopped',
+  },
+  triggers: { schedule: 'On schedule', manual: 'Run by hand', console: 'Command box' },
+  exit: (code: number) => `exit code ${code}`,
+  presets: [
+    { label: 'Every 15 minutes', value: '*/15 * * * *' },
+    { label: 'Every hour', value: '0 * * * *' },
+    { label: 'Every day at 03:00', value: '0 3 * * *' },
+    { label: 'Every Monday at 09:00', value: '0 9 * * 1' },
+    { label: 'On the 1st of each month', value: '0 2 1 * *' },
+  ],
 } as const
 
 /** Databases beside an app (D63). */

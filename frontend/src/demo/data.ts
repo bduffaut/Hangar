@@ -5,12 +5,16 @@
 import {
   catalogApp,
   findAddon,
+  nextCronRun,
+  parseCron,
   serviceImage,
   type AccountView,
   type AddonKind,
   type AddressView,
   type DeploymentView,
   type FlightStats,
+  type JobRunDetail,
+  type JobView,
   type LibraryView,
   type LogLineView,
   type MetricsSample,
@@ -985,5 +989,70 @@ export function demoPeopleApps(): PeopleAppsView {
       usage: { memoryMb: 0, apps: 0, storageBytes: 0 },
       apps: [],
     },
+  ]
+}
+
+/** Sample jobs (D65): the recipes API cleans up at night and sends a weekly report. */
+export function demoJobs(projectId: string): JobView[] {
+  const record = projects.find((p) => p.view.id === projectId)
+  if (record?.view.name !== 'recipes-api') return []
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  const job = (n: number, name: string, command: string, schedule: string): JobView => {
+    const cron = parseCron(schedule)!
+    const last = demoRuns(projectId).find((r) => r.jobId === uuid(11, n)) ?? null
+    return {
+      id: uuid(11, n),
+      name,
+      command,
+      schedule,
+      timezone: zone,
+      timeoutMinutes: 30,
+      enabled: true,
+      nextRunAt: nextCronRun(cron, new Date(), zone)?.toISOString() ?? null,
+      lastRun: last,
+      createdAt: iso(now() - 9 * DAY),
+    }
+  }
+  return [
+    job(1, 'nightly-cleanup', 'node scripts/cleanup.js --older-than 30d', '0 3 * * *'),
+    job(2, 'weekly-report', 'node scripts/report.js | tee /data/reports/latest.txt', '0 9 * * 1'),
+  ]
+}
+
+const DEMO_OUTPUT = [
+  'Connecting to postgres:5432…',
+  'Found 1,284 sessions older than 30 days.',
+  'Deleted 1,284 sessions in 0.4 s.',
+  'Vacuumed the sessions table.',
+  'Done.',
+].join('\n')
+
+export function demoRuns(projectId: string): JobRunDetail[] {
+  const record = projects.find((p) => p.view.id === projectId)
+  if (record?.view.name !== 'recipes-api') return []
+  const start = (daysAgo: number, hour: number) => {
+    const d = new Date(now() - daysAgo * DAY)
+    d.setHours(hour, 0, 0, 0)
+    return d.getTime()
+  }
+  const run = (n: number, jobId: string | null, command: string, at: number, ok = true) => ({
+    id: uuid(12, n),
+    jobId,
+    command,
+    trigger: (jobId ? 'schedule' : 'console') as JobRunDetail['trigger'],
+    status: (ok ? 'succeeded' : 'failed') as JobRunDetail['status'],
+    exitCode: ok ? 0 : 1,
+    error: null,
+    startedAt: iso(at),
+    finishedAt: iso(at + 3_400),
+    output: ok ? DEMO_OUTPUT : 'Error: connect ECONNREFUSED 10.0.4.2:5432',
+    truncated: false,
+  })
+  return [
+    run(1, uuid(11, 1), 'node scripts/cleanup.js --older-than 30d', start(0, 3)),
+    run(2, null, 'npm run migrate', start(1, 14)),
+    run(3, uuid(11, 1), 'node scripts/cleanup.js --older-than 30d', start(1, 3)),
+    run(4, uuid(11, 1), 'node scripts/cleanup.js --older-than 30d', start(2, 3), false),
+    run(5, uuid(11, 2), 'node scripts/report.js | tee /data/reports/latest.txt', start(4, 9)),
   ]
 }

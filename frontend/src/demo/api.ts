@@ -5,12 +5,14 @@ import {
   demoDeployments,
   demoEnvKeys,
   demoInsight,
+  demoJobs,
   demoLibraries,
   demoPeopleApps,
   demoProject,
   demoProjects,
   demoProjectVisitors,
   demoQuota,
+  demoRuns,
   demoRepos,
   demoSession,
   demoServices,
@@ -61,6 +63,15 @@ export async function demoCall(
       return demoSettings
     case 'listUsers':
       return demoUsers
+    case 'listJobs':
+      return demoJobs(id)
+    case 'listJobRuns':
+      return demoRuns(id).map(({ output: _o, truncated: _t, ...run }) => run)
+    case 'getJobRun': {
+      const run = demoRuns(id).find((r) => r.id === input.params?.runId)
+      if (!run) throw notFound()
+      return run
+    }
     case 'myQuota':
       return demoQuota()
     case 'peopleApps':

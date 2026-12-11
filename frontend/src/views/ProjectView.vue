@@ -15,6 +15,7 @@ import PageHeader from '../components/PageHeader.vue'
 import EnvEditor from '../components/project/EnvEditor.vue'
 import ProjectDeployments from '../components/project/ProjectDeployments.vue'
 import ProjectInstruments from '../components/project/ProjectInstruments.vue'
+import ProjectJobs from '../components/project/ProjectJobs.vue'
 import ProjectOverview from '../components/project/ProjectOverview.vue'
 import ProjectRadio from '../components/project/ProjectRadio.vue'
 import ProjectSettingsForm from '../components/project/ProjectSettingsForm.vue'
@@ -32,7 +33,7 @@ import {
   useNotify,
 } from '../ui/index.ts'
 
-type Tab = 'overview' | 'deployments' | 'radio' | 'environment' | 'visitors' | 'settings'
+type Tab = 'overview' | 'deployments' | 'radio' | 'environment' | 'jobs' | 'visitors' | 'settings'
 const VISITORS_TAB = {
   value: 'visitors' as const,
   label: projectTabsCopy.visitors,
@@ -43,6 +44,7 @@ const ALL_TABS: { value: Tab; label: string; hint?: string }[] = [
   { value: 'deployments', label: projectTabsCopy.deployments },
   { value: 'radio', label: projectTabsCopy.radio, hint: projectTabsCopy.radioMeaning },
   { value: 'environment', label: projectTabsCopy.environment },
+  { value: 'jobs', label: projectTabsCopy.jobs, hint: projectTabsCopy.jobsMeaning },
   VISITORS_TAB,
   { value: 'settings', label: projectTabsCopy.settings },
 ]
@@ -312,6 +314,7 @@ const context = computed(() => {
           </aside>
         </div>
       </template>
+      <template #jobs><ProjectJobs :project="project" /></template>
       <template #visitors><ProjectVisitors :project="project" /></template>
       <template #settings><ProjectSettingsForm :project="project" /></template>
     </BaseTabs>
