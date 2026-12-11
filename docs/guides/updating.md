@@ -24,6 +24,32 @@ to go back to the version you had, using the backup it just made.
 - **Ready-made apps** keep their version until you say so. When a new one is out, the app's page
   offers **Update to …**. See [New versions](apps.md#new-versions).
 
+## Nightly backups
+
+Admins turn these on in **Settings → Backups**. Every night at the time you pick (03:00 unless you
+change it), Hangar copies its database and every app's kept folders into one encrypted backup.
+
+- **Where:** this computer's main disk, a drive you added as a library (pick one Hangar can write
+  to), or off-site to any S3-compatible service: Amazon S3, Backblaze B2, Cloudflare R2, Wasabi,
+  or MinIO. Off-site is the one that survives losing the computer.
+- **How long:** the last 7 nights, then one a week for 4 weeks, then one a month for 6 months.
+  Copies share what did not change, so each night adds only what is new.
+- **While it copies:** each app is paused for a moment while its folder is copied, so the copy is
+  consistent. A folder on a drive is copied without pausing. The first backup copies everything,
+  so a big photo library can keep an app paused for a while that first night.
+- **Checks:** once a month Hangar reads part of the backup back and restores the latest database
+  copy to make sure it opens. If a backup or a check fails, you get an alert.
+- **Restore:** on an app's **Settings → Backups**, pick a night and press **Restore**. Hangar stops
+  the app, puts its folders back as they were that night, and starts it again. Anything saved
+  since that night is replaced.
+
+**The recovery password.** Backups are encrypted with a password Hangar makes once. Press **Show
+the recovery password** and keep it with your copy of `/opt/hangar/.env` (see below). Without it,
+nobody can read the backups, Hangar included if this computer is lost.
+
+Libraries themselves (your own folders, often large) are not backed up. SFTP destinations are
+not supported yet.
+
 ## What a backup needs
 
 Hangar's state is in three places. Back up all three, and keep the copies off the computer:
@@ -48,7 +74,7 @@ sudo cp /opt/hangar/.env hangar-env.backup
 
 ### Kept folders
 
-Hangar does not back up apps' kept folders yet. To copy one yourself:
+[Nightly backups](#nightly-backups) cover these. To copy one by hand as well:
 
 1. List them: `sudo docker volume ls --filter name=hangar-data-`. Each is named
    `hangar-data-<app>-<folder>`, like `hangar-data-vaultwarden-data`.

@@ -8,6 +8,27 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Added
 
+- **Nightly backups (D68).** Settings → Backups copies Hangar's database and every app's kept
+  folders each night into one encrypted backup, on the main disk, a drive, or any S3-compatible
+  service (S3, B2, R2, Wasabi, MinIO). Old copies thin out over six months, a monthly check makes
+  sure the backup opens, and each app has a **Restore** under its Settings. See
+  [Nightly backups](docs/guides/updating.md#nightly-backups).
+- **Import a compose file (D67).** Apps → Import a compose file: paste a `docker-compose.yml`, see
+  each service, its memory and folders, and what Hangar changed or refuses (build steps,
+  privileged mode, the Docker socket, raw host folders), then create the app and its stack.
+- **Alerts (D66).** A bell in the sidebar for failed deploys and jobs, an app that went down, a
+  filling disk, heat, and failed backups. Send them to ntfy, Discord, Slack, or any webhook, pick
+  which kinds each gets, and set quiet hours.
+- **Where the disk goes, and the other containers.** Settings → Storage shows the space per app
+  and folder, and a read-only list of the containers on this computer that Hangar did not create.
+- **Jobs (D65).** A **Jobs** tab on each app: run a command once (like a database migration) or on
+  a schedule (like a nightly cleanup), each in a fresh copy of the app, with what it printed kept
+  per run.
+- **Databases for your projects (D63).** Add PostgreSQL, MySQL, Redis, or MongoDB to a project in
+  one click; its connection details go into the project's environment variables.
+- **Limits and class mode (D64).** Admins set limits on memory, apps, and storage for members, as a
+  default or per person, and teachers invite a whole class at once with one link per name.
+
 - **Eleven more apps:** Nextcloud (files, calendar, and contacts, with its own database and
   cache), Stirling-PDF, IT-Tools, linkding, FreshRSS, Memos, Trilium Notes, Homebox, Grafana, n8n,
   and Open WebUI. Apps that can make their admin account while installing (Nextcloud, Stirling-PDF,
@@ -33,6 +54,13 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   Guide: [Count your visitors](docs/guides/visitors.md).
 - **Ad blocking for all your devices** is now a guide of its own
   ([apps-adblock.md](docs/guides/apps-adblock.md)), and the tour has a sample Home Assistant.
+
+### Changed
+
+- **A drawn icon for every app.** Each app in the catalog has its own picture of what it does, on
+  a plate in its category's color, on the Apps page, the install page, and the launcher.
+- **Quicker and calmer pages.** Pages settle in a fifth of a second instead of two thirds, the
+  chart behind list and form pages is fainter, and the Apps filters sit in two labeled rows.
 
 ### Fixed
 

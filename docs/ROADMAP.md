@@ -3,16 +3,43 @@
 Each phase ends with something you can use on your own server, and each one becomes Decisions
 rows in [ARCHITECTURE.md](ARCHITECTURE.md) when it lands.
 
-## Where things stand (updated 2026-12-08)
+## Where things stand (updated 2026-12-11)
 
 | Phase                               | State                                                                                                                                        |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Apps with storage                | **Built and released in v0.4.0**, running on the maintainer's server.                                                                        |
 | 2. The app catalog                  | **Built** (D43–D49, D56): 19 templates including the Immich and Paperless-ngx stacks, the launcher, update checks, a guide per category.     |
 | 3. Smart home, games, private HTTPS | **Built** ([plan](#phase-3-plan)): steps 1–7 (D50–D55, D57) and every planned app but Valheim (waits until asked); left: real-server checks. |
-| 4. For students and projects        | Planned.                                                                                                                                     |
-| 5. See everything                   | Planned.                                                                                                                                     |
-| 6. Bring your own setup             | Planned.                                                                                                                                     |
+| 4. For students and projects        | **Built** ([summary](#what-phases-4-to-6-delivered)): add-ons, quotas, class mode, jobs, a command box (D63–D65); left: starters, previews.  |
+| 5. See everything                   | **Built** (D66): alerts with quiet hours, storage overview, other containers; left: email alerts, app widgets, uptime history.               |
+| 6. Bring your own setup             | **Built** (D67, D68): compose import, nightly backups with S3 and a monthly check; left: export an app, SFTP, community templates.           |
+
+### What phases 4 to 6 delivered
+
+None of this has run on the real server yet; each part was checked with unit tests, and the
+backup commands were also run against real Docker.
+
+- **Add-ons (D63):** PostgreSQL, MySQL, Redis, or MongoDB beside a project, on its private
+  network, with `DATABASE_URL` and friends put into its env vars.
+- **Quotas and class mode (D64):** limits per member on memory, apps, and storage, checked on the
+  server; a class invited at once, one link per name; one page with everyone's apps.
+- **Jobs (D65):** commands on a schedule or on demand, each in a fresh container of the live image,
+  with output kept per run. The command box on an app's page runs one command the same way (not an
+  interactive terminal).
+- **Alerts (D66):** failed deploys and jobs, an app down, a filling disk, heat, and failed backups,
+  in the dashboard and to ntfy, Discord, Slack, or a webhook, with quiet hours.
+- **Storage overview and other containers:** where the disk goes, per app and volume, and a
+  read-only list of the containers Hangar did not create.
+- **Compose import (D67):** paste a `docker-compose.yml`, see what Hangar would create and what it
+  refuses, then create the app and its stack.
+- **Backups (D68):** every night, Hangar's database and every app's kept folders into an encrypted
+  restic repository on the main disk, a drive, or S3; a monthly check; a restore per app.
+- **The look:** each catalog app has its own drawn glyph, the filters on Apps are tidier, and pages
+  settle faster.
+
+Left for later, in order of use: preview deploys for pull requests, starter templates, export and
+import of an app, email alerts, app widgets, uptime history, SFTP backups, and the community
+template guide with CI that boots every template.
 
 ### What phase 1 delivered (D42)
 
