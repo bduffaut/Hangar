@@ -406,13 +406,12 @@ pre {
     letter-spacing: -0.01em;
   }
 
-  /* Toasts: glass with a rule in their tone on the left. */
+  /* Toasts: glass edged in their tone. */
   .p-toast .p-toast-message {
     --tone: var(--hg-link);
     background: var(--hg-glass);
     color: var(--hg-ink);
-    border: 1px solid var(--hg-glass-edge);
-    border-left: 3px solid var(--tone);
+    border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--hg-glass-edge));
     border-radius: var(--hg-radius-sm);
     -webkit-backdrop-filter: blur(16px) saturate(1.2);
     backdrop-filter: blur(16px) saturate(1.2);

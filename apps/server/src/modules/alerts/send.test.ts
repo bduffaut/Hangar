@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AlertChannel } from '@hangar/shared'
-import { channelRequest } from './send.ts'
+import { channelRequest, internalAddress } from './send.ts'
 
 const alert = {
   title: 'blog: deploy #4 failed',
@@ -46,5 +46,27 @@ describe('channelRequest', () => {
       app: 'blog',
       at: '2026-12-11T10:00:00.000Z',
     })
+  })
+})
+
+describe('internalAddress', () => {
+  it('lets channels reach the internet and the home network', async () => {
+    expect(await internalAddress('https://ntfy.sh/my-topic')).toBeNull()
+    expect(await internalAddress('http://192.168.1.20:8080/alerts')).toBeNull()
+    expect(await internalAddress('http://10.0.0.5/hook')).toBeNull()
+  })
+
+  it('refuses Hangar itself, bare container names and the metadata address', async () => {
+    for (const url of [
+      'http://127.0.0.1:3000/api',
+      'http://localhost/hook',
+      'http://postgres:5432/',
+      'http://traefik:8080/api',
+      'http://169.254.169.254/latest/meta-data',
+      'http://[::1]/',
+      'http://0.0.0.0/',
+    ]) {
+      expect(await internalAddress(url), url).not.toBeNull()
+    }
   })
 })

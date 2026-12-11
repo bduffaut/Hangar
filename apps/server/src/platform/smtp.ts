@@ -184,6 +184,9 @@ export async function sendMail(config: SmtpConfig, mail: Mail): Promise<void> {
       hello = await replies.command('EHLO hangar', [250], 'the greeting')
     }
     if (config.username) {
+      if (config.security === 'none') {
+        throw new SmtpError('Hangar signs in to a mail server only over TLS or STARTTLS')
+      }
       const plain = Buffer.from(`\0${config.username}\0${config.password ?? ''}`).toString('base64')
       if (/^AUTH\b.*\bPLAIN\b/im.test(hello.text)) {
         await replies.command(`AUTH PLAIN ${plain}`, [235], 'the user name or password')

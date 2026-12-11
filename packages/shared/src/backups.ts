@@ -68,7 +68,7 @@ const sftpFields = {
   host: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9.-]{1,253}$|^\[[0-9A-Fa-f:]+\]$/, {
+    .regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$|^\[[0-9A-Fa-f:]+\]$/, {
       error: 'Enter the other computer’s name or address, like backup.example.com.',
     }),
   port: z.number().int().min(1).max(65535),

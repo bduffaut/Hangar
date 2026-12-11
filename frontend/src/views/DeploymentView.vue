@@ -526,7 +526,7 @@ button.hg-step-body:hover {
   grid-template-columns: minmax(5.5rem, max-content) minmax(0, 1fr);
 }
 .hg-failure {
-  border-left: 3px solid var(--hg-status-failed);
+  border-color: color-mix(in srgb, var(--hg-status-failed) 45%, var(--hg-line));
 }
 .hg-failure :deep(.hg-panel-body) {
   display: grid;

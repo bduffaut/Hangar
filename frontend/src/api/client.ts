@@ -3,12 +3,12 @@ import {
   APP_IMPORT_PASSPHRASE_HEADER,
   APP_IMPORT_PATH,
   type Contract,
-  contract,
   type EndpointName,
   errorCopy,
   type ImportAppResult,
 } from '@hangar/shared'
 import type { z } from 'zod'
+import endpoints from 'virtual:hangar-endpoints'
 import { demoCall } from '../demo/api.ts'
 import { isDemo } from '../demo/mode.ts'
 
@@ -70,7 +70,7 @@ export async function api<N extends EndpointName>(
   name: N,
   ...[input]: keyof CallInput<N> extends never ? [input?: CallInput<N>] : [input: CallInput<N>]
 ): Promise<CallResult<N>> {
-  const endpoint = contract[name]
+  const endpoint = endpoints[name]
   const { params, query, body } = (input ?? {}) as {
     params?: Record<string, unknown>
     query?: Record<string, unknown>

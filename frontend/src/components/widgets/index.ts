@@ -1,15 +1,20 @@
 import { APP_WIDGET_KINDS, appWidgetCopy, dashboardCopy } from '@hangar/shared'
 import { rowsFor } from '../../dashboard/layout.ts'
 import { defineDashboardPlugin } from '../../dashboard/types.ts'
-import ActivityWidget from './ActivityWidget.vue'
-import AppWidget from './AppWidget.vue'
-import DeparturesWidget from './DeparturesWidget.vue'
-import GaugeWidget, { type Reading } from './GaugeWidget.vue'
-import LauncherWidget from './LauncherWidget.vue'
-import MachineWidget from './MachineWidget.vue'
-import OutcomesWidget from './OutcomesWidget.vue'
-import ProjectsWidget from './ProjectsWidget.vue'
-import VisitorsWidget from './VisitorsWidget.vue'
+import { defineAsyncComponent } from 'vue'
+import type { Reading } from './GaugeWidget.vue'
+
+// Each widget loads with the home page that shows it, not with every page: several draw charts,
+// and the chart library alone is larger than the rest of the sign-in page.
+const ActivityWidget = defineAsyncComponent(() => import('./ActivityWidget.vue'))
+const AppWidget = defineAsyncComponent(() => import('./AppWidget.vue'))
+const DeparturesWidget = defineAsyncComponent(() => import('./DeparturesWidget.vue'))
+const GaugeWidget = defineAsyncComponent(() => import('./GaugeWidget.vue'))
+const LauncherWidget = defineAsyncComponent(() => import('./LauncherWidget.vue'))
+const MachineWidget = defineAsyncComponent(() => import('./MachineWidget.vue'))
+const OutcomesWidget = defineAsyncComponent(() => import('./OutcomesWidget.vue'))
+const ProjectsWidget = defineAsyncComponent(() => import('./ProjectsWidget.vue'))
+const VisitorsWidget = defineAsyncComponent(() => import('./VisitorsWidget.vue'))
 
 const { widgets: copy, categories } = dashboardCopy
 // CPU, memory, disk, and uptime are always on the flight deck above the board; these are the

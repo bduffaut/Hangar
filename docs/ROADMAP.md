@@ -60,6 +60,22 @@ Added after (2026-12-11):
 None of these has run on the real server, and the integration tests for previews and moves have
 not run outside CI.
 
+### The audit (2026-12-11)
+
+A pass over the whole codebase for security, speed, and design, on top of phases 4 to 6:
+
+- **Security:** an imported app file is held to the same limits on folders and jobs as one made
+  here; widget readings stop at 2 MB; alert webhooks cannot point at Hangar's own computer; mail
+  sign-in needs TLS or STARTTLS; odd pull request branch names get no preview; an import's admin
+  check comes before the upload is stored; testing an alert channel is rate limited.
+- **Speed:** the first visit loads about a third less script (334 KB to 227 KB gzipped): the client
+  gets endpoint paths at build time instead of the contract's schemas, `@hangar/shared` is marked
+  free of side effects, and widget charts load when shown. The app list reads its details together.
+- **Design:** callouts and notices are edged all round instead of striped on one side, launcher
+  tiles show a light only when an app needs a look, plainer error messages, and no dark flash for
+  the light theme. The magenta course line on focal panes and the glass over the chart stay: they
+  are the chart theme.
+
 ### What phase 1 delivered (D42)
 
 - `projects.kind` is `source` or `image`. Image apps are pulled, tagged

@@ -612,7 +612,6 @@ function closeMenu(event: Event) {
   min-width: 0;
   background: var(--hg-console);
   border: 1px solid var(--hg-line);
-  border-left: 2px solid var(--hg-accent);
   border-radius: var(--hg-radius-sm);
 }
 .hg-docs-body :deep(pre) {

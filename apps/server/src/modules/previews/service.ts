@@ -1,4 +1,9 @@
-import { appHostname, defaultDomain, PROJECT_NAME_MAX_LENGTH } from '@hangar/shared'
+import {
+  appHostname,
+  defaultDomain,
+  isValidBranchName,
+  PROJECT_NAME_MAX_LENGTH,
+} from '@hangar/shared'
 import { z } from 'zod'
 import type { Ctx } from '../../context.ts'
 import { queueDeployment } from '../deployments/service.ts'
@@ -116,6 +121,7 @@ export async function handlePullRequest(
     return { kind: 'ignored', reason: 'pull requests from forks get no preview' }
   }
   if (!SHA.test(head.sha)) return { kind: 'ignored', reason: 'not a commit' }
+  if (!isValidBranchName(head.ref)) return { kind: 'ignored', reason: 'not a branch Hangar uses' }
   let preview = existing
   if (!preview) {
     try {

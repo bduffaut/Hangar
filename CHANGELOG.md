@@ -81,9 +81,20 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   a plate in its category's color, on the Apps page, the install page, and the launcher.
 - **Quicker and calmer pages.** Pages settle in a fifth of a second instead of two thirds, the
   chart behind list and form pages is fainter, and the Apps filters sit in two labeled rows.
+- **A lighter first visit.** The dashboard loads about a third less script before it shows
+  anything, and the home page's charts load only when a widget needs them.
+- **Calmer surfaces.** Notes and notices are edged all round instead of with a stripe on one side,
+  and launcher tiles show a light only when an app is not simply running.
+- **Plainer errors.** Too many tries, a request that is too large, and an unexpected server error
+  each say what happened and what to do.
 
 ### Fixed
 
+- **Safer handling of what comes from outside.** An app file from another Hangar is checked for
+  limits on its folders and jobs, app widgets stop reading an answer past 2 MB, alert webhooks
+  cannot point at Hangar's own computer, mail sign-in needs TLS or STARTTLS, and pull requests
+  with unusual branch names get no preview.
+- **A wrong passphrase on an app file says so,** instead of calling the file damaged.
 - **Reinstalling an app over its kept data works.** Its generated passwords are kept with the data, so databases inside it (Immich, Paperless, Umami, Nextcloud) open again (D61).
 
 - **Big video uploads no longer stop halfway (D58).** The proxy gave up on any upload that took

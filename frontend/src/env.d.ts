@@ -11,3 +11,17 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+declare module 'virtual:hangar-endpoints' {
+  import type { Contract, EndpointName } from '@hangar/shared'
+  /** Each endpoint's method, path and access, read from the contract when the dashboard is built. */
+  const endpoints: Record<
+    EndpointName,
+    {
+      method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+      path: string
+      access: Contract[EndpointName]['access']
+    }
+  >
+  export default endpoints
+}
