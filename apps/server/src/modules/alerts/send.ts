@@ -1,3 +1,5 @@
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import type { AlertChannel } from '@hangar/shared'
 import { sendMail, type SmtpConfig } from '../../platform/smtp.ts'
 
@@ -90,6 +92,8 @@ export async function sendToChannel(
     }
   }
   const request = channelRequest(channel, alert)
+  const blocked = await internalAddress(request.url)
+  if (blocked) return blocked
   try {
     const response = await fetch(request.url, {
       method: 'POST',
@@ -106,4 +110,40 @@ export async function sendToChannel(
     }
     return error instanceof Error ? `Could not reach the channel: ${error.message}` : String(error)
   }
+}
+
+const INTERNAL = [
+  /^127\./,
+  /^0\./,
+  /^169\.254\./,
+  /^::1$/,
+  /^::$/,
+  /^fe[89ab][0-9a-f]:/i,
+  /^::ffff:(127|0|169\.254)\./i,
+]
+
+/**
+ * Anyone with an account can add a channel, and core sits on the network beside Hangar's own
+ * database and proxy. So a channel may point at the internet or at a computer on the home network,
+ * but not at core itself, at a container by its bare name, or at the cloud's metadata address.
+ * Returns why, or null when the address is fine.
+ */
+export async function internalAddress(url: string): Promise<string | null> {
+  const refused =
+    'That address is inside Hangar itself. Use the address the service has on your network or the internet.'
+  let host: string
+  try {
+    host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  } catch {
+    return 'That link is not a web address.'
+  }
+  if (!isIP(host) && (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost'))) {
+    return refused
+  }
+  const addresses = isIP(host)
+    ? [host]
+    : await lookup(host, { all: true })
+        .then((found) => found.map((f) => f.address))
+        .catch(() => [])
+  return addresses.some((a) => INTERNAL.some((pattern) => pattern.test(a))) ? refused : null
 }

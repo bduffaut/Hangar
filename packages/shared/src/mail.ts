@@ -36,10 +36,16 @@ export const mailSettingsShape = z
 export type StoredMailSettings = NonNullable<z.infer<typeof mailSettingsShape>>
 
 /** What an admin sends. A password left out keeps the saved one; an empty one removes it. */
-export const mailSettingsInput = z.object({
-  ...mailFields,
-  password: z.string().max(1000).optional(),
-})
+export const mailSettingsInput = z
+  .object({
+    ...mailFields,
+    password: z.string().max(1000).optional(),
+  })
+  .refine((input) => input.security !== 'none' || !input.username, {
+    path: ['security'],
+    error:
+      'Signing in needs TLS or STARTTLS, so the password never crosses the network in the clear. Leave the user name empty for a relay that needs no sign-in.',
+  })
 export type MailSettingsInput = z.infer<typeof mailSettingsInput>
 
 export const mailSettingsView = z.object({

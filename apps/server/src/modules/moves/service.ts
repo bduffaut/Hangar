@@ -7,9 +7,14 @@ import {
   APP_ARCHIVE_EXTENSION,
   type ExportAppResult,
   type ImportAppResult,
+  MAX_APP_VOLUMES,
+  MAX_JOBS_PER_APP,
   RESTIC_IMAGE,
+  VOLUME_NAME_PATTERN,
+  checkMountPath,
   checkProjectName,
   isValidImageRef,
+  schemas,
 } from '@hangar/shared'
 import { z } from 'zod'
 import type { Ctx } from '../../context.ts'
@@ -47,19 +52,26 @@ const DOWNLOAD_MINUTES = 30
  * that backs up, and never started. */
 const CARRIER_IMAGE = RESTIC_IMAGE
 
+// The file is checked like anything a person types into a form: an admin may be bringing in a
+// file someone else made, and its tag only proves it was made with this passphrase.
+const volumeName = z.string().regex(VOLUME_NAME_PATTERN)
+const mountPath = z.string().refine((target) => checkMountPath(target) === null)
+
 const serviceSchema = z.object({
   name: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/),
   image: z.string().max(300),
   memoryLimitMb: z.number().int().min(16).max(65536),
   env: z.record(z.string(), z.string()),
-  volumes: z.array(
-    z.object({
-      name: z.string(),
-      mountPath: z.string(),
-      purpose: z.string(),
-      backup: z.boolean(),
-    }),
-  ),
+  volumes: z
+    .array(
+      z.object({
+        name: volumeName,
+        mountPath,
+        purpose: z.string().max(200),
+        backup: z.boolean(),
+      }),
+    )
+    .max(MAX_APP_VOLUMES),
   healthCommand: z.string().optional(),
   shmSizeMb: z.number().int().optional(),
 })
@@ -88,25 +100,19 @@ const manifestSchema = z.object({
     desiredState: z.enum(['running', 'stopped']),
   }),
   env: z.record(z.string(), z.string()),
-  jobs: z.array(
-    z.object({
-      name: z.string(),
-      command: z.string(),
-      schedule: z.string(),
-      timezone: z.string(),
-      timeoutMinutes: z.number().int(),
-      enabled: z.boolean(),
-    }),
-  ),
-  volumes: z.array(
-    z.object({
-      name: z.string(),
-      mountPath: z.string(),
-      service: z.string().nullable(),
-      /** The entry holding its files, or null when it was never made on the first Hangar. */
-      entry: z.string().nullable(),
-    }),
-  ),
+  jobs: z.array(schemas.jobInput.required()).max(MAX_JOBS_PER_APP),
+  volumes: z
+    .array(
+      z.object({
+        name: volumeName,
+        mountPath,
+        service: z.string().nullable(),
+        /** The entry holding its files, or null when it was never made on the first Hangar. */
+        entry: z.string().nullable(),
+      }),
+    )
+    // The app's own folders, plus each stack service's.
+    .max(MAX_APP_VOLUMES * 8),
 })
 type Manifest = z.infer<typeof manifestSchema>
 

@@ -26,15 +26,37 @@ export function askAppAt(origin: string): AskApp {
     }).catch(() => {
       throw new WidgetProblem('The app did not answer.')
     })
-    if (Number(response.headers.get('content-length') ?? 0) > MAX_BYTES) {
-      await response.body?.cancel()
-      throw new WidgetProblem('The app answered with more than a widget needs.')
-    }
-    const body = await response.text()
-    if (body.length > MAX_BYTES)
-      throw new WidgetProblem('The app answered with more than a widget needs.')
-    return { status: response.status, body }
+    return { status: response.status, body: await cappedText(response) }
   }
+}
+
+/**
+ * The answer's text, stopping at MAX_BYTES. An answer sent in pieces has no length up front, so
+ * the cap is counted as it arrives rather than after it is all in memory.
+ */
+async function cappedText(response: Response): Promise<string> {
+  const tooBig = () => new WidgetProblem('The app answered with more than a widget needs.')
+  if (Number(response.headers.get('content-length') ?? 0) > MAX_BYTES) {
+    await response.body?.cancel()
+    throw tooBig()
+  }
+  if (!response.body) return ''
+  const parts: Uint8Array[] = []
+  let total = 0
+  const reader = response.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read().catch(() => {
+      throw new WidgetProblem('The app stopped answering partway.')
+    })
+    if (done) break
+    total += value.byteLength
+    if (total > MAX_BYTES) {
+      await reader.cancel()
+      throw tooBig()
+    }
+    parts.push(value)
+  }
+  return Buffer.concat(parts).toString('utf8')
 }
 
 function refused(status: number, app: string): never {
