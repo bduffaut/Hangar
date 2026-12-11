@@ -4,6 +4,7 @@ import { z } from 'zod'
 import * as b from './backups.ts'
 import * as m from './mail.ts'
 import * as mv from './moves.ts'
+import * as st from './starters.ts'
 import * as s from './schemas.ts'
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -597,6 +598,13 @@ export const contract = {
     access: 'session',
     params: s.idParams,
     response: s.appVersionView,
+  }),
+  createStarter: endpoint({
+    method: 'POST',
+    path: '/api/starters',
+    access: 'session',
+    body: st.createStarterInput,
+    response: s.projectView,
   }),
   exportApp: endpoint({
     method: 'POST',

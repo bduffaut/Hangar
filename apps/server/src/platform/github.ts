@@ -264,6 +264,80 @@ export function createGithub() {
       return Buffer.from(file.content, 'base64').toString('utf8')
     },
 
+    /**
+     * Makes a repository in the token's own account holding `files` as its first commit (D72).
+     * GitHub makes it with a README so it has a branch, then one commit replaces that with the files.
+     */
+    async createRepoWithFiles(
+      token: string,
+      input: { name: string; private: boolean; description: string; files: Record<string, string> },
+    ): Promise<{ fullName: string; url: string; defaultBranch: string; headSha: string }> {
+      const repo = await request<{ full_name: string; html_url: string; default_branch: string }>(
+        token,
+        '/user/repos',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: input.name,
+            private: input.private,
+            description: input.description,
+            auto_init: true,
+          }),
+        },
+      )
+      const slug = repo.full_name
+      const branch = encodeURIComponent(repo.default_branch)
+      // The README commit can take a moment to appear on a brand-new repository.
+      let head: { object: { sha: string } } | null = null
+      for (let attempt = 0; attempt < 5 && !head; attempt++) {
+        head = await request<{ object: { sha: string } }>(
+          token,
+          `/repos/${slug}/git/ref/heads/${branch}`,
+        ).catch((error: unknown) => {
+          if (error instanceof GithubError && (error.status === 404 || error.status === 409)) {
+            return null
+          }
+          throw error
+        })
+        if (!head) await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)))
+      }
+      if (!head) throw new GithubError(502, 'GitHub made the repository but not its first commit.')
+      const parent = await request<{ tree: { sha: string } }>(
+        token,
+        `/repos/${slug}/git/commits/${head.object.sha}`,
+      )
+      const tree = await request<{ sha: string }>(token, `/repos/${slug}/git/trees`, {
+        method: 'POST',
+        body: JSON.stringify({
+          base_tree: parent.tree.sha,
+          tree: Object.entries(input.files).map(([path, content]) => ({
+            path,
+            mode: '100644',
+            type: 'blob',
+            content,
+          })),
+        }),
+      })
+      const commit = await request<{ sha: string }>(token, `/repos/${slug}/git/commits`, {
+        method: 'POST',
+        body: JSON.stringify({
+          message: 'Start from a Hangar template',
+          tree: tree.sha,
+          parents: [head.object.sha],
+        }),
+      })
+      await request(token, `/repos/${slug}/git/refs/heads/${branch}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ sha: commit.sha }),
+      })
+      return {
+        fullName: slug,
+        url: repo.html_url,
+        defaultBranch: repo.default_branch,
+        headSha: commit.sha,
+      }
+    },
+
     /** Creates a push webhook. Needs a token with permission to administer the repository's hooks. */
     async createPushWebhook(token: string, slug: string, url: string, secret: string) {
       await request(token, `/repos/${slug}/hooks`, {

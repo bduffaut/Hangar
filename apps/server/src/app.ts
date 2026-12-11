@@ -14,6 +14,7 @@ import { jobRoutes } from './modules/jobs/routes.ts'
 import { alertRoutes } from './modules/alerts/routes.ts'
 import { mailRoutes } from './modules/mail/routes.ts'
 import { moveRoutes } from './modules/moves/routes.ts'
+import { starterRoutes } from './modules/starters/routes.ts'
 import { composeRoutes } from './modules/compose/routes.ts'
 import { backupRoutes } from './modules/backups/routes.ts'
 import { settingsRoutes } from './modules/settings/routes.ts'
@@ -43,6 +44,7 @@ export function buildApp(ctx: Ctx) {
     alertRoutes(scoped)
     mailRoutes(scoped)
     moveRoutes(scoped)
+    starterRoutes(scoped)
     composeRoutes(scoped)
     backupRoutes(scoped)
     storageRoutes(scoped)

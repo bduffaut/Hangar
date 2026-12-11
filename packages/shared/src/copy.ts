@@ -1313,3 +1313,18 @@ export const moveCopy = {
   bringing: 'Checking the file and making the app…',
   done: (name: string) => `${name} is here and starting.`,
 } as const
+
+/** Starter templates (D72). */
+export const starterCopy = {
+  title: 'Start something new',
+  meaning: 'Hangar makes a repository in your GitHub with a small working app, and deploys it.',
+  dialogTitle: (name: string) => `New ${name} app`,
+  repoName: 'Repository name',
+  repoHelp: 'Made in your own GitHub account. The app on Hangar takes the same name.',
+  private: 'Private repository',
+  privateHelp: 'Only you can see the code. The app itself is reachable as usual.',
+  make: 'Make and deploy',
+  making: 'Making the repository…',
+  cancel: 'Cancel',
+  made: (name: string) => `${name} is on GitHub and building now.`,
+} as const

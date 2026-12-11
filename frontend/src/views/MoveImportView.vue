@@ -61,7 +61,7 @@ async function bringIn() {
     notes.value = result.notes
     notify.success(moveCopy.done(result.name))
     await projects.load().catch(() => {})
-    await router.push({ name: 'project', params: { id: result.projectId } })
+    await router.push({ name: 'project', params: { name: result.name } })
   } catch (e) {
     error.value = messageOf(e)
   } finally {
