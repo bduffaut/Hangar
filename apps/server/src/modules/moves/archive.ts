@@ -24,7 +24,14 @@ const NAME_MAX = 1024
 /** The work scrypt does for each try at a passphrase: about a tenth of a second, and 32 MB. */
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }
 
-export class ArchiveError extends Error {}
+export class ArchiveError extends Error {
+  constructor(
+    message: string,
+    readonly hint?: string,
+  ) {
+    super(message)
+  }
+}
 
 function deriveKey(passphrase: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) =>
@@ -136,7 +143,10 @@ async function* plaintext(file: string, passphrase: string): AsyncGenerator<Buff
     const last = decipher.final()
     if (last.length) yield last
   } catch {
-    throw new ArchiveError('This file could not be opened with that passphrase.')
+    throw new ArchiveError(
+      'This file could not be opened with that passphrase.',
+      'Check the passphrase. If it is right, the file was changed or cut short after it was made.',
+    )
   }
 }
 
@@ -179,7 +189,19 @@ export interface ArchiveEntry {
  * archive through once with `verifyArchive` before acting on what it says.
  */
 export async function* readArchive(file: string, passphrase: string): AsyncGenerator<ArchiveEntry> {
-  const reader = new ByteReader(plaintext(file, passphrase)[Symbol.asyncIterator]())
+  const source = plaintext(file, passphrase)[Symbol.asyncIterator]()
+  const reader = new ByteReader(source)
+  try {
+    yield* entries(reader)
+  } catch (error) {
+    // A wrong passphrase decrypts to noise, which breaks the layout long before the tag at the end
+    // is checked. Read on to the tag, so the person hears about the passphrase, not damage.
+    if (error instanceof ArchiveError) while (!(await source.next()).done);
+    throw error
+  }
+}
+
+async function* entries(reader: ByteReader): AsyncGenerator<ArchiveEntry> {
   for (;;) {
     const nameLength = (await reader.take(2)).readUInt16BE()
     if (nameLength === 0) break

@@ -62,8 +62,8 @@ describe('app archives', () => {
 
   it('refuses a wrong passphrase', async () => {
     const file = await sample('d.hangar')
-    await expect(verifyArchive(file, 'wrong horse battery', 1024)).rejects.toBeInstanceOf(
-      ArchiveError,
+    await expect(verifyArchive(file, 'wrong horse battery', 1024)).rejects.toThrow(
+      'could not be opened',
     )
   })
 

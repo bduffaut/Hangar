@@ -387,6 +387,10 @@ export async function installCatalogApp(
       'Ask an admin to install it for you.',
     )
   }
+  // Permissions come before limits, so a member hears the reason that will not go away.
+  if (input.storageLibraryId && owner.role !== 'admin') {
+    throw new UserError(403, 'admin_only', 'Only an admin can choose where an app keeps its data.')
+  }
   await checkQuota(ctx, owner.id, {
     addApps: 1,
     addMemoryMb:

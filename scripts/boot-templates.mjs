@@ -96,12 +96,14 @@ async function waitHealthy(name, timeoutS) {
 /** Does the app answer? A web app must send back an HTTP status line; others accept a connection. */
 function knock(network, host, port, web) {
   const script = web
-    ? `printf 'GET / HTTP/1.0\\r\\nHost: ${host}\\r\\n\\r\\n' | nc -w 5 ${host} ${port} | head -n 1`
+    ? // wget waits for the answer; a bare nc closes its side first, which some servers treat as
+      // the visitor leaving (and then send nothing). Any status counts, an error page included.
+      `wget -S -T 5 -O /dev/null http://${host}:${port}/ 2>&1 | grep -m 1 'HTTP/'`
     : `nc -z -w 5 ${host} ${port} && echo open`
   const { out } = docker(['run', '--rm', '--network', network, TOOL_IMAGE, 'sh', '-c', script], {
     allowFail: true,
   })
-  return web ? /^HTTP\/\d(\.\d)? \d{3}/.test(out) : out === 'open'
+  return web ? /^\s*HTTP\/\d(\.\d)? \d{3}/.test(out) : out === 'open'
 }
 
 async function boot(template, shared, timeoutS) {
