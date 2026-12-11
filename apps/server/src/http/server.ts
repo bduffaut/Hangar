@@ -190,13 +190,31 @@ export function createHttpServer(ctx: Ctx): Http {
     // Only Fastify's own errors (bad JSON, body too large, rate limit) are client errors here;
     // other libraries (dockerode) put upstream HTTP statuses on their errors.
     const { statusCode: status = 500, code } = error as { statusCode?: number; code?: string }
-    if (status < 500 && (code?.startsWith('FST_') || status === 429)) {
+    if (status === 429) {
+      return reply.code(429).send({
+        error: {
+          code: 'rate_limited',
+          message: 'That was tried too many times in a short while.',
+          hint: 'Wait a minute, then try again.',
+        },
+      })
+    }
+    if (status === 413) {
+      return reply.code(413).send({
+        error: { code: 'too_large', message: 'That is more than Hangar accepts in one go.' },
+      })
+    }
+    if (status < 500 && code?.startsWith('FST_')) {
       const message = (error as Error).message
       return reply.code(status).send({ error: { code: 'bad_request', message } })
     }
     request.log.error({ err: error }, 'Request failed')
     return reply.code(500).send({
-      error: { code: 'internal', message: 'Something went wrong on the server. Check its logs.' },
+      error: {
+        code: 'internal',
+        message: 'Hangar ran into an error it did not expect.',
+        hint: 'Try again in a moment. The details are in Hangar’s log.',
+      },
     })
   })
 
