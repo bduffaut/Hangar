@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { type AlertChannel, type AlertKind, alertsCopy, guessChannelKind } from '@hangar/shared'
+import {
+  type AlertChannel,
+  type AlertKind,
+  alertsCopy,
+  channelLink,
+  guessChannelKind,
+} from '@hangar/shared'
 import { ref } from 'vue'
 import { api, messageOf } from '../../api/client.ts'
 import { BaseButton, BaseField, BaseIcon, BaseInput, BaseSwitch } from '../../ui/index.ts'
@@ -57,11 +63,13 @@ async function test() {
     <BaseField :label="alertsCopy.link" :for="`ch-url-${channel.id}`" :help="alertsCopy.linkHelp">
       <BaseInput
         :id="`ch-url-${channel.id}`"
-        :model-value="channel.url"
-        type="url"
+        :model-value="channel.url.replace(/^mailto:/i, '')"
+        type="text"
+        inputmode="url"
+        autocapitalize="off"
         mono
-        placeholder="https://ntfy.sh/your-topic"
-        @update:model-value="set({ url: $event, kind: guessChannelKind($event) })"
+        placeholder="you@example.com or https://ntfy.sh/your-topic"
+        @update:model-value="set({ url: channelLink($event), kind: guessChannelKind($event) })"
       />
     </BaseField>
     <BaseField :label="alertsCopy.name" :for="`ch-name-${channel.id}`">

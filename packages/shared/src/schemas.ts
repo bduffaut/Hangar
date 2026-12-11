@@ -40,6 +40,7 @@ import { quotaShape } from './quotas.ts'
 import { isValidTimeZone, parseCron } from './cron.ts'
 import {
   ALERT_CHANNEL_KINDS,
+  EMAIL_CHANNEL_PATTERN,
   ALERT_KINDS,
   MAX_ALERT_CHANNELS,
   QUIET_TIME_PATTERN,
@@ -1115,16 +1116,34 @@ const httpUrl = z
   .url({ protocol: /^https?$/, message: 'Use a link that starts with https:// or http://' })
   .max(2000)
 
-export const alertChannel = z.object({
-  /** Chosen by the dashboard; only has to be unique among one person's channels. */
-  id: z.string().min(1).max(40),
-  kind: z.enum(ALERT_CHANNEL_KINDS),
-  name: z.string().trim().min(1).max(60),
-  url: httpUrl,
-  /** The kinds of alert this channel gets. */
-  kinds: z.array(z.enum(ALERT_KINDS)).max(ALERT_KINDS.length),
-  enabled: z.boolean(),
-})
+export const alertChannel = z
+  .object({
+    /** Chosen by the dashboard; only has to be unique among one person's channels. */
+    id: z.string().min(1).max(40),
+    kind: z.enum(ALERT_CHANNEL_KINDS),
+    name: z.string().trim().min(1).max(60),
+    /** A link, or for email `mailto:` and the address. */
+    url: z.string().trim().max(2000),
+    /** The kinds of alert this channel gets. */
+    kinds: z.array(z.enum(ALERT_KINDS)).max(ALERT_KINDS.length),
+    enabled: z.boolean(),
+  })
+  .superRefine((channel, check) => {
+    const ok =
+      channel.kind === 'email'
+        ? EMAIL_CHANNEL_PATTERN.test(channel.url)
+        : httpUrl.safeParse(channel.url).success
+    if (!ok) {
+      check.addIssue({
+        code: 'custom',
+        path: ['url'],
+        message:
+          channel.kind === 'email'
+            ? 'Enter an email address, like you@example.com'
+            : 'Use a link that starts with https:// or http://',
+      })
+    }
+  })
 export type AlertChannel = z.infer<typeof alertChannel>
 
 export const quietHours = z.object({

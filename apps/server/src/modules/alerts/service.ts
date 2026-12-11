@@ -11,6 +11,7 @@ import {
 import type { Ctx } from '../../context.ts'
 import { badRequest } from '../../errors.ts'
 import { getProject, listProjects } from '../projects/repo.ts'
+import { mailConfig } from '../mail/service.ts'
 import * as repo from './repo.ts'
 import { type OutgoingAlert, sendToChannel } from './send.ts'
 
@@ -84,6 +85,10 @@ export async function raise(ctx: Ctx, alert: Raise): Promise<void> {
   }
 }
 
+/** The mail server, read only when one of the channels is an email address. */
+const mailFor = (ctx: Ctx, channels: AlertChannel[]) =>
+  channels.some((c) => c.kind === 'email') ? mailConfig(ctx) : Promise.resolve(null)
+
 const wants = (channel: AlertChannel, kind: AlertKind | 'summary', kinds: AlertKind[] = []) =>
   channel.enabled &&
   (kind === 'summary' ? kinds.some((k) => channel.kinds.includes(k)) : channel.kinds.includes(kind))
@@ -107,9 +112,10 @@ export async function deliverAlert(ctx: Ctx, alertId: string, now = new Date()):
     app: project?.name ?? null,
     at: alert.createdAt,
   }
+  const mail = await mailFor(ctx, channels)
   await Promise.all(
     channels.map(async (channel) => {
-      const problem = await sendToChannel(channel, outgoing)
+      const problem = await sendToChannel(channel, outgoing, mail)
       if (problem) ctx.log.warn({ channel: channel.name, problem }, 'Could not send an alert')
     }),
   )
@@ -135,11 +141,9 @@ export async function sendHeldAlerts(ctx: Ctx, now = new Date()): Promise<void> 
       app: null,
       at: now,
     }
-    await Promise.all(
-      settings.channels
-        .filter((c) => wants(c, 'summary', kinds))
-        .map((channel) => sendToChannel(channel, summary)),
-    )
+    const channels = settings.channels.filter((c) => wants(c, 'summary', kinds))
+    const mail = await mailFor(ctx, channels)
+    await Promise.all(channels.map((channel) => sendToChannel(channel, summary, mail)))
     await repo.markSent(
       ctx.db,
       held.map((a) => a.id),
@@ -148,14 +152,18 @@ export async function sendHeldAlerts(ctx: Ctx, now = new Date()): Promise<void> 
 }
 
 /** Sends a test message to a channel the person is setting up, before they save it. */
-export async function testChannel(channel: AlertChannel) {
-  const error = await sendToChannel(channel, {
-    title: 'Hangar test alert',
-    body: 'If you can read this, alerts will reach you here.',
-    kind: 'test',
-    app: null,
-    at: new Date(),
-  })
+export async function testChannel(ctx: Ctx, channel: AlertChannel) {
+  const error = await sendToChannel(
+    channel,
+    {
+      title: 'Hangar test alert',
+      body: 'If you can read this, alerts will reach you here.',
+      kind: 'test',
+      app: null,
+      at: new Date(),
+    },
+    await mailFor(ctx, [channel]),
+  )
   return { ok: error === null, error }
 }
 

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { backupSettingsShape } from './backups.ts'
+import { mailSettingsShape } from './mail.ts'
 import { DEFAULT_MEMBER_QUOTA, quotaShape } from './quotas.ts'
 
 // Values marked "encrypted" hold a sealed envelope, never plaintext.
@@ -35,6 +36,8 @@ export const settingsSchema = {
   memberQuota: quotaShape,
   /** Nightly backups (D68); null until an admin sets them up. */
   backups: backupSettingsShape,
+  /** The mail server alert emails go through (D69); null until an admin sets it. */
+  mail: mailSettingsShape,
 }
 
 export type SettingKey = keyof typeof settingsSchema
@@ -53,6 +56,7 @@ export const SETTING_DEFAULTS: Settings = {
   visitorsSecuredApp: null,
   memberQuota: DEFAULT_MEMBER_QUOTA,
   backups: null,
+  mail: null,
 }
 
 export const SETTING_KEYS = Object.keys(settingsSchema) as SettingKey[]

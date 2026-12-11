@@ -12,6 +12,7 @@ import { projectRoutes } from './modules/projects/routes.ts'
 import { quotaRoutes } from './modules/quotas/routes.ts'
 import { jobRoutes } from './modules/jobs/routes.ts'
 import { alertRoutes } from './modules/alerts/routes.ts'
+import { mailRoutes } from './modules/mail/routes.ts'
 import { composeRoutes } from './modules/compose/routes.ts'
 import { backupRoutes } from './modules/backups/routes.ts'
 import { settingsRoutes } from './modules/settings/routes.ts'
@@ -39,6 +40,7 @@ export function buildApp(ctx: Ctx) {
     quotaRoutes(scoped)
     jobRoutes(scoped)
     alertRoutes(scoped)
+    mailRoutes(scoped)
     composeRoutes(scoped)
     backupRoutes(scoped)
     storageRoutes(scoped)

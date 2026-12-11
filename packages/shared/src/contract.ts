@@ -2,6 +2,7 @@
 // the dashboard derives its typed client from it, so the two cannot drift apart.
 import { z } from 'zod'
 import * as b from './backups.ts'
+import * as m from './mail.ts'
 import * as s from './schemas.ts'
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -663,6 +664,19 @@ export const contract = {
     response: s.systemInfo,
   }),
   // Backups (D68): the computer's, set up by an admin; each app's own, restored by its owner.
+  getMailSettings: endpoint({
+    method: 'GET',
+    path: '/api/system/mail',
+    access: 'admin',
+    response: m.mailSettingsView,
+  }),
+  updateMailSettings: endpoint({
+    method: 'PUT',
+    path: '/api/system/mail',
+    access: 'admin',
+    body: z.object({ settings: m.mailSettingsInput.nullable() }),
+    response: m.mailSettingsView,
+  }),
   getBackups: endpoint({
     method: 'GET',
     path: '/api/system/backups',

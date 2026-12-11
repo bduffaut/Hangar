@@ -21,5 +21,5 @@ export function alertRoutes(http: Http) {
     checkChannels(body)
     return saveAlertSettings(ctx, auth.user.id, body)
   })
-  route(http, contract.testAlertChannel, ({ body }) => testChannel(body.channel))
+  route(http, contract.testAlertChannel, ({ body }) => testChannel(ctx, body.channel))
 }

@@ -24,7 +24,7 @@ export const COMPUTER_ALERT_KINDS: readonly AlertKind[] = [
 ]
 
 /** Where alerts can go besides the dashboard. */
-export const ALERT_CHANNEL_KINDS = ['ntfy', 'discord', 'slack', 'webhook'] as const
+export const ALERT_CHANNEL_KINDS = ['ntfy', 'discord', 'slack', 'webhook', 'email'] as const
 export type AlertChannelKind = (typeof ALERT_CHANNEL_KINDS)[number]
 
 export const MAX_ALERT_CHANNELS = 5
@@ -60,12 +60,23 @@ export function inQuietHours(quiet: QuietHours | null, at: Date): boolean {
   return start < end ? now >= start && now < end : now >= start || now < end
 }
 
+/** An email address as a channel's link: `mailto:` and the address (D69). */
+export const EMAIL_CHANNEL_PATTERN = /^mailto:[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/i
+const BARE_EMAIL = /^[^\s@<>,;:/]+@[^\s@<>,;/]+\.[^\s@<>,;/]+$/
+
+/** What a person typed in a channel's link field, as stored: a bare email gets `mailto:`. */
+export function channelLink(typed: string): string {
+  const value = typed.trim()
+  return BARE_EMAIL.test(value) ? `mailto:${value}` : value
+}
+
 /**
  * The kind of channel a link points at, guessed from its address so people only paste a link:
- * Discord and Slack webhooks have their own shapes, ntfy topics are any other link whose host has
- * "ntfy" in it, and everything else gets a plain JSON post.
+ * an email address is an email, Discord and Slack webhooks have their own shapes, ntfy topics are
+ * any other link whose host has "ntfy" in it, and everything else gets a plain JSON post.
  */
 export function guessChannelKind(url: string): AlertChannelKind {
+  if (/^mailto:/i.test(url.trim()) || BARE_EMAIL.test(url.trim())) return 'email'
   // The host, without URL (this package runs without the DOM or Node types).
   const host = /^https?:\/\/(?:[^@/]*@)?([^/:?#]+)/i.exec(url.trim())?.[1]?.toLowerCase() ?? ''
   if (/(^|\.)discord(app)?\.com$/.test(host)) return 'discord'

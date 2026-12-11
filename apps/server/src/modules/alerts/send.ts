@@ -1,4 +1,5 @@
 import type { AlertChannel } from '@hangar/shared'
+import { sendMail, type SmtpConfig } from '../../platform/smtp.ts'
 
 // Sending one message to one channel (D66). Each channel kind wants its own shape; all of them get
 // a short title and a plain body, and none gets anything about the person beyond what the alert
@@ -54,6 +55,22 @@ export function channelRequest(channel: AlertChannel, alert: OutgoingAlert) {
           at: alert.at.toISOString(),
         }),
       }
+    case 'email':
+      throw new Error('Email channels are sent with sendMail, not fetch')
+  }
+}
+
+/** The email for one alert: the title as the subject, the body, and where to change it. */
+export function alertMail(channel: AlertChannel, alert: OutgoingAlert) {
+  return {
+    to: [channel.url.replace(/^mailto:/i, '')],
+    subject: alert.title,
+    text: [
+      alert.body || alert.title,
+      '',
+      '--',
+      'Sent by Hangar. Change where alerts go in Settings, under Alerts.',
+    ].join('\n'),
   }
 }
 
@@ -61,7 +78,17 @@ export function channelRequest(channel: AlertChannel, alert: OutgoingAlert) {
 export async function sendToChannel(
   channel: AlertChannel,
   alert: OutgoingAlert,
+  mail: SmtpConfig | null = null,
 ): Promise<string | null> {
+  if (channel.kind === 'email') {
+    if (!mail) return 'Email is not set up on this computer yet. An admin can add a mail server.'
+    try {
+      await sendMail(mail, alertMail(channel, alert))
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+  }
   const request = channelRequest(channel, alert)
   try {
     const response = await fetch(request.url, {

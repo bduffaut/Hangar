@@ -1213,15 +1213,17 @@ export const alertsCopy = {
     'Alerts always show under the bell. Add a link to also get them on your phone or in a chat.',
   channelsNone: 'Only in the dashboard for now.',
   add: 'Add a channel',
-  link: 'Link',
+  link: 'Link or email',
   linkHelp:
-    'An ntfy topic (like https://ntfy.sh/your-topic), a Discord or Slack webhook, or any address that takes a JSON post.',
+    'An email address, an ntfy topic (like https://ntfy.sh/your-topic), a Discord or Slack webhook, or any address that takes a JSON post.',
+  emailNotReady: 'Email needs a mail server first. An admin can add one in Settings, under System.',
   name: 'Name',
   kind: {
     ntfy: 'ntfy',
     discord: 'Discord',
     slack: 'Slack',
     webhook: 'Webhook',
+    email: 'Email',
   },
   sends: 'Send these',
   test: 'Send a test',
@@ -1236,6 +1238,33 @@ export const alertsCopy = {
   quietFrom: 'From',
   quietTo: 'Until',
   quietZone: (zone: string) => `In ${zone}.`,
+} as const
+
+/** The mail server alert emails go through (D69). */
+export const mailCopy = {
+  title: 'Email',
+  meaning:
+    'The mail server Hangar sends alert emails through. Once it is set, anyone can add an email address under Account, in Where alerts go.',
+  none: 'No mail server yet. Alerts still reach the dashboard and any links people added.',
+  add: 'Add a mail server',
+  host: 'Mail server',
+  hostHelp: 'Your provider’s SMTP server, like smtp.fastmail.com or smtp.gmail.com.',
+  port: 'Port',
+  security: 'Connection',
+  securities: { tls: 'TLS', starttls: 'STARTTLS', none: 'Plain' },
+  securityHelp:
+    'TLS on 465 and STARTTLS on 587 are both encrypted. Plain is only for a relay on your own network.',
+  username: 'User name',
+  password: 'Password',
+  passwordKept: 'Leave empty to keep the saved password.',
+  passwordHelp: 'Most providers want an app password here, not the one you sign in with.',
+  from: 'Send from',
+  fromHelp: 'The address alerts come from, like Hangar <hangar@example.com>.',
+  save: 'Save',
+  saved: 'Mail server saved',
+  remove: 'Remove',
+  removed: 'Mail server removed',
+  testHint: 'To check it, add your email under Account, in Where alerts go, and send a test.',
 } as const
 
 /** The computer's storage and its other containers (phase 5). */

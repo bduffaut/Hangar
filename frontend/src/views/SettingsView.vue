@@ -17,6 +17,7 @@ import CopyField from '../components/CopyField.vue'
 import HgPanel from '../components/HgPanel.vue'
 import StorageOverview from '../components/system/StorageOverview.vue'
 import BackupsPanel from '../components/system/BackupsPanel.vue'
+import MailServerPanel from '../components/system/MailServerPanel.vue'
 import OtherContainers from '../components/system/OtherContainers.vue'
 import LibrariesPanel from '../components/LibrariesPanel.vue'
 import PortsPanel from '../components/PortsPanel.vue'
@@ -407,6 +408,7 @@ const saveTunnel = (token: string | null) =>
           </dl>
           <BaseSkeleton v-else height="8rem" />
         </HgPanel>
+        <MailServerPanel />
         <OtherContainers />
         <HgPanel title="On the command line" description="Run these on the server itself.">
           <dl class="hg-readout">

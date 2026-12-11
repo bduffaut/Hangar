@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { guessChannelKind, inQuietHours } from './alerts.ts'
+import { channelLink, guessChannelKind, inQuietHours } from './alerts.ts'
+import * as schemas from './schemas.ts'
 
 describe('inQuietHours', () => {
   const night = { start: '22:00', end: '07:00', timezone: 'UTC' }
@@ -32,5 +33,24 @@ describe('guessChannelKind', () => {
     expect(guessChannelKind('https://example.com/hook')).toBe('webhook')
     expect(guessChannelKind('not a link')).toBe('webhook')
     expect(guessChannelKind('https://evil.com/discord.com')).toBe('webhook')
+  })
+})
+
+describe('email channels', () => {
+  it('takes a bare address as an email channel', () => {
+    expect(guessChannelKind('ben@example.com')).toBe('email')
+    expect(guessChannelKind('mailto:ben@example.com')).toBe('email')
+    expect(channelLink(' ben@example.com ')).toBe('mailto:ben@example.com')
+    expect(channelLink('https://ntfy.sh/x')).toBe('https://ntfy.sh/x')
+  })
+
+  it('checks the link against the kind', () => {
+    const base = { id: 'a', name: 'Me', kinds: [], enabled: true }
+    const parse = (kind: string, url: string) =>
+      schemas.alertChannel.safeParse({ ...base, kind, url }).success
+    expect(parse('email', 'mailto:ben@example.com')).toBe(true)
+    expect(parse('email', 'https://ntfy.sh/x')).toBe(false)
+    expect(parse('ntfy', 'mailto:ben@example.com')).toBe(false)
+    expect(parse('ntfy', 'https://ntfy.sh/x')).toBe(true)
   })
 })

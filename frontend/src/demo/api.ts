@@ -87,6 +87,8 @@ export async function demoCall(
       return demoAlertSettings()
     case 'getBackups':
       return demoBackups()
+    case 'getMailSettings':
+      return { settings: null }
     case 'appBackups':
       return demoAppBackups()
     case 'planCompose':
