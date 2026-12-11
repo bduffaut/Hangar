@@ -339,6 +339,26 @@ export const addressSamples = pgTable(
   (t) => [primaryKey({ columns: [t.projectId, t.hostname, t.at] })],
 )
 
+/**
+ * Uptime per app per day (UTC), kept for a year: minutes it should have run and did, and the
+ * address checks (D33) that answered. The app page draws the last 90 days from it.
+ */
+export const uptimeDays = pgTable(
+  'uptime_days',
+  {
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** YYYY-MM-DD, in UTC. */
+    day: text().notNull(),
+    minutesExpected: integer().notNull().default(0),
+    minutesUp: integer().notNull().default(0),
+    checks: integer().notNull().default(0),
+    live: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.day] })],
+)
+
 export const deployments = pgTable(
   'deployments',
   {

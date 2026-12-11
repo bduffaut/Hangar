@@ -976,6 +976,8 @@ export type ProjectVisitorsView = z.infer<typeof projectVisitorsView>
 /** How long the readings on an app's page reach back. */
 export const INSIGHT_HOURS = 24
 export const INSIGHT_DAYS = 30
+/** How far back the uptime strip on an app's page reaches. */
+export const UPTIME_DAYS = 90
 
 export const projectInsight = z.object({
   /** Its container right now, as Docker reports it; null when nothing is running. */
@@ -1024,6 +1026,16 @@ export const projectInsight = z.object({
     medianTotalSeconds: z.number().nullable(),
     lastFailureAt: timestamp.nullable(),
     lastReadyAt: timestamp.nullable(),
+  }),
+  /**
+   * The last 90 days, oldest first (`date` in UTC): the share of the address checks that
+   * answered, or for an app without one, of the minutes it should have run that it ran. Null on
+   * a day with nothing to count (stopped, or not there yet).
+   */
+  uptime: z.object({
+    days: z.array(z.object({ date: z.string(), percent: z.number().nullable() })),
+    /** Over all the days that count. */
+    percent: z.number().nullable(),
   }),
 })
 export type ProjectInsight = z.infer<typeof projectInsight>

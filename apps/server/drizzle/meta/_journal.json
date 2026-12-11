@@ -197,6 +197,13 @@
       "when": 1796984846393,
       "tag": "0027_backups",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796986479590,
+      "tag": "0028_uptime_days",
+      "breakpoints": true
     }
   ]
 }

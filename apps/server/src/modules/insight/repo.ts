@@ -1,6 +1,6 @@
-import { lt, sql } from 'drizzle-orm'
+import { and, eq, gte, lt, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client.ts'
-import { addressSamples, appSamples } from '../../db/schema.ts'
+import { addressSamples, appSamples, uptimeDays } from '../../db/schema.ts'
 
 /** Samples are kept this long; the app page shows the last day. */
 export const KEEP_MS = 24 * 60 * 60_000
@@ -19,10 +19,74 @@ export async function saveAddressSample(
   db: Db,
   row: { projectId: string; hostname: string; live: boolean; responseMs: number | null },
 ): Promise<void> {
+  const at = new Date()
   await db
     .insert(addressSamples)
-    .values({ ...row, at: new Date() })
+    .values({ ...row, at })
     .onConflictDoNothing()
+  const live = row.live ? 1 : 0
+  await db
+    .insert(uptimeDays)
+    .values({ projectId: row.projectId, day: dayOf(at), checks: 1, live })
+    .onConflictDoUpdate({
+      target: [uptimeDays.projectId, uptimeDays.day],
+      set: { checks: sql`${uptimeDays.checks} + 1`, live: sql`${uptimeDays.live} + ${live}` },
+    })
+}
+
+/** The UTC day of a time, as YYYY-MM-DD. */
+export const dayOf = (at: Date) => at.toISOString().slice(0, 10)
+
+/** Uptime is kept this many days. */
+export const UPTIME_KEEP_DAYS = 400
+
+/** One more minute for each app that should be running, counted up when it was. */
+export async function saveUptimeMinutes(
+  db: Db,
+  rows: { projectId: string; up: boolean }[],
+  at = new Date(),
+): Promise<void> {
+  const day = dayOf(at)
+  for (const row of rows) {
+    const up = row.up ? 1 : 0
+    await db
+      .insert(uptimeDays)
+      .values({ projectId: row.projectId, day, minutesExpected: 1, minutesUp: up })
+      .onConflictDoUpdate({
+        target: [uptimeDays.projectId, uptimeDays.day],
+        set: {
+          minutesExpected: sql`${uptimeDays.minutesExpected} + 1`,
+          minutesUp: sql`${uptimeDays.minutesUp} + ${up}`,
+        },
+      })
+      .catch(() => {})
+  }
+  await db
+    .delete(uptimeDays)
+    .where(lt(uptimeDays.day, dayOf(new Date(at.getTime() - UPTIME_KEEP_DAYS * 86_400_000))))
+}
+
+export interface UptimeRow {
+  day: string
+  minutesExpected: number
+  minutesUp: number
+  checks: number
+  live: number
+}
+
+/** One app's uptime rows from a day on, oldest first. */
+export async function uptimeRows(db: Db, projectId: string, fromDay: string): Promise<UptimeRow[]> {
+  return db
+    .select({
+      day: uptimeDays.day,
+      minutesExpected: uptimeDays.minutesExpected,
+      minutesUp: uptimeDays.minutesUp,
+      checks: uptimeDays.checks,
+      live: uptimeDays.live,
+    })
+    .from(uptimeDays)
+    .where(and(eq(uptimeDays.projectId, projectId), gte(uptimeDays.day, fromDay)))
+    .orderBy(uptimeDays.day)
 }
 
 /** Forgets samples older than a day. */

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { DeployRow } from './repo.ts'
-import { containerView, median, summarizeAddresses, summarizeDeploys } from './service.ts'
+import {
+  containerView,
+  median,
+  summarizeAddresses,
+  summarizeDeploys,
+  summarizeUptime,
+} from './service.ts'
 
 const NOW = Date.parse('2026-12-09T12:00:00Z')
 const MIN = 60_000
@@ -126,5 +132,41 @@ describe('containerView', () => {
         failingStreak: 3,
       }),
     ).toMatchObject({ state: 'restarting', health: 'unhealthy', failingStreak: 3 })
+  })
+})
+
+describe('summarizeUptime', () => {
+  const now = Date.parse('2026-12-11T12:00:00Z')
+  const row = (day: string, part: Partial<{ e: number; u: number; c: number; l: number }>) => ({
+    day,
+    minutesExpected: part.e ?? 0,
+    minutesUp: part.u ?? 0,
+    checks: part.c ?? 0,
+    live: part.l ?? 0,
+  })
+
+  it('counts checks first, minutes without them, and nothing on a day with neither', () => {
+    const { days, percent } = summarizeUptime(
+      [
+        row('2026-12-09', { e: 1440, u: 720 }),
+        row('2026-12-10', { e: 1440, u: 1440, c: 100, l: 99 }),
+        row('2026-12-11', { e: 0 }),
+      ],
+      now,
+      3,
+    )
+    expect(days).toEqual([
+      { date: '2026-12-09', percent: 50 },
+      { date: '2026-12-10', percent: 99 },
+      { date: '2026-12-11', percent: null },
+    ])
+    expect(percent).toBe(74.5)
+  })
+
+  it('has no total before anything was counted', () => {
+    const { days, percent } = summarizeUptime([], now, 90)
+    expect(days).toHaveLength(90)
+    expect(days.at(-1)!.date).toBe('2026-12-11')
+    expect(percent).toBeNull()
   })
 })

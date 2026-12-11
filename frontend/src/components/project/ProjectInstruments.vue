@@ -147,6 +147,27 @@ const addressInsight = (hostname: string) =>
 
 const deploys = computed(() => props.insight?.deploys ?? null)
 
+// Uptime over 90 days: one bar per day, drawn from the first day there was anything to count.
+const uptime90 = computed(() => props.insight?.uptime ?? null)
+const uptimeDays = computed(() => {
+  const days = uptime90.value?.days ?? []
+  const first = days.findIndex((d) => d.percent !== null)
+  return first === -1 ? [] : days
+})
+const uptimeTone = (percent: number | null) =>
+  percent === null ? 'none' : percent >= 99.9 ? 'ok' : percent >= 98 ? 'warn' : 'bad'
+const formatPercent = (percent: number) =>
+  percent === 100
+    ? '100%'
+    : `${percent >= 99.95 ? '99.9' : percent.toFixed(percent >= 99 ? 2 : 1)}%`
+const uptimeSince = computed(() => {
+  const days = uptimeDays.value
+  const first = days.find((d) => d.percent !== null)
+  return first && first !== days[0] ? first.date : null
+})
+const dayLabel = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
 // The parts of an app made of several (D44), with how each is doing; refreshed with the insight.
 const parts = ref<ServiceView[]>([])
 async function loadParts() {
@@ -419,6 +440,44 @@ const shortImage = (image: string) => image.replace(/@sha256:[a-f0-9]+$/, '')
         </dd>
       </div>
     </dl>
+
+    <!-- Uptime: 90 days at a glance, a bar per day, the way a status page draws it. -->
+    <div v-if="uptimeDays.length" class="hg-uptime">
+      <div class="hg-uptime-head">
+        <h2 class="hg-routes-title">Uptime, 90 days</h2>
+        <span class="hg-uptime-figure">
+          <strong>{{
+            uptime90?.percent === null ? '–' : formatPercent(uptime90!.percent!)
+          }}</strong>
+          <span class="hg-muted">{{
+            project.addresses.length ? ' of checks answered' : ' of the time it should run'
+          }}</span>
+        </span>
+      </div>
+      <ol class="hg-uptime-bars" aria-label="Uptime per day, oldest first">
+        <li
+          v-for="day in uptimeDays"
+          :key="day.date"
+          v-hint.top="
+            day.percent === null
+              ? `${dayLabel(day.date)}: nothing to count`
+              : `${dayLabel(day.date)}: ${formatPercent(day.percent)}`
+          "
+          class="hg-uptime-bar"
+          :class="`is-${uptimeTone(day.percent)}`"
+          tabindex="0"
+          :aria-label="
+            day.percent === null
+              ? `${dayLabel(day.date)}, nothing to count`
+              : `${dayLabel(day.date)}, ${formatPercent(day.percent)}`
+          "
+        />
+      </ol>
+      <div class="hg-uptime-scale" aria-hidden="true">
+        <span>{{ uptimeSince ? `Counted since ${dayLabel(uptimeSince)}` : '90 days ago' }}</span>
+        <span>Today</span>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -649,6 +708,61 @@ const shortImage = (image: string) => image.replace(/@sha256:[a-f0-9]+$/, '')
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
+}
+.hg-uptime {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--hg-space-2);
+  margin-top: calc(var(--hg-space-2) * -1);
+}
+.hg-uptime-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--hg-space-2) var(--hg-space-4);
+}
+.hg-uptime-head .hg-routes-title {
+  margin: 0;
+}
+.hg-uptime-figure {
+  font-size: var(--hg-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.hg-uptime-bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hg-uptime-bar {
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--hg-line) 35%, transparent);
+  transition: transform var(--hg-motion-fast) var(--hg-motion-easing);
+}
+.hg-uptime-bar.is-ok {
+  background: var(--hg-status-ready);
+}
+.hg-uptime-bar.is-warn {
+  background: var(--hg-caution);
+}
+.hg-uptime-bar.is-bad {
+  background: var(--hg-status-failed);
+}
+.hg-uptime-bar:hover,
+.hg-uptime-bar:focus-visible {
+  transform: scaleY(1.15);
+  outline: none;
+}
+.hg-uptime-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--hg-size-xs);
+  color: var(--hg-ink-muted);
 }
 .hg-gauge-sub {
   font-size: var(--hg-size-xs);

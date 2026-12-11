@@ -15,6 +15,7 @@ export * from './validation.ts'
 export {
   GITHUB_PURPOSES,
   INSIGHT_DAYS,
+  UPTIME_DAYS,
   INSIGHT_HOURS,
   JOB_COMMAND_MAX_LENGTH,
   JOB_NAME_PATTERN,

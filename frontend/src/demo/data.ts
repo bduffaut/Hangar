@@ -927,6 +927,19 @@ export function demoInsight(projectId: string): ProjectInsight {
   }
   const failures = record.deployments.filter((d) => d.status === 'failed')
   const template = demoTemplate(record)
+  // Uptime: apps in the tour arrived at different times; the blog had a rough night 12 days ago.
+  const firstUp = new Date(now() - 89 * DAY)
+  firstUp.setUTCHours(0, 0, 0, 0)
+  const arrived = Date.parse(record.view.createdAt)
+  const uptimeDays = Array.from({ length: 90 }, (_, i) => {
+    const at = firstUp.getTime() + i * DAY
+    const date = iso(at).slice(0, 10)
+    if (at + DAY < arrived || !up) return { date, percent: null }
+    const rough = record.view.name === 'blog' && i === 77
+    const percent = rough ? 93.75 : random() < 0.08 ? 99.3 + Math.round(random() * 6) / 10 : 100
+    return { date, percent }
+  })
+  const counted = uptimeDays.flatMap((d) => (d.percent === null ? [] : [d.percent]))
   return {
     container: up
       ? {
@@ -950,6 +963,12 @@ export function demoInsight(projectId: string): ProjectInsight {
       medianTotalSeconds: med(ready.map((d) => span(d.startedAt, d.finishedAt))),
       lastFailureAt: failures.at(-1)?.finishedAt ?? null,
       lastReadyAt: ready.at(-1)?.finishedAt ?? null,
+    },
+    uptime: {
+      days: uptimeDays,
+      percent: counted.length
+        ? Math.round((counted.reduce((a, b) => a + b, 0) / counted.length) * 100) / 100
+        : null,
     },
   }
 }
