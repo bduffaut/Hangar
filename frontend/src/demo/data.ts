@@ -13,6 +13,8 @@ import {
   type AlertSettings,
   type AddonKind,
   type AddressView,
+  type AppBackupsView,
+  type BackupsView,
   type ComposePlan,
   type DeploymentView,
   type FlightStats,
@@ -1195,5 +1197,61 @@ export function demoComposePlan(): ComposePlan {
       },
     ],
     canImport: true,
+  }
+}
+
+/** The tour's backups: nightly to an off-site bucket, the last one a moment ago. */
+export function demoBackups(): BackupsView {
+  const night = (daysAgo: number) => {
+    const at = new Date()
+    at.setDate(at.getDate() - daysAgo)
+    at.setHours(3, 0, 0, 0)
+    return at
+  }
+  const runs: BackupsView['runs'] = Array.from({ length: 6 }, (_, i) => ({
+    id: `00000000-0000-7000-8000-00000000000${i}`,
+    kind: 'backup' as const,
+    status: 'succeeded' as const,
+    projectName: null,
+    startedAt: night(i).toISOString(),
+    finishedAt: new Date(night(i).getTime() + 4 * 60_000).toISOString(),
+    bytesAdded: [212, 96, 404, 51, 133, 18_400][i]! * 1024 ** 2,
+    bytesTotal: 41.2 * 1024 ** 3,
+    error: null,
+  }))
+  const next = night(-1)
+  return {
+    settings: {
+      enabled: true,
+      time: '03:00',
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      keep: { daily: 7, weekly: 4, monthly: 6 },
+      destination: {
+        kind: 's3',
+        endpoint: 'https://s3.us-west-004.backblazeb2.com',
+        bucket: 'home-backups',
+        prefix: 'hangar',
+        region: '',
+        accessKeyId: '004a1b2c3d4e5f6000000001',
+        hasSecret: true,
+      },
+    },
+    runs,
+    nextAt: next.toISOString(),
+    lastSuccessAt: runs[0]!.finishedAt,
+    lastCheckAt: night(9).toISOString(),
+  }
+}
+
+export function demoAppBackups(): AppBackupsView {
+  return {
+    enabled: true,
+    volumes: 2,
+    points: demoBackups().runs.map((run) => ({
+      runId: run.id,
+      at: run.startedAt,
+      bytes: 3.4 * 1024 ** 3,
+      volumes: ['data', 'database'],
+    })),
   }
 }

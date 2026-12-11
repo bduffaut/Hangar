@@ -1140,6 +1140,10 @@ export const settingsCopy = {
     network: { label: 'Network', description: 'How devices at home reach this server.' },
     public: { label: 'Public access', description: 'Your domains, through a Cloudflare Tunnel.' },
     storage: { label: 'Storage', description: 'Folders apps may use, and the data they keep.' },
+    backups: {
+      label: 'Backups',
+      description: 'Nightly copies of every app’s data, off-site if you like.',
+    },
     visitors: { label: 'Visitors', description: 'Who opens your public sites, counted by Umami.' },
     system: { label: 'System', description: 'The machine and the Hangar running on it.' },
   },

@@ -3,6 +3,8 @@ import {
   demoAccount,
   demoAlerts,
   demoAlertSettings,
+  demoAppBackups,
+  demoBackups,
   demoComposePlan,
   demoDeployment,
   demoDeployments,
@@ -83,6 +85,10 @@ export async function demoCall(
       return { ok: true }
     case 'getAlertSettings':
       return demoAlertSettings()
+    case 'getBackups':
+      return demoBackups()
+    case 'appBackups':
+      return demoAppBackups()
     case 'planCompose':
       return demoComposePlan()
     case 'storageOverview':

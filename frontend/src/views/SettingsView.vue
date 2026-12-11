@@ -16,6 +16,7 @@ import { api, messageOf } from '../api/client.ts'
 import CopyField from '../components/CopyField.vue'
 import HgPanel from '../components/HgPanel.vue'
 import StorageOverview from '../components/system/StorageOverview.vue'
+import BackupsPanel from '../components/system/BackupsPanel.vue'
 import OtherContainers from '../components/system/OtherContainers.vue'
 import LibrariesPanel from '../components/LibrariesPanel.vue'
 import PortsPanel from '../components/PortsPanel.vue'
@@ -386,6 +387,8 @@ const saveTunnel = (token: string | null) =>
       <StorageOverview v-if="section === 'storage'" />
       <LibrariesPanel v-if="section === 'storage'" />
 
+      <BackupsPanel v-if="section === 'backups'" />
+
       <VisitorsPanel v-if="section === 'visitors'" />
 
       <template v-if="section === 'system'">
@@ -508,6 +511,7 @@ const saveTunnel = (token: string | null) =>
   grid-column: 1 / -1;
 }
 .hg-settings-page.is-public,
+.hg-settings-page.is-backups,
 .hg-settings-page.is-visitors {
   max-width: 60rem;
 }

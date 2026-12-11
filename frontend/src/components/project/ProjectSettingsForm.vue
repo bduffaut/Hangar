@@ -42,6 +42,7 @@ import HttpsEditor from './HttpsEditor.vue'
 import VisitorsSwitch from './VisitorsSwitch.vue'
 import DatabasesEditor from './DatabasesEditor.vue'
 import StorageEditor from './StorageEditor.vue'
+import AppBackups from './AppBackups.vue'
 
 const props = defineProps<{ project: ProjectView }>()
 const session = useSessionStore()
@@ -451,6 +452,9 @@ function goTo(id: string) {
       </section>
       <section id="ps-storage" class="hg-settings-section" data-section="Storage">
         <StorageEditor :project="project" />
+      </section>
+      <section id="ps-backups" class="hg-settings-section" data-section="Backups">
+        <AppBackups :project="project" />
       </section>
       <section id="ps-devices" class="hg-settings-section" data-section="USB device">
         <DeviceEditor v-if="session.isAdmin && project.devices.length" :project="project" />
