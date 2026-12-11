@@ -17,6 +17,15 @@ export type ResticDestination =
       accessKeyId: string
       secretAccessKey: string
     }
+  | {
+      kind: 'sftp'
+      host: string
+      port: number
+      user: string
+      path: string
+      privateKey: string
+      hostKeys: string[]
+    }
 
 export interface Repository {
   /** As restic names it: a path in the helper, or s3:… */
@@ -24,6 +33,8 @@ export interface Repository {
   env: Record<string, string>
   mounts: HelperSpec['mounts']
   network: string | null
+  /** Shell run before every command, for what restic needs in place first (an SSH key). */
+  prelude?: string
 }
 
 /** The volume a repository on the main disk lives in, and restic's cache (it speeds every run). */
@@ -83,8 +94,47 @@ export function repositoryFor(destination: ResticDestination, password: string):
         network: 'bridge',
       }
     }
+    case 'sftp': {
+      const url = `sftp:${destination.user}@${destination.host}:${destination.path}`
+      return {
+        url,
+        env: {
+          ...base.env,
+          RESTIC_REPOSITORY: url,
+          HANGAR_SSH_KEY: destination.privateKey,
+          HANGAR_KNOWN_HOSTS: destination.hostKeys.join('\n'),
+        },
+        mounts: base.mounts,
+        network: 'bridge',
+        prelude: sftpPrelude(destination),
+      }
+    }
   }
 }
+
+/**
+ * Puts the key and the pinned host keys in files only this helper sees, and makes every `restic`
+ * in the command go through ssh with them. StrictHostKeyChecking means a computer that answers
+ * with another host key is refused, never trusted.
+ */
+export function sftpPrelude(d: { host: string; port: number; user: string }): string {
+  const ssh = [
+    'ssh -i /tmp/hangar-key -o IdentitiesOnly=yes -o UserKnownHostsFile=/tmp/hangar-known',
+    '-o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30',
+    `-p ${d.port} ${d.user}@${d.host} -s sftp`,
+  ].join(' ')
+  return [
+    'umask 077',
+    'printf \'%s\\n\' "$HANGAR_SSH_KEY" > /tmp/hangar-key',
+    'printf \'%s\\n\' "$HANGAR_KNOWN_HOSTS" > /tmp/hangar-known',
+    `restic() { command restic -o sftp.command=${quote(ssh)} "$@"; }`,
+    '',
+  ].join('; ')
+}
+
+/** Reads the other computer's host keys, once, when an admin sets up SFTP backups. */
+export const keyscanCommand = (host: string, port: number) =>
+  `ssh-keyscan -T 10 -p ${port} -t ed25519,ecdsa,rsa ${quote(host)} 2>/dev/null`
 
 /** Quotes a value for `sh -c`. */
 export const quote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`
@@ -162,6 +212,12 @@ export const CHECK_COMMAND = `${PREPARE}; restic check --read-data-subset=5% && 
 
 /** The last line restic wrote, as the reason a run failed. */
 export function resticError(output: string): string {
+  if (/Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED/.test(output)) {
+    return 'The SFTP computer answered with a different host key than the one Hangar trusts. If you reinstalled it, save the destination again to read its new key.'
+  }
+  if (/Permission denied \(publickey/.test(output)) {
+    return 'The SFTP computer refused Hangar’s key. Add the key shown under Backups to ~/.ssh/authorized_keys for that user.'
+  }
   const lines = output
     .split('\n')
     .map((l) => l.trim())

@@ -50,6 +50,12 @@ const region = ref('')
 const accessKeyId = ref('')
 const secret = ref('')
 const hasSecret = ref(false)
+const sftpHost = ref('')
+const sftpPort = ref('22')
+const sftpUser = ref('')
+const sftpPath = ref('backups/hangar')
+const sftpKey = ref<string | null>(null)
+const sftpFingerprints = ref<string[]>([])
 const keepDaily = ref(String(BACKUP_KEEP_DEFAULTS.daily))
 const keepWeekly = ref(String(BACKUP_KEEP_DEFAULTS.weekly))
 const keepMonthly = ref(String(BACKUP_KEEP_DEFAULTS.monthly))
@@ -73,6 +79,14 @@ function apply(next: BackupsView) {
     region.value = s.destination.region
     accessKeyId.value = s.destination.accessKeyId
     hasSecret.value = s.destination.hasSecret
+  }
+  if (s.destination.kind === 'sftp') {
+    sftpHost.value = s.destination.host
+    sftpPort.value = String(s.destination.port)
+    sftpUser.value = s.destination.user
+    sftpPath.value = s.destination.path
+    sftpKey.value = s.destination.publicKey
+    sftpFingerprints.value = s.destination.hostKeyFingerprints
   }
 }
 
@@ -100,6 +114,7 @@ const destinationOptions: { label: string; value: BackupDestinationKind }[] = [
   { label: 'This computer', value: 'disk' },
   { label: 'A drive or folder', value: 'library' },
   { label: 'Off-site (S3)', value: 's3' },
+  { label: 'Another computer (SFTP)', value: 'sftp' },
 ]
 const libraryOptions = computed(() =>
   libraries.value.map((l) => ({ label: l.name, value: l.id, hint: l.path })),
@@ -127,6 +142,18 @@ function input(): BackupSettingsInput {
         region: region.value,
         accessKeyId: accessKeyId.value,
         ...(secret.value ? { secretAccessKey: secret.value } : {}),
+      },
+    }
+  }
+  if (kind.value === 'sftp') {
+    return {
+      ...base,
+      destination: {
+        kind: 'sftp',
+        host: sftpHost.value.trim(),
+        port: Math.round(Number(sftpPort.value) || 22),
+        user: sftpUser.value.trim(),
+        path: sftpPath.value.trim(),
       },
     }
   }
@@ -301,6 +328,46 @@ const runSummary = (run: BackupRunView) => {
         </div>
       </template>
 
+      <template v-if="kind === 'sftp'">
+        <p class="hg-muted hg-note">
+          A NAS, a friend’s server, or a rented box with SSH. Hangar makes its own key for it, and
+          everything is encrypted before it leaves this computer.
+        </p>
+        <div class="hg-backups-row">
+          <BaseField label="Computer" for="bk-sftp-host">
+            <BaseInput id="bk-sftp-host" v-model="sftpHost" mono placeholder="nas.lan" />
+          </BaseField>
+          <BaseField label="Port" for="bk-sftp-port">
+            <BaseInput id="bk-sftp-port" v-model="sftpPort" inputmode="numeric" mono />
+          </BaseField>
+          <BaseField label="User" for="bk-sftp-user">
+            <BaseInput id="bk-sftp-user" v-model="sftpUser" mono placeholder="hangar" />
+          </BaseField>
+          <BaseField label="Folder" for="bk-sftp-path" help="Relative to the user’s home.">
+            <BaseInput id="bk-sftp-path" v-model="sftpPath" mono />
+          </BaseField>
+        </div>
+        <div v-if="sftpKey && view?.settings?.destination.kind === 'sftp'" class="hg-sftp-key">
+          <p class="hg-note">
+            Add this line to <code>~/.ssh/authorized_keys</code> for {{ sftpUser }} on
+            {{ sftpHost }}, then press Back up now to check it.
+          </p>
+          <div class="hg-sftp-key-line">
+            <code>{{ sftpKey }}</code>
+            <BaseButton size="sm" icon="copy" label="Copy" @click="copy(sftpKey, 'Key copied')" />
+          </div>
+          <p class="hg-muted hg-note">
+            Hangar trusts only the host key it read when you saved:
+            <code v-for="print in sftpFingerprints" :key="print" class="hg-sftp-print">{{
+              print
+            }}</code>
+          </p>
+        </div>
+        <p v-else class="hg-muted hg-note">
+          Save to make the key. Hangar then shows the line to add on the other computer.
+        </p>
+      </template>
+
       <BaseMessage v-if="error" tone="error">{{ error }}</BaseMessage>
       <div class="hg-actions">
         <BaseButton
@@ -308,7 +375,11 @@ const runSummary = (run: BackupRunView) => {
           variant="primary"
           label="Save"
           :loading="busy === 'save'"
-          :disabled="busy !== null || (kind === 'library' && !libraryId)"
+          :disabled="
+            busy !== null ||
+            (kind === 'library' && !libraryId) ||
+            (kind === 'sftp' && (!sftpHost || !sftpUser))
+          "
         />
         <BaseButton
           v-if="view?.settings"
@@ -468,5 +539,29 @@ const runSummary = (run: BackupRunView) => {
   .hg-spin {
     animation: none;
   }
+}
+.hg-sftp-key {
+  display: grid;
+  gap: var(--hg-space-2);
+  padding: var(--hg-space-3);
+  border: 1px solid var(--hg-line);
+  border-radius: var(--hg-radius-md);
+}
+.hg-sftp-key-line {
+  display: flex;
+  align-items: center;
+  gap: var(--hg-space-2);
+}
+.hg-sftp-key-line code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--hg-mono);
+  font-size: var(--hg-size-xs);
+}
+.hg-sftp-print {
+  display: block;
+  font-family: var(--hg-mono);
+  font-size: var(--hg-size-xs);
 }
 </style>

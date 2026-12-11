@@ -12,12 +12,14 @@ import {
 import type { Ctx } from '../../context.ts'
 import { UserError } from '../../errors.ts'
 import { serviceContainerName } from '../../platform/names.ts'
+import { fingerprint, generateSshKey, parseKeyscan } from '../../platform/sshkeys.ts'
 import {
   backupCommand,
   CHECK_COMMAND,
   DATABASE_PATH,
   DATABASE_STAGE_VOLUME,
   forgetCommand,
+  keyscanCommand,
   parseBackupSummary,
   parseSnapshotIds,
   quote,
@@ -42,6 +44,7 @@ import * as repo from './repo.ts'
 
 const PASSWORD_AAD = 'setting:backups:password'
 const S3_SECRET_AAD = 'setting:backups:s3Secret'
+const SFTP_KEY_AAD = 'setting:backups:sftpKey'
 const HOUR = 3600_000
 
 export class BackupError extends Error {}
@@ -50,6 +53,14 @@ function settingsView(stored: StoredBackupSettings | null): BackupSettingsView |
   if (!stored) return null
   const { enabled, time, timezone, keep, destination } = stored
   const rest = { enabled, time, timezone, keep }
+  if (destination.kind === 'sftp') {
+    const { host, port, user, path, publicKey, hostKeys } = destination
+    const hostKeyFingerprints = hostKeys.map(fingerprint)
+    return {
+      ...rest,
+      destination: { kind: 'sftp', host, port, user, path, publicKey, hostKeyFingerprints },
+    }
+  }
   if (destination.kind !== 's3') return { ...rest, destination }
   const { secretAccessKey, ...s3 } = destination
   return { ...rest, destination: { ...s3, hasSecret: Boolean(secretAccessKey) } }
@@ -114,6 +125,8 @@ export async function saveBackupSettings(ctx: Ctx, input: BackupSettingsInput): 
       ...rest,
       secretAccessKey: secretAccessKey ? ctx.crypto.seal(secretAccessKey, S3_SECRET_AAD) : kept!,
     }
+  } else if (destination.kind === 'sftp') {
+    stored = await sftpDestination(ctx, destination, current?.destination ?? null)
   } else {
     stored = destination
   }
@@ -131,6 +144,52 @@ export async function saveBackupSettings(ctx: Ctx, input: BackupSettingsInput): 
   })
 }
 
+type SftpInput = Extract<BackupSettingsInput['destination'], { kind: 'sftp' }>
+type StoredSftp = Extract<StoredBackupSettings['destination'], { kind: 'sftp' }>
+
+/**
+ * An SFTP destination as stored (D70). The key is made once and kept, so the line the admin added
+ * to the other computer keeps working. The host keys are read when the destination is new or its
+ * address changed, and from then on only those are accepted.
+ */
+async function sftpDestination(
+  ctx: Ctx,
+  input: SftpInput,
+  current: StoredBackupSettings['destination'] | null,
+): Promise<StoredSftp> {
+  const previous = current?.kind === 'sftp' ? current : null
+  const key = previous
+    ? { privateKey: previous.privateKey, publicKey: previous.publicKey }
+    : (() => {
+        const pair = generateSshKey()
+        return {
+          privateKey: ctx.crypto.seal(pair.privateKey, SFTP_KEY_AAD),
+          publicKey: pair.publicKey,
+        }
+      })()
+  const sameAddress = previous?.host === input.host && previous.port === input.port
+  let hostKeys = sameAddress && previous.hostKeys.length ? previous.hostKeys : []
+  if (hostKeys.length === 0) {
+    const scan = await ctx.docker.runHelper({
+      name: `hangar-backup-scan-${randomBytes(4).toString('hex')}`,
+      image: RESTIC_IMAGE,
+      command: keyscanCommand(input.host, input.port),
+      env: {},
+      mounts: [],
+      network: 'bridge',
+    })
+    hostKeys = parseKeyscan(scan.output, input.host, input.port)
+    if (hostKeys.length === 0) {
+      throw new UserError(
+        400,
+        'sftp_unreachable',
+        `Could not reach an SSH server at ${input.host} on port ${input.port}. Check the address and that SSH is running there.`,
+      )
+    }
+  }
+  return { ...input, ...key, hostKeys }
+}
+
 /** The repository, decrypted, for a run or for an admin who wants to read it elsewhere. */
 async function openRepository(ctx: Ctx, stored: StoredBackupSettings): Promise<Repository> {
   const password = ctx.crypto.open(stored.password, PASSWORD_AAD)
@@ -146,6 +205,12 @@ async function openRepository(ctx: Ctx, stored: StoredBackupSettings): Promise<R
         ...destination,
         secretAccessKey: ctx.crypto.open(destination.secretAccessKey, S3_SECRET_AAD),
       },
+      password,
+    )
+  }
+  if (destination.kind === 'sftp') {
+    return repositoryFor(
+      { ...destination, privateKey: ctx.crypto.open(destination.privateKey, SFTP_KEY_AAD) },
       password,
     )
   }
@@ -243,7 +308,7 @@ async function restic(
     {
       name: `hangar-backup-${randomBytes(4).toString('hex')}`,
       image: RESTIC_IMAGE,
-      command,
+      command: `${repository.prelude ?? ''}${command}`,
       env: repository.env,
       mounts: [...repository.mounts, ...(extra.mounts ?? [])],
       network: repository.network,

@@ -63,3 +63,32 @@ describe('restic', () => {
     )
   })
 })
+
+describe('sftp repositories', () => {
+  const sftp = {
+    kind: 'sftp' as const,
+    host: 'nas.lan',
+    port: 2222,
+    user: 'hangar',
+    path: 'backups/hangar',
+    privateKey: 'SECRET-KEY-BODY',
+    hostKeys: ['[nas.lan]:2222 ssh-ed25519 AAAA'],
+  }
+
+  it('keeps the key and host keys in the environment and routes restic through ssh', () => {
+    const repo = repositoryFor(sftp, 'pw')
+    expect(repo.url).toBe('sftp:hangar@nas.lan:backups/hangar')
+    expect(repo.env.HANGAR_SSH_KEY).toBe('SECRET-KEY-BODY')
+    expect(repo.env.HANGAR_KNOWN_HOSTS).toBe('[nas.lan]:2222 ssh-ed25519 AAAA')
+    expect(repo.prelude).toContain('StrictHostKeyChecking=yes')
+    expect(repo.prelude).toContain('-p 2222 hangar@nas.lan -s sftp')
+    expect(repo.prelude).not.toContain('SECRET-KEY-BODY')
+  })
+
+  it('explains a changed host key and a refused key', () => {
+    expect(resticError('Host key verification failed.\nFatal: unable to open')).toMatch(
+      /different host key/,
+    )
+    expect(resticError('hangar@nas: Permission denied (publickey).')).toMatch(/authorized_keys/)
+  })
+})
