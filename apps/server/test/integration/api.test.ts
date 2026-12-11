@@ -698,8 +698,27 @@ describe('accounts', () => {
     })
     adminDeployment = deployment.id
 
-    // Valid for every body here, so each answer is about ownership and not the body's shape.
-    const body = { hostnames: [], vars: {}, name: 'x', token: 'x'.repeat(20) }
+    // A body and path values valid for every endpoint here, so each answer is about ownership
+    // and not the request's shape.
+    const someId = '01a26684-69aa-7e00-8610-d08a749be8d2'
+    const body = {
+      hostnames: [],
+      vars: {},
+      name: 'x',
+      token: 'x'.repeat(20),
+      kind: 'postgres',
+      command: 'true',
+      schedule: '0 3 * * *',
+      timezone: 'UTC',
+      passphrase: 'a long enough passphrase',
+      runId: someId,
+    }
+    const values: Record<string, string> = {
+      key: 'KEY',
+      kind: 'postgres',
+      jobId: someId,
+      runId: someId,
+    }
     const scoped = [
       ...Object.values(contract).filter((e) => e.access === 'session' && e.path.includes(':id')),
       { method: 'GET', path: streams.runtimeLogs },
@@ -710,7 +729,9 @@ describe('accounts', () => {
       const id = endpoint.path.includes('/deployments/') ? adminDeployment : adminProject
       const res = await call({
         method: endpoint.method as 'GET',
-        url: endpoint.path.replace(':id', id).replace(':key', 'KEY'),
+        url: endpoint.path.replace(/:(\w+)/g, (_, name: string) =>
+          name === 'id' ? id : values[name]!,
+        ),
         ...(endpoint.method === 'GET' ? {} : { body }),
         cookie: member.cookie,
         csrf: member.csrf,
