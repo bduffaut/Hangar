@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DEFAULT_MEMBER_QUOTA, quotaShape } from './quotas.ts'
 
 // Values marked "encrypted" hold a sealed envelope, never plaintext.
 export const settingsSchema = {
@@ -29,6 +30,8 @@ export const settingsSchema = {
    * all, so nobody can sign in with the well-known `admin` / `umami` before Hangar does.
    */
   visitorsSecuredApp: z.uuid().nullable(),
+  /** What a member account may use unless an admin set its own quota (D64). */
+  memberQuota: quotaShape,
 }
 
 export type SettingKey = keyof typeof settingsSchema
@@ -45,6 +48,7 @@ export const SETTING_DEFAULTS: Settings = {
   visitorsApp: null,
   visitorsOn: true,
   visitorsSecuredApp: null,
+  memberQuota: DEFAULT_MEMBER_QUOTA,
 }
 
 export const SETTING_KEYS = Object.keys(settingsSchema) as SettingKey[]

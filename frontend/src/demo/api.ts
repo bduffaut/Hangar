@@ -6,9 +6,11 @@ import {
   demoEnvKeys,
   demoInsight,
   demoLibraries,
+  demoPeopleApps,
   demoProject,
   demoProjects,
   demoProjectVisitors,
+  demoQuota,
   demoRepos,
   demoSession,
   demoServices,
@@ -59,6 +61,10 @@ export async function demoCall(
       return demoSettings
     case 'listUsers':
       return demoUsers
+    case 'myQuota':
+      return demoQuota()
+    case 'peopleApps':
+      return demoPeopleApps()
     case 'listInvites':
       return []
     case 'getAccess':

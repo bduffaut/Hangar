@@ -13,6 +13,7 @@ import {
   USER_ROLES,
   DEFAULT_BUILD_TIMEOUT_MINUTES,
   DEFAULT_MEMORY_LIMIT_MB,
+  type Quota,
 } from '@hangar/shared'
 import { sql } from 'drizzle-orm'
 import {
@@ -75,6 +76,8 @@ export const users = pgTable('users', {
   githubLogin: text(),
   /** The home screen's widget layout, as the dashboard saved it. Null means the default. */
   dashboardLayout: jsonb(),
+  /** Its own quota (D64), set by an admin; null means the default for members. */
+  quota: jsonb().$type<Quota>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
@@ -105,6 +108,8 @@ export const accessLinks = pgTable(
     /** The role an invited account gets. */
     role: userRole().notNull().default('member'),
     label: text(),
+    /** The quota an invited account starts with (D64); null means the default for members. */
+    quota: jsonb().$type<Quota>(),
     createdBy: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -165,6 +170,11 @@ export const projects = pgTable(
     desiredState: desiredState().notNull().default('running'),
     /** Public addresses, like blog.example.com or example.com. Public entrypoint only. */
     hostnames: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Databases and caches attached to it (D63), run as its stack's services. */
+    addons: text()
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),

@@ -33,6 +33,8 @@ import {
   PASSWORD_MIN_LENGTH,
   USERNAME_PATTERN,
 } from './validation.ts'
+import { ADDON_KINDS } from './addons.ts'
+import { quotaShape } from './quotas.ts'
 
 const id = z.uuid()
 const timestamp = z.iso.datetime({ offset: true })
@@ -131,6 +133,8 @@ export const userView = z.object({
   username: z.string(),
   role: z.enum(USER_ROLES),
   projectCount: z.number().int(),
+  /** Its own quota (D64); null when the default for members applies (admins have none). */
+  quota: quotaShape.nullable(),
   createdAt: timestamp,
 })
 export type UserView = z.infer<typeof userView>
@@ -139,7 +143,52 @@ export const inviteInput = z.object({
   role: z.enum(USER_ROLES).default('member'),
   /** A note for the admin, like who the link is for. */
   label: z.string().trim().max(100, { error: 'Keep the note under 100 characters.' }).optional(),
+  /** The quota the account starts with (D64); the default for members when left out. */
+  quota: quotaShape.optional(),
 })
+
+/** A whole class at once (D64): one link per name, each starting with the same quota. */
+export const classInvitesInput = z.object({
+  names: z
+    .array(z.string().trim().min(1).max(100, { error: 'Keep each name under 100 characters.' }))
+    .min(1, { error: 'Add at least one name.' })
+    .max(100, { error: 'Invite at most 100 people at once.' }),
+  quota: quotaShape.optional(),
+})
+export const classInvites = z.array(
+  z.object({ name: z.string(), token: z.string(), expiresAt: timestamp }),
+)
+
+export const quotaUsage = z.object({
+  memoryMb: z.number().int(),
+  apps: z.number().int(),
+  storageBytes: z.number(),
+})
+/** An account's limits and what it uses now (D64). */
+export const quotaView = z.object({ limits: quotaShape, usage: quotaUsage })
+export type QuotaView = z.infer<typeof quotaView>
+export const userQuotaInput = z.object({ quota: quotaShape.nullable() })
+
+/** Everyone's apps on one page, for a teacher (D64): names and states, nothing inside them. */
+export const peopleAppsView = z.array(
+  z.object({
+    userId: id,
+    username: z.string(),
+    role: z.enum(USER_ROLES),
+    limits: quotaShape,
+    usage: quotaUsage,
+    apps: z.array(
+      z.object({
+        name: z.string(),
+        kind: z.enum(APP_KINDS),
+        catalogId: z.string().nullable(),
+        state: z.enum(['running', 'stopped', 'failed', 'deploying', 'new']),
+        memoryLimitMb: z.number().int(),
+      }),
+    ),
+  }),
+)
+export type PeopleAppsView = z.infer<typeof peopleAppsView>
 export const inviteView = z.object({
   id,
   role: z.enum(USER_ROLES),
@@ -492,6 +541,13 @@ export type CatalogVersionsView = z.infer<typeof catalogVersionsView>
 
 export const catalogParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,64}$/) })
 
+export const addonInput = z.object({ kind: z.enum(ADDON_KINDS) })
+export const addonParams = z.object({ id, kind: z.enum(ADDON_KINDS) })
+export const addonRemoveQuery = z.object({
+  /** `delete` also removes its data; by default it is kept, so adding it back reopens it. */
+  data: z.enum(['keep', 'delete']).default('keep'),
+})
+
 export const projectDeleteQuery = z.object({
   /** `delete` also removes the app's storage; by default it is kept for a reinstall. */
   data: z.enum(['keep', 'delete']).default('keep'),
@@ -626,6 +682,14 @@ export const addressView = z.object({
 })
 export type AddressView = z.infer<typeof addressView>
 
+/** What adding an add-on did (D63). */
+export const addonResult = z.object({
+  /** Env var names the project already had, kept instead of the add-on's values. */
+  kept: z.array(z.string()),
+  /** A new deploy started so the app picks up its new env vars. */
+  deploying: z.boolean(),
+})
+
 export const projectView = z.object({
   id,
   name: z.string(),
@@ -664,6 +728,8 @@ export const projectView = z.object({
   libraries: z.array(
     z.object({ libraryId: id, name: z.string(), mountPath: z.string(), readOnly: z.boolean() }),
   ),
+  /** Databases and caches attached to it (D63). */
+  addons: z.array(z.enum(ADDON_KINDS)),
   repoUrl: z.string(),
   branch: z.string(),
   rootDir: z.string(),

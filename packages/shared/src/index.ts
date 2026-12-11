@@ -1,4 +1,6 @@
+export * from './addons.ts'
 export * from './apps.ts'
+export * from './quotas.ts'
 export * from './constants.ts'
 export * from './enums.ts'
 export * from './failures.ts'
@@ -38,6 +40,8 @@ export type {
   MetricsSample,
   ProjectInsight,
   ProjectView,
+  PeopleAppsView,
+  QuotaView,
   ServiceView,
   Session,
   SettingsView,

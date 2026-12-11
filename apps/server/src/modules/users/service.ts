@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { LINK_TTL_MS, type UserRole } from '@hangar/shared'
+import { LINK_TTL_MS, type Quota, type UserRole } from '@hangar/shared'
+import { eq } from 'drizzle-orm'
 import type { Ctx } from '../../context.ts'
 import { users } from '../../db/schema.ts'
 import { notFound, UserError } from '../../errors.ts'
@@ -84,7 +85,7 @@ async function eraseUser(ctx: Ctx, id: string) {
 export async function createInvite(
   ctx: Ctx,
   adminId: string,
-  input: { role: UserRole; label?: string },
+  input: { role: UserRole; label?: string; quota?: Quota },
 ) {
   const { token, tokenHash, expiresAt } = newLink()
   await insertLink(ctx.db, {
@@ -92,10 +93,38 @@ export async function createInvite(
     tokenHash,
     role: input.role,
     label: input.label || null,
+    // Admins have no quota (D64), so only a member's link carries one.
+    quota: input.role === 'member' ? (input.quota ?? null) : null,
     createdBy: adminId,
     expiresAt,
   })
   return { token, expiresAt: expiresAt.toISOString() }
+}
+
+/** One member invite per name, for a class (D64). Each link works once, like any invite. */
+export async function createClassInvites(
+  ctx: Ctx,
+  adminId: string,
+  input: { names: string[]; quota?: Quota },
+) {
+  const names = [...new Set(input.names)]
+  const links = []
+  for (const name of names) {
+    const link = await createInvite(ctx, adminId, {
+      role: 'member',
+      label: name,
+      ...(input.quota ? { quota: input.quota } : {}),
+    })
+    links.push({ name, ...link })
+  }
+  return links
+}
+
+/** Sets an account's own quota, or null to use the default for members (D64). */
+export async function setUserQuota(ctx: Ctx, id: string, quota: Quota | null) {
+  if (!(await getUser(ctx.db, id))) throw notFound('Account')
+  await ctx.db.update(users).set({ quota }).where(eq(users.id, id))
+  return (await userViews(ctx)).find((user) => user.id === id)!
 }
 
 export async function createResetLink(ctx: Ctx, adminId: string, userId: string) {
@@ -172,7 +201,7 @@ export async function redeemLink(
       }
       const [created] = await tx
         .insert(users)
-        .values({ username: input.username, passwordHash, role: link.role })
+        .values({ username: input.username, passwordHash, role: link.role, quota: link.quota })
         .returning()
       return created ?? null
     })

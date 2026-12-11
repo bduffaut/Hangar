@@ -2,12 +2,14 @@ import { contract } from '@hangar/shared'
 import { clearSessionCookie, type Http, OK, route } from '../../http/server.ts'
 import {
   changeRole,
+  createClassInvites,
   createInvite,
   createResetLink,
   inviteViews,
   removeOwnAccount,
   removeUser,
   revokeInvite,
+  setUserQuota,
   userViews,
 } from './service.ts'
 
@@ -33,6 +35,10 @@ export function userRoutes(http: Http) {
 
   route(http, contract.listInvites, () => inviteViews(ctx))
   route(http, contract.createInvite, ({ auth, body }) => createInvite(ctx, auth.user.id, body))
+  route(http, contract.createClassInvites, ({ auth, body }) =>
+    createClassInvites(ctx, auth.user.id, body),
+  )
+  route(http, contract.setUserQuota, ({ params, body }) => setUserQuota(ctx, params.id, body.quota))
   route(http, contract.revokeInvite, async ({ params }) => {
     await revokeInvite(ctx, params.id)
     return OK

@@ -4,17 +4,21 @@
 // renders it unchanged.
 import {
   catalogApp,
+  findAddon,
   serviceImage,
   type AccountView,
+  type AddonKind,
   type AddressView,
   type DeploymentView,
   type FlightStats,
   type LibraryView,
   type LogLineView,
   type MetricsSample,
+  type PeopleAppsView,
   type ProjectInsight,
   type ProjectView,
   type ProjectVisitorsView,
+  type QuotaView,
   type Session,
   type SettingsView,
   type ServiceView,
@@ -65,6 +69,8 @@ interface Seed {
   catalogId?: string
   /** On the computer's own network (D54), as an admin can choose for Home Assistant. */
   hostNetwork?: boolean
+  /** Databases added beside the app (D63). */
+  addons?: AddonKind[]
 }
 
 const LIBRARY_ID = uuid(9, 1)
@@ -112,6 +118,7 @@ const SEEDS: Seed[] = [
     repo: 'you/recipes-api',
     hostnames: [`api.${DOMAIN}`],
     framework: 'Node.js',
+    addons: ['postgres'],
     commits: [
       'Cache search results for a minute',
       'Add pagination to /recipes',
@@ -307,6 +314,7 @@ function buildProjects(): ProjectRecord[] {
         hostnames: seed.hostnames,
         publicUrls: seed.hostnames.map((h) => `https://${h}`),
         addresses,
+        addons: seed.addons ?? [],
         createdAt: iso(createdAt),
       },
     }
@@ -321,10 +329,12 @@ const demoTemplate = (record: ProjectRecord) =>
 /** The parts of a sample app made of several (D44), all running. */
 export function demoServices(projectId: string): ServiceView[] {
   const record = projects.find((p) => p.view.id === projectId)
-  if (!record?.seed.image) return []
-  return (demoTemplate(record)?.services ?? []).map((service) => ({
+  if (!record) return []
+  const template = record.seed.image ? (demoTemplate(record)?.services ?? []) : []
+  const addons = (record.seed.addons ?? []).flatMap((kind) => findAddon(kind)?.service ?? [])
+  return [...template, ...addons].map((service) => ({
     name: service.name,
-    image: serviceImage(service, record.seed.image!),
+    image: serviceImage(service, record.seed.image ?? ''),
     state: 'running',
     memoryLimitMb: service.memoryLimitMb,
   }))
@@ -454,6 +464,7 @@ export const demoUsers = [
     username: 'you',
     role: 'admin' as const,
     projectCount: 4,
+    quota: null,
     createdAt: iso(now() - 30 * DAY),
   },
   {
@@ -461,6 +472,7 @@ export const demoUsers = [
     username: 'sam',
     role: 'member' as const,
     projectCount: 0,
+    quota: null,
     createdAt: iso(now() - 6 * DAY),
   },
 ]
@@ -928,4 +940,49 @@ export function demoInsight(projectId: string): ProjectInsight {
       lastReadyAt: ready.at(-1)?.finishedAt ?? null,
     },
   }
+}
+
+/** What your account uses of its limits (D64). The admin of the tour has none. */
+export function demoQuota(): QuotaView {
+  const memoryMb = projects
+    .filter((p) => p.view.desiredState === 'running')
+    .reduce((sum, p) => sum + p.view.memoryLimitMb, 0)
+  return {
+    limits: { memoryMb: null, apps: null, storageGb: null },
+    usage: { memoryMb, apps: projects.length, storageBytes: 18.4 * 1024 ** 3 },
+  }
+}
+
+/** Everyone's apps, as a teacher sees them (D64). */
+export function demoPeopleApps(): PeopleAppsView {
+  const state = (p: ProjectRecord) =>
+    p.view.desiredState === 'stopped'
+      ? ('stopped' as const)
+      : p.deployments.at(-1)?.status === 'failed'
+        ? ('failed' as const)
+        : ('running' as const)
+  return [
+    {
+      userId: demoUsers[0]!.id,
+      username: 'you',
+      role: 'admin',
+      limits: { memoryMb: null, apps: null, storageGb: null },
+      usage: demoQuota().usage,
+      apps: projects.map((p) => ({
+        name: p.view.name,
+        kind: p.view.kind,
+        catalogId: p.view.catalogId,
+        state: state(p),
+        memoryLimitMb: p.view.memoryLimitMb,
+      })),
+    },
+    {
+      userId: demoUsers[1]!.id,
+      username: 'sam',
+      role: 'member',
+      limits: { memoryMb: 4096, apps: 10, storageGb: 50 },
+      usage: { memoryMb: 0, apps: 0, storageBytes: 0 },
+      apps: [],
+    },
+  ]
 }

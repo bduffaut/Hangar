@@ -1,4 +1,4 @@
-import type { LinkKind, UserRole } from '@hangar/shared'
+import type { LinkKind, Quota, UserRole } from '@hangar/shared'
 import { and, asc, count, eq, gt, lt, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client.ts'
 import { accessLinks, projects, users } from '../../db/schema.ts'
@@ -13,6 +13,7 @@ export async function listUsersWithCounts(db: Db) {
       id: users.id,
       username: users.username,
       role: users.role,
+      quota: users.quota,
       createdAt: users.createdAt,
       projectCount: count(projects.id),
     })
@@ -57,6 +58,7 @@ export async function insertLink(
     role?: UserRole
     userId?: string
     label?: string | null
+    quota?: Quota | null
     createdBy: string
     expiresAt: Date
   },

@@ -1,6 +1,7 @@
 import type { Ctx } from './context.ts'
 import { createHttpServer } from './http/server.ts'
 import { addSecurityHeaders, serveDashboard } from './http/web.ts'
+import { addonRoutes } from './modules/addons/routes.ts'
 import { authRoutes } from './modules/auth/routes.ts'
 import { deploymentRoutes } from './modules/deployments/routes.ts'
 import { envVarRoutes } from './modules/env-vars/routes.ts'
@@ -8,6 +9,7 @@ import { githubRoutes } from './modules/github/routes.ts'
 import { insightRoutes } from './modules/insight/routes.ts'
 import { metricsRoutes } from './modules/metrics/routes.ts'
 import { projectRoutes } from './modules/projects/routes.ts'
+import { quotaRoutes } from './modules/quotas/routes.ts'
 import { settingsRoutes } from './modules/settings/routes.ts'
 import { storageRoutes } from './modules/storage/routes.ts'
 import { systemRoutes } from './modules/system/routes.ts'
@@ -29,6 +31,8 @@ export function buildApp(ctx: Ctx) {
     projectRoutes(scoped)
     deploymentRoutes(scoped)
     envVarRoutes(scoped)
+    addonRoutes(scoped)
+    quotaRoutes(scoped)
     storageRoutes(scoped)
     visitorRoutes(scoped)
     insightRoutes(scoped)

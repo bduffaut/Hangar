@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import {
+  findAddon,
   type CatalogService,
   CONTAINER_STOP_GRACE_SECONDS,
   serviceEnv,
@@ -26,10 +27,17 @@ const POLL_MS = 1_000
 
 export class StackError extends Error {}
 
-/** The services of an app's template, in start order; none for apps that are not stacks. */
+/**
+ * The services of an app's template, in start order, then its add-ons (D63); none for an app
+ * that is neither a stack nor has add-ons.
+ */
 export function stackServices(ctx: Ctx, project: Project): CatalogService[] {
-  if (project.kind !== 'image' || !project.catalogId || !project.image) return []
-  return findTemplate(ctx, project.catalogId)?.services ?? []
+  const template =
+    project.kind === 'image' && project.catalogId && project.image
+      ? (findTemplate(ctx, project.catalogId)?.services ?? [])
+      : []
+  const addons = (project.addons ?? []).flatMap((kind) => findAddon(kind)?.service ?? [])
+  return [...template, ...addons]
 }
 
 /** Pulls the services' images that are not on the computer yet (part of a deploy's pull step). */
@@ -40,7 +48,7 @@ export async function pullStackImages(
   signal: AbortSignal,
 ): Promise<void> {
   for (const service of stackServices(ctx, project)) {
-    const image = serviceImage(service, project.image!)
+    const image = serviceImage(service, project.image ?? '')
     if (await ctx.docker.imageExists(image)) continue
     onLine(`Pulling ${image} for ${service.name}`)
     await ctx.docker.pullImage(image, onLine, signal)
@@ -65,7 +73,7 @@ export async function ensureStack(
   const appEnv = await getEnv(ctx, project.id)
   for (const service of services) {
     const name = serviceContainerName(project.name, service.name)
-    const image = serviceImage(service, project.image!)
+    const image = serviceImage(service, project.image ?? '')
     const env = serviceEnv(service, appEnv)
     const mounts = await resolveMounts(ctx, project, service.name)
     const specHash = createHash('sha256')
@@ -149,7 +157,7 @@ export async function stackStatus(ctx: Ctx, project: Project): Promise<ServiceVi
       const state = await ctx.docker.serviceState(serviceContainerName(project.name, service.name))
       return {
         name: service.name,
-        image: serviceImage(service, project.image!),
+        image: serviceImage(service, project.image ?? ''),
         memoryLimitMb: service.memoryLimitMb,
         state: !state
           ? ('missing' as const)

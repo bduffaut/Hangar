@@ -21,6 +21,9 @@ import {
   isValidImageRef,
   isPublicRepoHost,
   isValidRepoUrl,
+  DEFAULT_MEMORY_LIMIT_MB,
+  type AddonKind,
+  findAddon,
   MAX_PROJECTS_PER_MEMBER,
   normalizeRootDir,
   type PublicHostnameProblem,
@@ -50,6 +53,7 @@ import {
 } from '../https/service.ts'
 import { removeStack, stackServices } from '../../worker/stack.ts'
 import { findTemplate } from '../catalog/templates.ts'
+import { checkQuota } from '../quotas/service.ts'
 import {
   listDeploymentsById,
   listLatestDeployments,
@@ -248,6 +252,10 @@ export async function createProject(
   ) {
     throw new ProjectError(`An account can have at most ${MAX_PROJECTS_PER_MEMBER} projects.`)
   }
+  await checkQuota(ctx, owner.id, {
+    addApps: 1,
+    addMemoryMb: input.memoryLimitMb ?? DEFAULT_MEMORY_LIMIT_MB,
+  })
   if (!isAllowedRepoUrl(ctx, repoUrl, owner.role)) {
     throw new ProjectError(
       "Enter the repository's HTTPS address, like https://github.com/you/app.",
@@ -357,6 +365,12 @@ export async function installCatalogApp(
       'Ask an admin to install it for you.',
     )
   }
+  await checkQuota(ctx, owner.id, {
+    addApps: 1,
+    addMemoryMb:
+      (input.memoryLimitMb ?? template.memoryLimitMb) +
+      (template.services ?? []).reduce((sum, service) => sum + service.memoryLimitMb, 0),
+  })
   // Required answers (D52), such as a licence: every one must be accepted, by this request.
   const accepted = new Set(input.accepted ?? [])
   const unanswered = (template.questions ?? []).find((q) => !accepted.has(q.env))
@@ -593,6 +607,11 @@ export async function updateProjectSettings(
     await checkDevice(ctx, device)
   }
   const clean = cleanSettings(settings)
+  if (clean.memoryLimitMb !== undefined && clean.memoryLimitMb > project.memoryLimitMb) {
+    await checkQuota(ctx, project.ownerId, {
+      addMemoryMb: clean.memoryLimitMb - project.memoryLimitMb,
+    })
+  }
   if (clean.hostnames?.length && !project.web) throw new ProjectError(NOT_WEB_PROBLEM)
   if (clean.hostnames) await checkHostnames(ctx, role, project.id, clean.hostnames)
   if (project.kind === 'image') {
@@ -857,6 +876,7 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
           mountPath: l.mountPath,
           readOnly: !(l.writable && l.libraryWritable),
         })),
+      addons: p.addons.filter((kind): kind is AddonKind => findAddon(kind) !== null),
       repoUrl: p.repoUrl,
       branch: p.branch,
       rootDir: p.rootDir,
