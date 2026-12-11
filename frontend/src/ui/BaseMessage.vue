@@ -16,12 +16,11 @@ defineProps<{ tone?: 'info' | 'success' | 'warn' | 'error' }>()
 </template>
 
 <style scoped>
-/* A note in the margin: body-size ink text, its tone shown by a rule on the left. */
+/* A note in the margin: body-size ink text on a faint wash of its tone, edged in the same tone. */
 .hg-message {
   --tone: var(--hg-link);
   background: color-mix(in srgb, var(--tone) 9%, transparent);
-  border: 0;
-  border-left: 3px solid var(--tone);
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
   border-radius: var(--hg-radius-sm);
   outline: 0;
   box-shadow: none;

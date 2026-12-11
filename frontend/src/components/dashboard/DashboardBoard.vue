@@ -143,17 +143,12 @@ defineExpose({
   color: var(--hg-ink);
   background: var(--hg-panel);
   border: 1px solid var(--hg-line);
-  border-left: 3px solid var(--hg-accent);
   border-radius: var(--hg-radius-md);
   cursor: grab;
-  transition:
-    transform var(--hg-motion-fast) var(--hg-motion-easing),
-    border-color var(--hg-motion-fast) var(--hg-motion-easing);
+  transition: border-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-board-add-item:hover {
-  transform: translateX(2px);
-  border-color: var(--hg-ink-muted);
-  border-left-color: var(--hg-accent);
+  border-color: color-mix(in srgb, var(--hg-accent) 60%, var(--hg-line));
 }
 .hg-board-add-item strong {
   font-size: var(--hg-size-sm);

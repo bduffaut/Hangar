@@ -670,7 +670,6 @@ const saveTunnel = (token: string | null) =>
   gap: var(--hg-space-2);
   padding: var(--hg-space-3);
   border: 1px solid var(--hg-line);
-  border-left: 3px solid var(--hg-accent);
   border-radius: var(--hg-radius-md);
 }
 .hg-domain-head {

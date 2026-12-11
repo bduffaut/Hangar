@@ -103,7 +103,7 @@ async function update() {
   padding: var(--hg-space-3) var(--hg-space-4);
   margin-bottom: var(--hg-space-5);
   border: 1px solid color-mix(in srgb, var(--hg-status-building) 40%, var(--hg-line));
-  border-left: 2px solid var(--hg-status-building);
+  border-radius: var(--hg-radius-md);
   background: var(--hg-panel);
 }
 .hg-update-text {

@@ -748,7 +748,7 @@ export const errorCopy = {
   port: 'Enter a port from 1 to 65535, or leave it empty.',
   memory: 'Enter a whole number of megabytes from 64 to 65536.',
   network: 'Hangar did not respond. Check that the server is running and reachable.',
-  unexpected: 'Something went wrong. Try again.',
+  unexpected: 'Hangar could not do that just now. Try again in a moment.',
 } as const
 
 /** The public site's front page (hangar.benduffaut.com). */

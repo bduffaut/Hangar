@@ -351,7 +351,6 @@ const context = computed(() => {
   gap: var(--hg-space-3);
   padding: var(--hg-space-4) var(--hg-space-5);
   margin-bottom: var(--hg-space-5);
-  border-left: 2px solid var(--hg-accent);
 }
 .hg-first-steps-head {
   display: flex;

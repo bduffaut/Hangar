@@ -110,7 +110,12 @@ const iconOf = (href: string | null, id: string) =>
             <span v-else>{{ tile.label.charAt(0).toUpperCase() }}</span>
           </span>
           <span class="hg-launcher-name">{{ tile.label }}</span>
-          <span class="hg-launcher-dot" role="img" :aria-label="copy.lights[tile.light]" />
+          <span
+            v-if="tile.light !== 'live'"
+            class="hg-launcher-dot"
+            role="img"
+            :aria-label="copy.lights[tile.light]"
+          />
         </component>
       </li>
     </ul>
@@ -134,7 +139,11 @@ const iconOf = (href: string | null, id: string) =>
   grid-template-columns: repeat(auto-fill, minmax(min(6.75rem, 30%), 1fr));
   gap: var(--hg-space-3);
 }
-/* Each tile is a small pane of glass; its status light sits in the corner like an annunciator. */
+/*
+ * Each tile is a small solid pane. A light in the corner shows only when the app is not simply
+ * running (starting, failed, stopped), so a row of healthy apps reads quiet. No blur: a dozen
+ * blurred panes over the moving chart cost every frame.
+ */
 .hg-launcher-tile {
   --light: var(--hg-status-cancelled);
   position: relative;
@@ -145,9 +154,7 @@ const iconOf = (href: string | null, id: string) =>
   padding: var(--hg-space-4) var(--hg-space-2) var(--hg-space-3);
   border: 1px solid var(--hg-glass-edge);
   border-radius: var(--hg-radius-md);
-  background: var(--hg-glass);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--hg-panel) 92%, transparent);
   color: var(--hg-ink);
   text-decoration: none;
   /* Also a button, for apps whose tile copies an address. */
@@ -203,9 +210,6 @@ const iconOf = (href: string | null, id: string) =>
   height: 0.5rem;
   border-radius: 50%;
   background: var(--light);
-}
-.is-live .hg-launcher-dot {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--light) 22%, transparent);
 }
 .is-live {
   --light: var(--hg-status-ready);
