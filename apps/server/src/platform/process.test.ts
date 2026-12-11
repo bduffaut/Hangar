@@ -57,4 +57,14 @@ describe('run', () => {
     setTimeout(() => controller.abort('stop'), 50)
     await expect(pending).rejects.toBe('stop')
   })
+
+  it('stops what the command started too, so an abort does not wait on it', async () => {
+    const controller = new AbortController()
+    const started = Date.now()
+    // The shell waits for `sleep`, which holds the output open, as the buildx plugin does.
+    const pending = run('sh', ['-c', 'sleep 30; true'], { signal: controller.signal })
+    setTimeout(() => controller.abort('stop'), 100)
+    await expect(pending).rejects.toBe('stop')
+    expect(Date.now() - started).toBeLessThan(5_000)
+  })
 })

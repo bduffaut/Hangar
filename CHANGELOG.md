@@ -100,6 +100,10 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 - **Big video uploads no longer stop halfway (D58).** The proxy gave up on any upload that took
   more than a minute, so Immich's phone backup failed on large videos. It now waits up to an hour.
 
+- **Cancelling a build stops it at once.** A build that reused steps from one a restart had cut
+  short could not be cancelled until that earlier build finished, and other deploys waited
+  behind it.
+
 ## [0.4.0] - 2026-12-01
 
 Hangar is now also a home server dashboard: install ready-made apps from a catalog, keep their data
