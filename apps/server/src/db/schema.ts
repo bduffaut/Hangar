@@ -194,6 +194,11 @@ export const projects = pgTable(
       .default(sql`'{}'::text[]`),
     /** The services of an app imported from a compose file (D67), run as its stack (D44). */
     services: jsonb().$type<CatalogService[]>(),
+    /** Make a preview app for each pull request from a branch of its repository (D73). */
+    previews: boolean().notNull().default(false),
+    /** A preview (D73): the app it previews and its pull request's number. Removed with it. */
+    previewOf: uuid().references((): AnyPgColumn => projects.id, { onDelete: 'cascade' }),
+    previewNumber: integer(),
     nextDeploymentNumber: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

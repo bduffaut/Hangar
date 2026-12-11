@@ -295,6 +295,8 @@ function buildProjects(): ProjectRecord[] {
         httpsPort: template?.privateHttps ? 8401 : null,
         httpsUrl: template?.privateHttps ? 'https://hangar.tail1234.ts.net:8401' : null,
         httpsProblem: null,
+        previews: index === 1,
+        preview: null,
         // Public sites are counted by the sample Umami (D59).
         trackVisitors: true,
         visitorsTracked: seed.hostnames.length > 0,

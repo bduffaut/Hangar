@@ -41,6 +41,7 @@ import HgPanel from '../HgPanel.vue'
 import DeviceEditor from './DeviceEditor.vue'
 import HttpsEditor from './HttpsEditor.vue'
 import VisitorsSwitch from './VisitorsSwitch.vue'
+import PreviewsSwitch from './PreviewsSwitch.vue'
 import DatabasesEditor from './DatabasesEditor.vue'
 import StorageEditor from './StorageEditor.vue'
 import AppBackups from './AppBackups.vue'
@@ -467,7 +468,7 @@ function goTo(id: string) {
         <HgPanel
           v-if="webhook"
           title="GitHub webhook"
-          description="Add this in the repository's Settings, under Webhooks, with content type application/json and the push event."
+          description="Add this in the repository's Settings, under Webhooks, with content type application/json and the push and pull request events."
         >
           <BaseMessage v-if="!webhook.url" tone="info">
             Webhooks need public access. Set a public domain in Settings first. Until then, Hangar
@@ -484,6 +485,7 @@ function goTo(id: string) {
             </div>
           </div>
         </HgPanel>
+        <PreviewsSwitch :project="project" />
       </section>
       <section id="ps-move" class="hg-settings-section" data-section="Move">
         <AppMove :project="project" />

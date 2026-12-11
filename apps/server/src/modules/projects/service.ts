@@ -121,6 +121,8 @@ export type ProjectPatch = ProjectSettings &
     privateHttps?: boolean
     /** Count visits to its public addresses (D59). */
     trackVisitors?: boolean
+    /** A preview app for each pull request (D73). */
+    previews?: boolean
   }
 
 const IMAGE_PROBLEM =
@@ -617,7 +619,20 @@ export async function updateProjectSettings(
   project: Project,
   patch: ProjectPatch,
 ): Promise<Project> {
-  const { volumes, libraries, gpu, image, device, privateHttps, trackVisitors, ...settings } = patch
+  const {
+    volumes,
+    libraries,
+    gpu,
+    image,
+    device,
+    privateHttps,
+    trackVisitors,
+    previews,
+    ...settings
+  } = patch
+  if (previews && (project.kind !== 'source' || project.previewOf)) {
+    throw new ProjectError('Only an app built from its repository can have previews.')
+  }
   // Another USB stick (D55), for an app whose template needs one: an admin's to give.
   const deviceTemplate = project.catalogId ? findTemplate(ctx, project.catalogId)?.device : null
   if (device !== undefined) {
@@ -686,6 +701,7 @@ export async function updateProjectSettings(
     ...clean,
     ...(image !== undefined ? { image } : {}),
     ...(trackVisitors !== undefined ? { trackVisitors } : {}),
+    ...(previews !== undefined ? { previews } : {}),
     ...(storage.gpu !== undefined ? { gpu: storage.gpu } : {}),
   }
   // A change of storage or device alone leaves nothing to set on the project itself.
@@ -735,6 +751,10 @@ export async function deleteProject(
   project: Project,
   data: 'keep' | 'delete' = 'keep',
 ): Promise<void> {
+  // Its previews (D73) go first, with their containers; the database would drop only their rows.
+  for (const preview of (await listProjects(ctx.db)).filter((p) => p.previewOf === project.id)) {
+    await deleteProject(ctx, preview, 'delete')
+  }
   // A running build would otherwise finish and leave an image behind (cleanup removes images of
   // deleted projects later, but cancelling stops the work now).
   await cancelAllActive(ctx, project)
@@ -857,6 +877,13 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
   const devices = await listAppDevices(ctx.db, ids)
   const httpsStatus = await readHttpsStatus(ctx)
   const host = ports.length ? await portHost(ctx) : { ip: null, name: null }
+  // The apps previews belong to (D73), for their names; usually already in `projects`.
+  const parents = new Map(projects.map((p) => [p.id, p.name]))
+  for (const p of projects) {
+    if (p.previewOf && !parents.has(p.previewOf)) {
+      parents.set(p.previewOf, (await getProject(ctx.db, p.previewOf))?.name ?? '')
+    }
+  }
   return projects.map((p) => {
     const latestRow = latest.find((d) => d.projectId === p.id)
     const currentRow = current.find((d) => d.id === p.currentDeploymentId)
@@ -898,6 +925,11 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
           readOnly: !(l.writable && l.libraryWritable),
         })),
       addons: p.addons.filter((kind): kind is AddonKind => findAddon(kind) !== null),
+      previews: p.previews,
+      preview:
+        p.previewOf && p.previewNumber !== null
+          ? { of: p.previewOf, ofName: parents.get(p.previewOf) ?? '', number: p.previewNumber }
+          : null,
       repoUrl: p.repoUrl,
       branch: p.branch,
       rootDir: p.rootDir,

@@ -345,7 +345,8 @@ export function createGithub() {
         body: JSON.stringify({
           name: 'web',
           active: true,
-          events: ['push'],
+          // Pull requests too, for preview deploys (D73) once the owner turns them on.
+          events: ['push', 'pull_request'],
           config: { url, secret, content_type: 'json', insecure_ssl: '0' },
         }),
       })

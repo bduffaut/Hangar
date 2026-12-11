@@ -477,6 +477,8 @@ export const projectPatch = projectInput
     privateHttps: z.boolean().optional(),
     /** Count visits to its public addresses with the computer's Umami (D59). */
     trackVisitors: z.boolean().optional(),
+    /** A preview app for each pull request from a branch of its repository (D73). */
+    previews: z.boolean().optional(),
     ...appStorage,
   })
   .partial()
@@ -762,6 +764,10 @@ export const projectView = z.object({
   ),
   /** Databases and caches attached to it (D63). */
   addons: z.array(z.enum(ADDON_KINDS)),
+  /** Whether each pull request gets a preview app (D73). */
+  previews: z.boolean(),
+  /** For a preview: the app it previews and its pull request's number. */
+  preview: z.object({ of: id, ofName: z.string(), number: z.number().int() }).nullable(),
   repoUrl: z.string(),
   branch: z.string(),
   rootDir: z.string(),
