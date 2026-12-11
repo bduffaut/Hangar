@@ -55,6 +55,16 @@ export function createHarness() {
     HANGAR_TRAEFIK_API_URL: 'http://127.0.0.1:8082',
   })
   const { ctx, close } = createContext(config, createLogger({ ...config, logLevel: 'warn' }))
+  // Service calls made here (moving an app creates its project) ask git from this machine, but a
+  // fixture repository's address is the one hangar-core sees.
+  const hostUrl = (url: string) =>
+    url.replace(`file://${CONTAINER_REPO_ROOT}/`, `file://${REPO_ROOT}/`)
+  const { headOf, defaultBranch } = ctx.git
+  ctx.git = {
+    ...ctx.git,
+    headOf: (url, ...rest) => headOf(hostUrl(url), ...rest),
+    defaultBranch: (url, ...rest) => defaultBranch(hostUrl(url), ...rest),
+  }
   const runId = Date.now().toString(36).slice(-5)
   const projects: Project[] = []
   let ownerId: string | null = null

@@ -56,6 +56,7 @@ const config = loadConfig({
   HANGAR_LAN_IP: '127.0.0.1',
   // Routing for this throwaway instance goes nowhere near the dev stack's Traefik.
   HANGAR_TRAEFIK_DYNAMIC_DIR: mkdtempSync(path.join(tmpdir(), 'hangar-api-test-')),
+  HANGAR_STATE_DIR: mkdtempSync(path.join(tmpdir(), 'hangar-api-state-')),
   HANGAR_MIGRATIONS_DIR: path.join(REPO_ROOT, 'apps/server/drizzle'),
   LOG_LEVEL: 'warn',
 })
@@ -697,7 +698,8 @@ describe('accounts', () => {
     })
     adminDeployment = deployment.id
 
-    const body = { hostnames: [], vars: {}, name: 'x', token: 'x' }
+    // Valid for every body here, so each answer is about ownership and not the body's shape.
+    const body = { hostnames: [], vars: {}, name: 'x', token: 'x'.repeat(20) }
     const scoped = [
       ...Object.values(contract).filter((e) => e.access === 'session' && e.path.includes(':id')),
       { method: 'GET', path: streams.runtimeLogs },
