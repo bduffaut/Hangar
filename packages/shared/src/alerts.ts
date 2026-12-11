@@ -12,11 +12,16 @@ export const ALERT_KINDS = [
   'app_recovered',
   'disk_nearly_full',
   'temperature_high',
+  'backup_failed',
 ] as const
 export type AlertKind = (typeof ALERT_KINDS)[number]
 
 /** Alerts about the whole computer, sent to admins only. */
-export const COMPUTER_ALERT_KINDS: readonly AlertKind[] = ['disk_nearly_full', 'temperature_high']
+export const COMPUTER_ALERT_KINDS: readonly AlertKind[] = [
+  'disk_nearly_full',
+  'temperature_high',
+  'backup_failed',
+]
 
 /** Where alerts can go besides the dashboard. */
 export const ALERT_CHANNEL_KINDS = ['ntfy', 'discord', 'slack', 'webhook'] as const

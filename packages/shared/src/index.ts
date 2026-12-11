@@ -1,6 +1,7 @@
 export * from './addons.ts'
 export * from './alerts.ts'
 export * from './apps.ts'
+export * from './backups.ts'
 export * from './quotas.ts'
 export * from './constants.ts'
 export * from './enums.ts'

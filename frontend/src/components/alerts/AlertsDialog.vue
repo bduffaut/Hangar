@@ -26,6 +26,7 @@ const look: Record<AlertKind, { icon: IconName; tone: 'bad' | 'warn' | 'good' }>
   app_recovered: { icon: 'check', tone: 'good' },
   disk_nearly_full: { icon: 'database', tone: 'warn' },
   temperature_high: { icon: 'server', tone: 'warn' },
+  backup_failed: { icon: 'cloud', tone: 'bad' },
 }
 </script>
 

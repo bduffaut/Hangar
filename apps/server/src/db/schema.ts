@@ -19,6 +19,8 @@ import {
   DEFAULT_MEMORY_LIMIT_MB,
   type Quota,
   type CatalogService,
+  BACKUP_RUN_KINDS,
+  BACKUP_RUN_STATUSES,
 } from '@hangar/shared'
 import { sql } from 'drizzle-orm'
 import {
@@ -66,6 +68,8 @@ export const portProtocol = pgEnum('port_protocol', PORT_PROTOCOLS)
 export const runStatus = pgEnum('run_status', RUN_STATUSES)
 export const runTrigger = pgEnum('run_trigger', RUN_TRIGGERS)
 export const alertKind = pgEnum('alert_kind', ALERT_KINDS)
+export const backupRunKind = pgEnum('backup_run_kind', BACKUP_RUN_KINDS)
+export const backupRunStatus = pgEnum('backup_run_status', BACKUP_RUN_STATUSES)
 
 export const users = pgTable('users', {
   id: id(),
@@ -495,4 +499,50 @@ export const alerts = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.userId, t.createdAt), index().on(t.userId, t.dedupeKey)],
+)
+
+/** Each backup, check of the backups, and restore (D68), kept for the dashboard. */
+export const backupRuns = pgTable(
+  'backup_runs',
+  {
+    id: id(),
+    kind: backupRunKind().notNull(),
+    status: backupRunStatus().notNull().default('running'),
+    /** The app a restore was for; restores of a deleted app keep their row. */
+    projectId: uuid().references(() => projects.id, { onDelete: 'set null' }),
+    /** The backup a restore went back to. */
+    fromRunId: uuid(),
+    bytesAdded: bigint({ mode: 'number' }),
+    bytesTotal: bigint({ mode: 'number' }),
+    error: text(),
+    startedAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.kind, t.startedAt)],
+)
+
+/**
+ * One volume copied by one backup: a restic snapshot. A restore puts every snapshot of one run
+ * back. Rows go when restic forgets their snapshot.
+ */
+export const backupSnapshots = pgTable(
+  'backup_snapshots',
+  {
+    id: id(),
+    runId: uuid()
+      .notNull()
+      .references(() => backupRuns.id, { onDelete: 'cascade' }),
+    /** Null for Hangar's own database. */
+    projectId: uuid().references(() => projects.id, { onDelete: 'cascade' }),
+    /** The app volume's name, or `database` for Hangar's own. */
+    name: text().notNull(),
+    /** The stack service the volume belongs to (D44), or null for the app's own. */
+    service: text(),
+    /** The path inside the snapshot, where a restore puts it back. */
+    path: text().notNull(),
+    snapshotId: text().notNull(),
+    bytes: bigint({ mode: 'number' }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.projectId, t.createdAt), index().on(t.runId)],
 )

@@ -23,6 +23,7 @@ import {
 } from '../modules/alerts/service.ts'
 import { pruneAlerts } from '../modules/alerts/repo.ts'
 import { executeRun, pruneRuns, recoverRuns, startDueJobs } from './runs.ts'
+import { executeBackupRun, startDueBackup } from '../modules/backups/service.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
 const RUN_CONCURRENCY = 3
@@ -150,7 +151,13 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   await ctx.queue.work('cron', async () => {
     await startDueJobs(ctx)
     await sendHeldAlerts(ctx)
+    await startDueBackup(ctx).catch((error: unknown) =>
+      ctx.log.warn({ err: error }, 'Could not start the nightly backup'),
+    )
   })
+  // Backups (D68): one at a time (the default concurrency), so restic never meets itself.
+  const backupStop = new AbortController()
+  await ctx.queue.work('backup', ({ runId }) => executeBackupRun(ctx, runId, backupStop.signal))
   await ctx.queue.schedule('cron', '* * * * *')
   await ctx.queue.schedule('gc', '17 * * * *')
   await ctx.queue.schedule('visitors', '* * * * *')
@@ -165,6 +172,7 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
       const inFlight = [...running.values()]
       for (const { controller } of inFlight) controller.abort(ABORT_SHUTDOWN)
       for (const controller of runs.values()) controller.abort('shutdown')
+      backupStop.abort('shutdown')
       const timeout = new Promise((resolve) => setTimeout(resolve, SHUTDOWN_WAIT_MS))
       await Promise.race([Promise.allSettled(inFlight.map((job) => job.done)), timeout])
     },

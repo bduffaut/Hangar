@@ -1,6 +1,7 @@
 // Every JSON endpoint of the API in one place. The server registers its routes from this table and
 // the dashboard derives its typed client from it, so the two cannot drift apart.
 import { z } from 'zod'
+import * as b from './backups.ts'
 import * as s from './schemas.ts'
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -660,6 +661,48 @@ export const contract = {
     path: '/api/system/info',
     access: 'admin',
     response: s.systemInfo,
+  }),
+  // Backups (D68): the computer's, set up by an admin; each app's own, restored by its owner.
+  getBackups: endpoint({
+    method: 'GET',
+    path: '/api/system/backups',
+    access: 'admin',
+    response: b.backupsView,
+  }),
+  updateBackups: endpoint({
+    method: 'PUT',
+    path: '/api/system/backups',
+    access: 'admin',
+    body: b.backupSettingsInput,
+    response: b.backupsView,
+  }),
+  runBackup: endpoint({
+    method: 'POST',
+    path: '/api/system/backups/run',
+    access: 'admin',
+    response: s.ok,
+  }),
+  /** The repository's password, to read the backups from anywhere else. */
+  revealBackupPassword: endpoint({
+    method: 'POST',
+    path: '/api/system/backups/password',
+    access: 'admin',
+    response: z.object({ password: z.string(), repository: z.string() }),
+  }),
+  appBackups: endpoint({
+    method: 'GET',
+    path: '/api/projects/:id/backups',
+    access: 'session',
+    params: s.idParams,
+    response: b.appBackupsView,
+  }),
+  restoreApp: endpoint({
+    method: 'POST',
+    path: '/api/projects/:id/backups/restore',
+    access: 'session',
+    params: s.idParams,
+    body: b.restoreInput,
+    response: s.ok,
   }),
   storageOverview: endpoint({
     method: 'GET',

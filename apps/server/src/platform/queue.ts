@@ -21,6 +21,8 @@ export interface JobMap {
   cron: Record<string, never>
   /** Sends one alert to its person's channels (D66). */
   alert: { alertId: string }
+  /** One backup, check of the backups, or restore (D68), one at a time. */
+  backup: { runId: string }
 }
 
 export type JobName = keyof JobMap
@@ -40,6 +42,8 @@ const QUEUE_OPTIONS: Record<JobName, { expireInSeconds: number }> = {
   run: { expireInSeconds: 24 * 3600 + 600 },
   cron: { expireInSeconds: 120 },
   alert: { expireInSeconds: 120 },
+  // A first backup of a lot of photos can take hours.
+  backup: { expireInSeconds: 23 * 3600 },
 }
 
 export function createQueue(options: { connectionString: string; log: Logger }) {

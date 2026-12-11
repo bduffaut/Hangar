@@ -290,3 +290,22 @@ export async function checkComputer(ctx: Ctx): Promise<void> {
     })
   }
 }
+
+/** Tells admins a backup or a check of the backups failed (D68). Once a day at most. */
+export async function alertBackupFailed(
+  ctx: Ctx,
+  kind: 'backup' | 'check',
+  error: string,
+): Promise<void> {
+  await raise(ctx, {
+    userIds: await repo.adminIds(ctx.db),
+    kind: 'backup_failed',
+    title:
+      kind === 'check'
+        ? 'The monthly check of your backups failed'
+        : 'Last night’s backup did not finish',
+    body: `${error} Settings → Backups has the details.`,
+    dedupeKey: `backup:${kind}`,
+    repeatAfterMinutes: 20 * 60,
+  })
+}

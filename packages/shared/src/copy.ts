@@ -1201,6 +1201,7 @@ export const alertsCopy = {
     app_recovered: 'An app is back up',
     disk_nearly_full: 'The disk is nearly full',
     temperature_high: 'The computer is running hot',
+    backup_failed: 'A backup did not finish',
   },
   adminOnly: 'Admins only',
   settingsTitle: 'Where alerts go',

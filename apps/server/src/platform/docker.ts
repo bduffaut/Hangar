@@ -77,6 +77,19 @@ export interface AppContainerSpec {
 }
 
 /** A job's run (D65): a fresh container of the app's live image that runs one command, then goes. */
+/** A short-lived backup helper (D68). */
+export interface HelperSpec {
+  name: string
+  image: string
+  command: string
+  env: Record<string, string>
+  mounts: { type: 'volume' | 'bind'; source: string; target: string; readOnly: boolean }[]
+  /** None when null. */
+  network: string | null
+  memoryMb?: number
+}
+const HELPER_OUTPUT_MAX = 256 * 1024
+
 export interface RunContainerSpec {
   name: string
   image: string
@@ -600,6 +613,96 @@ export function createDocker(docker = new Dockerode()) {
         }
       } finally {
         await container.remove({ force: true, v: true }).catch(() => {})
+      }
+    },
+
+    /**
+     * Runs a backup helper (D68) to the end and returns its exit code and the last of its output.
+     * It has no capabilities but reading every file, and no network unless given one.
+     */
+    async runHelper(
+      spec: HelperSpec,
+      signal?: AbortSignal,
+    ): Promise<{ exitCode: number; output: string }> {
+      const leftover = await inspectContainer(spec.name)
+      if (leftover) await docker.getContainer(leftover.Id).remove({ force: true, v: true })
+      await api.ensureImage(spec.image)
+      const container = await docker.createContainer({
+        name: spec.name,
+        Image: spec.image,
+        Entrypoint: ['sh', '-c'],
+        Cmd: [spec.command],
+        User: '0:0',
+        Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
+        Labels: { [LABELS.managed]: 'true', [LABELS.kind]: 'backup' },
+        HostConfig: {
+          Mounts: spec.mounts.map((m) => ({
+            Type: m.type,
+            Source: m.source,
+            Target: m.target,
+            ReadOnly: m.readOnly,
+          })),
+          NetworkMode: spec.network ?? 'none',
+          // Reading (and, for a restore, writing) any file, whoever owns it; nothing more.
+          CapDrop: ['ALL'],
+          CapAdd: ['DAC_OVERRIDE', 'DAC_READ_SEARCH', 'CHOWN', 'FOWNER', 'FSETID'],
+          SecurityOpt: ['no-new-privileges'],
+          Memory: (spec.memoryMb ?? 1024) * 1024 * 1024,
+          PidsLimit: 256,
+        },
+      })
+      try {
+        const raw = (await container.attach({
+          stream: true,
+          stdout: true,
+          stderr: true,
+        })) as unknown as Readable
+        const out = new PassThrough()
+        docker.modem.demuxStream(raw, out, out)
+        let output = ''
+        out.on('data', (chunk: Buffer) => {
+          output = (output + chunk.toString('utf8')).slice(-HELPER_OUTPUT_MAX)
+        })
+        raw.on('error', () => {})
+        await container.start()
+        const stop = () => void container.stop({ t: 10 }).catch(() => {})
+        if (signal?.aborted) stop()
+        signal?.addEventListener('abort', stop, { once: true })
+        try {
+          const { StatusCode } = (await container.wait()) as { StatusCode: number }
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          return { exitCode: StatusCode, output }
+        } finally {
+          signal?.removeEventListener('abort', stop)
+          raw.destroy()
+        }
+      } finally {
+        await container.remove({ force: true, v: true }).catch(() => {})
+      }
+    },
+
+    /** Freezes a container's processes, for a consistent copy of its storage (D68). */
+    async pauseContainer(idOrName: string): Promise<void> {
+      await docker.getContainer(idOrName).pause()
+    },
+    async unpauseContainer(idOrName: string): Promise<void> {
+      await docker
+        .getContainer(idOrName)
+        .unpause()
+        .catch((error: unknown) => {
+          if (!isNotFound(error)) throw error
+        })
+    },
+
+    /** The image and the networks of a container, such as Hangar's own database. */
+    async containerPlacement(
+      idOrName: string,
+    ): Promise<{ image: string; networks: string[] } | null> {
+      const info = await inspectContainer(idOrName)
+      if (!info) return null
+      return {
+        image: info.Config.Image,
+        networks: Object.keys(info.NetworkSettings.Networks ?? {}),
       }
     },
 
