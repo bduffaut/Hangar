@@ -482,7 +482,7 @@ const saveTunnel = (token: string | null) =>
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--hg-space-5);
-  animation: hg-section-in 320ms var(--hg-motion-easing) both;
+  animation: hg-section-in 180ms var(--hg-motion-easing) both;
 }
 @keyframes hg-section-in {
   from {

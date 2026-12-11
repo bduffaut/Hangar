@@ -1,8 +1,8 @@
 import { CATALOG, type CatalogApp, ENV_KEY_PATTERN } from '@hangar/shared'
 
 // What the Apps pages know about the catalog beyond the templates themselves: how categories are
-// named and drawn, which apps are good first installs, what each app needs, and how an app is
-// drawn without fetching anyone's logo (the plate: a monogram over its category's symbol).
+// named and drawn, which apps are good first installs, what each app needs, and the hue an app's
+// plate is drawn in (its glyph is in glyphs.ts).
 
 export type CategoryId = CatalogApp['category']
 
@@ -107,17 +107,6 @@ export const RECOMMENDED = [
   'actual',
   'uptime-kuma',
 ]
-
-/** An app's mark: initials of its words (`HA`), or its first two letters (`Im`). */
-export function monogram(name: string): string {
-  const words = name.replace(/[()]/g, ' ').split(/\s+/).filter(Boolean)
-  if (words.length > 1) return (words[0]![0]! + words[1]![0]!).toUpperCase()
-  const word = words[0] ?? '?'
-  // IT-Tools, Stirling-PDF, Node-RED: capitalised parts give their initials.
-  const parts = word.split('-').filter(Boolean)
-  if (parts.length > 1 && parts.every((p) => /^[A-Z]/.test(p))) return parts[0]![0]! + parts[1]![0]!
-  return word.slice(0, 1).toUpperCase() + word.slice(1, 2).toLowerCase()
-}
 
 /** A small, stable shift of the category hue per app, so neighbours are told apart. */
 export function hueOf(app: Pick<CatalogApp, 'id' | 'category'>): number {

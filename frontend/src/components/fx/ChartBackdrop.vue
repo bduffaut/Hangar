@@ -171,7 +171,12 @@ watch(isDark, () => {
 </script>
 
 <template>
-  <div class="hg-backdrop" aria-hidden="true" :style="{ '--hg-backdrop-vignette': vignette }">
+  <div
+    class="hg-backdrop"
+    :class="{ 'is-quiet': !focus }"
+    aria-hidden="true"
+    :style="{ '--hg-backdrop-vignette': vignette }"
+  >
     <canvas ref="canvas" class="hg-backdrop-canvas" />
   </div>
 </template>
@@ -188,6 +193,12 @@ watch(isDark, () => {
   display: block;
   width: 100%;
   height: 100%;
+  transition: opacity 600ms ease;
+}
+/* Pages of lists and forms keep the chart faint, so their content reads first; the home page and
+   an app's own page, where the chart is the point, show it in full. */
+.hg-backdrop.is-quiet .hg-backdrop-canvas {
+  opacity: 0.45;
 }
 /* The edges settle into the canvas color, so the chart frames the page instead of filling it. */
 .hg-backdrop::after {

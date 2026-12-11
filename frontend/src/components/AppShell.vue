@@ -54,7 +54,12 @@ const nav = computed<NavItem[]>(() =>
       tour: 'publish',
       section: inPublish.value,
     } as NavItem,
-    { to: 'apps', label: navCopy.apps, icon: 'grid' } as NavItem,
+    {
+      to: 'apps',
+      label: navCopy.apps,
+      icon: 'grid',
+      section: route.name === 'app-install' || route.name === 'compose-import',
+    } as NavItem,
     showStart.value && ({ to: 'start', label: navCopy.getStarted, icon: 'flag' } as NavItem),
     session.isAdmin && ({ to: 'users', label: navCopy.users, icon: 'people' } as NavItem),
     session.isAdmin &&
@@ -446,12 +451,12 @@ async function signOut() {
   }
 }
 .hg-page {
-  animation: hg-page-in 520ms var(--hg-motion-easing) 140ms backwards;
+  animation: hg-page-in 200ms var(--hg-motion-easing) backwards;
 }
 @keyframes hg-page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
