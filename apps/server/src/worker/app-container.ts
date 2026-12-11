@@ -73,10 +73,9 @@ export async function startAppContainer(
   const mounts = await resolveMounts(ctx, project, null, log)
   // A template's starting files (D53), into kept folders the app still has, only when missing.
   const template = project.catalogId ? findTemplate(ctx, project.catalogId) : null
+  const ownVolumes = template?.files?.length ? await listAppVolumes(ctx.db, [project.id]) : []
   for (const file of template?.files ?? []) {
-    const own = (await listAppVolumes(ctx.db, [project.id])).find(
-      (v) => v.name === file.volume && !v.service,
-    )
+    const own = ownVolumes.find((v) => v.name === file.volume && !v.service)
     const volume = keptVolumeName(project.name, own ?? { name: file.volume, libraryId: null })
     if (!isTemplateFilePath(file.path) || !mounts.some((m) => m.source === volume)) continue
     if (await writeFileIfMissing(ctx, volume, file.path, file.content)) {

@@ -865,28 +865,36 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
   const settings = await getSettings(ctx.db)
   const ids = projects.map((p) => p.id)
   const currentIds = projects.flatMap((p) => (p.currentDeploymentId ? [p.currentDeploymentId] : []))
-  const [latest, current, recent, checks, volumes, libraries] = await Promise.all([
-    listLatestDeployments(ctx.db, ids),
-    listDeploymentsById(ctx.db, currentIds),
-    listRecentStatuses(ctx.db, ids, RUNWAY_LIGHTS),
-    listAddressChecks(ctx, ids),
-    listAppVolumes(ctx.db, ids),
-    listAppLibraries(ctx.db, ids),
-  ])
-  const ports = await listAppPorts(ctx.db, ids)
-  const devices = await listAppDevices(ctx.db, ids)
-  const httpsStatus = await readHttpsStatus(ctx)
+  const [latest, current, recent, checks, volumes, libraries, ports, devices, httpsStatus] =
+    await Promise.all([
+      listLatestDeployments(ctx.db, ids),
+      listDeploymentsById(ctx.db, currentIds),
+      listRecentStatuses(ctx.db, ids, RUNWAY_LIGHTS),
+      listAddressChecks(ctx, ids),
+      listAppVolumes(ctx.db, ids),
+      listAppLibraries(ctx.db, ids),
+      listAppPorts(ctx.db, ids),
+      listAppDevices(ctx.db, ids),
+      readHttpsStatus(ctx),
+    ])
   const host = ports.length ? await portHost(ctx) : { ip: null, name: null }
   // The apps previews belong to (D73), for their names; usually already in `projects`.
   const parents = new Map(projects.map((p) => [p.id, p.name]))
-  for (const p of projects) {
-    if (p.previewOf && !parents.has(p.previewOf)) {
-      parents.set(p.previewOf, (await getProject(ctx.db, p.previewOf))?.name ?? '')
-    }
+  const missing = [
+    ...new Set(
+      projects.flatMap((p) => (p.previewOf && !parents.has(p.previewOf) ? [p.previewOf] : [])),
+    ),
+  ]
+  for (const [i, parent] of (
+    await Promise.all(missing.map((id) => getProject(ctx.db, id)))
+  ).entries()) {
+    parents.set(missing[i]!, parent?.name ?? '')
   }
+  const latestByProject = new Map(latest.map((d) => [d.projectId, d]))
+  const currentById = new Map(current.map((d) => [d.id, d]))
   return projects.map((p) => {
-    const latestRow = latest.find((d) => d.projectId === p.id)
-    const currentRow = current.find((d) => d.id === p.currentDeploymentId)
+    const latestRow = latestByProject.get(p.id)
+    const currentRow = p.currentDeploymentId ? currentById.get(p.currentDeploymentId) : undefined
     return {
       id: p.id,
       name: p.name,
