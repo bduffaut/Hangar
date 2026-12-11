@@ -349,6 +349,7 @@ describe('settings', () => {
       githubConnected: false,
       tunnelConfigured: false,
       towerUrl: 'http://tower.127-0-0-1.sslip.io',
+      memberQuota: { apps: 10, memoryMb: 4096, storageGb: 50 },
       // The dev stack has a made-up Tailscale name with HTTPS (compose.dev.yml), for D57.
       privateUrl: 'https://hangar.test.ts.net',
     })
@@ -696,7 +697,7 @@ describe('accounts', () => {
     })
     adminDeployment = deployment.id
 
-    const body = { hostnames: [], vars: {}, name: 'x' }
+    const body = { hostnames: [], vars: {}, name: 'x', token: 'x' }
     const scoped = [
       ...Object.values(contract).filter((e) => e.access === 'session' && e.path.includes(':id')),
       { method: 'GET', path: streams.runtimeLogs },

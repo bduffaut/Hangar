@@ -302,7 +302,7 @@ async function checkedManifest(file: string, passphrase: string) {
     }
     return parsed.data
   } catch (error) {
-    if (error instanceof ArchiveError) refuse(error.message)
+    if (error instanceof ArchiveError) refuse(error.message, error.hint)
     if (error instanceof SyntaxError) refuse('This app file is damaged.')
     throw error
   }
