@@ -132,7 +132,12 @@ describe('an app from a published image', () => {
       advanced: {},
     })
     expect(await copies()).toEqual([`hangar-app-${project.name}-1`])
-    expect((await h.fetchApp(project.name)).status).toBe(200)
+    // Routing written from this process goes to a folder of its own; hangar-core rewrites
+    // Traefik's from the database when it reconciles.
+    await h.ctx.queue.send('reconcile', {})
+    await eventually(async () => {
+      for (let i = 0; i < 4; i++) expect((await h.fetchApp(project.name)).status).toBe(200)
+    })
   })
 
   it('answers to its own name for the other apps of its account (D50)', async () => {
