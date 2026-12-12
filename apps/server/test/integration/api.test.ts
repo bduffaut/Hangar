@@ -831,10 +831,9 @@ describe('accounts', () => {
     })
     expect(made.status).toBe(200)
     const team = made.json()
-    expect(team.members.map((m: { username: string }) => m.username).sort()).toEqual([
-      'member',
-      people.find((p) => p.role === 'admin')!.username,
-    ])
+    expect(team.members.map((m: { username: string }) => m.username).sort()).toEqual(
+      ['member', people.find((p) => p.role === 'admin')!.username].sort(),
+    )
     expect(
       (
         await call({
