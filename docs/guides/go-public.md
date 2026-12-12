@@ -96,6 +96,12 @@ requests from forks never get a preview, since their code would run with your en
 variables. A webhook added before previews existed needs **Pull requests** ticked under its
 events.
 
+## On a server the internet can reach
+
+A VPS or a computer with its own public address doesn't need the tunnel: Hangar can get a
+certificate for each public address from Let's Encrypt and answer on port 443 itself. See
+[HTTPS with Let's Encrypt](config.md#https-with-lets-encrypt).
+
 ## Before you publish
 
 - **Set an app up first.** Many apps make whoever opens them first their admin. Create your account

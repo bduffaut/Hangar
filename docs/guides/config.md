@@ -1,0 +1,137 @@
+# Your server in one file: hangar.yml and the hangar command
+
+Everything you set up in the Control Tower is also written to one file on the server,
+`/opt/hangar/config/hangar.yml`. It lists every app and how it runs, your domains, how HTTPS is
+served, and which modules are on. You can leave it alone and use the dashboard, or edit it, keep it
+in git, and copy it to a new server. Both ways stay in step: a change in the dashboard rewrites the
+file a moment later, and an edit to the file is checked and applied within a minute.
+
+## What the file looks like
+
+```yaml
+version: 1
+proxy:
+  https:
+    mode: tailscale # tailscale, acme, cloudflare or off
+  domains: [example.com]
+modules:
+  instruments:
+    enabled: true
+    retention: 15d
+apps:
+  blog:
+    owner: ben
+    source: { repo: https://github.com/ben/blog, branch: main }
+    domains: [blog.example.com]
+    env:
+      API_KEY: sealed:v1.Zm9v…
+    advanced: # all optional
+      memory: 512
+      healthCheck: { path: /healthz }
+      build: { command: npm run build:prod }
+  photos:
+    catalog: immich
+    state: running
+```
+
+Each app has exactly one of `source` (a GitHub repository), `image` (a ready-made container image)
+or `catalog` (a one-click app). Everything under `advanced` is optional: leave it out and Hangar
+picks the same defaults as the dashboard.
+
+| Setting under `advanced` | What it does                                                             |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `port`                   | The port the app listens on. Found from the image when left out.         |
+| `memory`                 | Memory limit in megabytes. 512 unless a catalog app needs more.          |
+| `cpus`                   | CPU limit in cores, like `1.5`. No limit by default.                     |
+| `restart`                | What happens when the app exits. `unless-stopped` by default.            |
+| `healthCheck.path`       | The page Hangar asks for before it sends visitors to a new version.      |
+| `healthCheck.timeout`    | How long a new version has to answer, like `90s`. 60 seconds unless set. |
+| `build.command`          | Replaces the detected build command, for apps built from a repository.   |
+| `build.start`            | Replaces the detected start command.                                     |
+| `strategy`               | `rolling` (start the new version first) or `recreate`.                   |
+
+The same settings are in each app's **Settings → Advanced** in the dashboard.
+
+A custom health check path has to answer with a status below 400. The default path, `/`, still
+counts any answer, because many apps redirect or ask for a sign-in there.
+
+## Secrets stay secret
+
+Type an env var's value in plain text and Hangar encrypts it with the server's own key on the next
+apply, replacing it in the file with `sealed:v1.…`. The file is safe to commit or back up; a
+sealed value only opens on the server that sealed it. The file itself is readable by root only.
+
+## The `hangar` command
+
+Run it on the server, or from your laptop over SSH. SSH is how it knows it's you: there is no other
+port or password. Someone who can run it is treated as the first admin.
+
+```sh
+ssh you@server sudo hangar status
+```
+
+| Command                                  | What it does                                              |
+| ---------------------------------------- | --------------------------------------------------------- |
+| `hangar status`                          | Every app, its state and its live version; the modules.   |
+| `hangar deploy <app>`                    | Builds and deploys the latest commit, and waits for it.   |
+| `hangar logs <app>` (`-f` to follow)     | The app's output. `--build` shows the last build instead. |
+| `hangar exec <app> -- <command>`         | Runs a command inside the app, like `-- ls /data`.        |
+| `hangar history <app>`                   | Past deploys, with the live one marked.                   |
+| `hangar config show`                     | The file as Hangar would write it now.                    |
+| `hangar config edit`                     | Opens the file in your editor, checks it, and applies it. |
+| `hangar config validate`                 | Checks the file without changing anything.                |
+| `hangar config plan`                     | Says what applying the file would change.                 |
+| `hangar config apply`                    | Applies the file now, instead of within a minute.         |
+| `hangar config history`                  | When the file changed, where from, and what changed.      |
+| `hangar modules`                         | Installed modules and whether each is on.                 |
+| `hangar modules enable <id>` / `disable` | Turns a module on or off.                                 |
+
+A file with a mistake is never applied. The last good one keeps running, the dashboard shows an
+alert, and `hangar config validate` points at the line:
+
+```
+apps.blog.advanced.memory: must be at least 64 (line 18)
+```
+
+The last 20 versions of the file are kept beside it in `history/`.
+
+## Modules
+
+Modules add a part of Hangar that not everyone needs. Each one has a section under `modules:` with
+`enabled` and its own settings, and can be turned on in **Settings → Modules** or with
+`hangar modules enable <id>`. Turning one off stops its services but keeps its data.
+
+### Instruments
+
+Instruments keeps a history of the computer and its apps: CPU, memory, disk and temperature, and
+each app's own CPU and memory, over the last hour, day or week. It is off until you turn it on.
+Its page appears in the menu once it is on; members see only their own apps.
+
+```yaml
+modules:
+  instruments:
+    enabled: true
+    retention: 15d # how long readings are kept
+    scrapeInterval: 15s # how often they are taken
+```
+
+It runs Prometheus and node-exporter in containers of their own, on a network only Hangar can
+reach, with nothing opened to your network or the internet. They use about 600 MB of memory
+between them at most. The readings on the home page don't need it.
+
+## HTTPS with Let's Encrypt
+
+For a server the internet can reach directly, like a VPS, `proxy.https.mode: acme` gives each
+public address its own certificate from Let's Encrypt and sends plain HTTP visitors to HTTPS.
+Port 443 has to reach the server, and each domain has to point at it.
+
+Turn it on when installing with `HANGAR_PUBLIC_HTTPS=1`, or later:
+
+```sh
+sudo hangar-admin set-https acme
+```
+
+Add `--staging` to try a domain against Let's Encrypt's test service first: browsers will warn
+about the certificate, but you won't run into Let's Encrypt's limits while you get DNS right. Run
+the command again without it once the address answers. The Control Tower stays private either
+way: only the apps you give public addresses are served on port 443.

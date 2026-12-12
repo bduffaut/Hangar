@@ -64,7 +64,7 @@ const GROUPS: { title: string; slugs: string[] }[] = [
       'apps-developer',
     ],
   },
-  { title: 'Keep it running', slugs: ['updating', 'troubleshooting', 'security'] },
+  { title: 'Keep it running', slugs: ['config', 'updating', 'troubleshooting', 'security'] },
 ]
 
 interface Guide {

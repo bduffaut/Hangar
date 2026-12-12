@@ -40,9 +40,10 @@ Each one is easy to find again here if you want it changed.
    of approach. Labels are still set on every container, for discovery by tools.
 5. **Automatic HTTPS has three modes.** Hangar already serves HTTPS through Tailscale (the private
    default, D40) and through Cloudflare Tunnel (public sites). The spec's small team on a VPS
-   needs neither, so `proxy.https.mode: acme` adds Let's Encrypt on port 443 with a wildcard-free
-   HTTP-01 challenge per subdomain. The Control Tower itself stays private unless
-   `tower.public: true`, and even then always behind sign-in.
+   needs neither, so `proxy.https.mode: acme` adds Let's Encrypt on port 443, with a certificate
+   per public address. It uses the TLS-ALPN challenge rather than HTTP-01, because that needs
+   port 443 alone: port 80 stays private, so the Control Tower is never on the internet. No
+   contact email is asked for, because Let's Encrypt stopped sending expiry mail in 2025. (D80)
 6. **Backups and team accounts already exist.** The spec lists them as later phases, but the repo
    already has nightly encrypted restic backups to disk, S3 or SFTP (D68, D70) and invite-only
    accounts with admin and member roles, quotas and class mode (D30, D64). They stay. Teams
@@ -51,13 +52,15 @@ Each one is easy to find again here if you want it changed.
    move to one YAML manifest per app in `catalog/apps/`, checked against a zod schema in CI. The
    server reads the folder at start; the dashboard bundles it at build time and also asks the
    server, so an app dropped into `/opt/hangar/config/catalog.d/` shows up with no rebuild.
-8. **Instruments runs Prometheus, node-exporter and cAdvisor as module services managed through
-   the runtime**, on their own internal network with no published port. cAdvisor needs read-only
-   access to Docker's state to name containers, which includes the Docker socket path; it is
-   never on a network an app or a visitor can reach, and the core is the only thing that queries
-   Prometheus. The existing 5-second live readings stay for the "now" view; Prometheus adds
-   history (hours to weeks). If you would rather not run cAdvisor at all, core can export the same
-   per-container numbers itself; that is a one-line change of scrape target.
+8. **Instruments runs Prometheus and node-exporter, not cAdvisor.** The spec asks for cAdvisor,
+   but cAdvisor needs the Docker socket, and the spec also says the socket is never exposed. So
+   core exports each app's CPU and memory itself, from the runtime's stats, on a scrape route
+   guarded by a token derived from the instance key, and Prometheus scrapes that. Both containers
+   run on their own internal network shared only with core, with no published port. node-exporter
+   joins that network instead of the host's, so its network and process counts describe its own
+   container; CPU, memory, disk and temperature are the host's. The module is off until an admin
+   turns it on, because Prometheus uses up to 512 MB. The existing 5-second live readings stay for
+   the "now" view. (D81)
 9. **The `hangar` CLI runs over SSH by calling into the core container** (`ssh box hangar status`).
    SSH is the authentication, and a non-root user needs to be in the `docker` group or use sudo,
    the same as today's `hangar-admin`. No new port or token is opened for it.
@@ -69,6 +72,30 @@ Each one is easy to find again here if you want it changed.
     runtime from importing the Docker adapter, with the existing callers on an allow-list that
     shrinks.
 11. **Node is pinned at 24** by `.node-version`. Nothing in the spec conflicts with that.
+12. **Choices made while building**, each easy to change:
+    - A catalog app in `catalog.d/` cannot reuse a built-in app's id, so an update to Hangar's own
+      manifest is never hidden by a local copy. Give a local variant its own id.
+    - The `hangar` command acts as the first admin, since whoever can run it over SSH already
+      controls the machine.
+    - A custom health check path has to answer with a status below 400. The default path, `/`,
+      keeps today's rule (any answer counts), because many apps redirect or ask for a sign-in
+      there.
+    - Build and start command overrides only apply to apps built from a repository; the file and
+      the API refuse them on image and catalog apps.
+
+## Where the spec and the repo disagreed
+
+- **Single source of truth:** the spec puts all state in `hangar.yml`, the repo's principle 1 puts
+  it in Postgres. Split as decision 1 says.
+- **Traefik labels:** the spec leans toward label discovery; the repo chose the file provider on
+  purpose (D1). Kept, as decision 4 says.
+- **cAdvisor:** the spec lists it and also forbids exposing the Docker socket, which cAdvisor
+  needs. Replaced as decision 8 says.
+- **Backups and accounts:** listed as later phases in the spec, already built in the repo (D68,
+  D70, D30, D64). Kept.
+- **The repo's own rule** (CLAUDE.md) that apps never run privileged or with the Docker socket
+  holds for module services too: node-exporter gets read-only folders, no socket, and no
+  privileges.
 
 ## What already exists
 
@@ -123,8 +150,6 @@ who made it and when (`config_revisions`).
 
 ```yaml
 version: 1
-server:
-  timezone: Europe/Paris
 proxy:
   https:
     mode: tailscale # tailscale | acme | cloudflare | off
@@ -225,10 +250,11 @@ client and against an in-memory runtime, so a future k3s runtime has the same te
 
 ### Instruments
 
-- Three module services: `prom/prometheus`, `prom/node-exporter` and `gcr.io/cadvisor/cadvisor`,
-  pinned by digest, on the `hangar-instruments` network shared only with core. No ports published.
-- Core writes Prometheus's scrape config, and asks it through `MetricsSource`:
-  `query(promql, at?)` and `range(promql, from, to, step)`. Named readings (host CPU, memory,
+- Two module services: `prom/prometheus` and `prom/node-exporter`, pinned by digest, on the
+  `hangar-instruments` network shared only with core. No ports published. Per-app numbers come
+  from core's own scrape route (decision 8).
+- Core writes Prometheus's scrape config, and asks it through `MetricsSource`: `ready()` and
+  `range(promql, from, to, step)`. Named readings (host CPU, memory,
   disk, temperature, per-app CPU and memory) are defined once in
   `apps/server/src/modules/instruments/readings.ts`, so Radar reuses the same queries for
   anomaly detection instead of writing its own.
@@ -249,7 +275,8 @@ client and against an in-memory runtime, so a future k3s runtime has the same te
 
 ## Checklist
 
-Progress is marked `[x]` when merged to `main` with CI green.
+Progress is marked `[x]` when it is on the `mvp-platform` branch with its tests passing; the branch
+is merged to `main` once CI is green.
 
 ### Phase 0: plan
 
@@ -257,37 +284,37 @@ Progress is marked `[x]` when merged to `main` with CI green.
 
 ### Phase 1: foundations
 
-- [ ] `hangar.yml` schema in `packages/shared/src/config/`, with tests (valid, invalid, defaults,
+- [x] `hangar.yml` schema in `packages/shared/src/config/`, with tests (valid, invalid, defaults,
       line numbers in errors)
-- [ ] Config store: read, validate, sealed values, atomic write, history, revisions table, tests
-- [ ] Config reconciler: `planConfig` (pure, tested), `applyConfig`, export from Postgres, file
+- [x] Config store: read, validate, sealed values, atomic write, history, revisions table, tests
+- [x] Config reconciler: `planConfig` (pure, tested), `applyConfig`, export from Postgres, file
       watch, alert on an invalid file
-- [ ] Module interface, registry, enable and disable from the file, `GET /api/modules`, tests
-- [ ] Runtime interface, Docker runtime, in-memory runtime, conformance tests; app workloads,
+- [x] Module interface, registry, enable and disable from the file, `GET /api/modules`, tests
+- [x] Runtime interface, Docker runtime, in-memory runtime, conformance tests; app workloads,
       logs, exec and stats moved to `ctx.runtime`; lint rule on Docker imports
 
 ### Phase 2: the MVP core
 
-- [ ] Catalog as data: 35 manifests in `catalog/apps/`, schema, loaders for server and dashboard,
+- [x] Catalog as data: 35 manifests in `catalog/apps/`, schema, loaders for server and dashboard,
       `catalog.d` for local additions, CI check
-- [ ] `hangar` CLI on the host over SSH: `deploy`, `status`, `logs`, `exec`, `config
+- [x] `hangar` CLI on the host over SSH: `deploy`, `status`, `logs`, `exec`, `config
 validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
-- [ ] Advanced overrides per app (build and start commands, health check path, restart policy,
+- [x] Advanced overrides per app (build and start commands, health check path, restart policy,
       CPU limit), in the file and in an Advanced section of the app's settings
-- [ ] HTTPS: `proxy.https.mode: acme` with Let's Encrypt in Traefik, installer option
-- [ ] Installer: config folder, `hangar` command, first `hangar.yml` written at install
+- [x] HTTPS: `proxy.https.mode: acme` with Let's Encrypt in Traefik, installer option
+- [x] Installer: config folder, `hangar` command, first `hangar.yml` written at install
 
 ### Phase 3: Instruments
 
-- [ ] Module with config (retention, scrape interval), Prometheus, node-exporter, cAdvisor as
-      module services
-- [ ] `MetricsSource` and named readings, tests
-- [ ] Instruments page with CPU, memory, disk, temperature and per-app charts; tour data
+- [x] Module with config (retention, scrape interval), Prometheus and node-exporter as module
+      services, per-app numbers from core (decision 8)
+- [x] `MetricsSource` and named readings, tests
+- [x] Instruments page with CPU, memory, disk, temperature and per-app charts; tour data
 
 ### Phase 4: docs and checks
 
-- [ ] Architecture decisions D76 onward, GUIDE, guides for `hangar.yml` and the CLI, CHANGELOG
-- [ ] Integration tests in CI for config apply and the CLI
+- [x] Architecture decisions D76 onward, GUIDE, guides for `hangar.yml` and the CLI, CHANGELOG
+- [x] Integration tests in CI for config apply and the CLI
 
 ### Later phases (room is left for each)
 
@@ -321,6 +348,12 @@ Let's Encrypt, and no access to Ben's server, so the following are checked by un
 Docker integration run only:
 
 - The installer on a fresh Ubuntu or Debian machine.
-- Real Let's Encrypt certificates (`acme` mode).
-- cAdvisor and node-exporter on real hardware (temperatures, a real disk).
-- The `hangar` CLI over a real SSH session.
+- Real Let's Encrypt certificates (`acme` mode), and port 443 on a server where `tailscale serve`
+  already uses it (the installer checks the port is free and stops if not).
+- Prometheus and node-exporter on real hardware: temperatures, a real disk, and the retention
+  flag over days. Unit tests cover the queries, the exporter and the page; CI does not start the
+  module, because it is off by default.
+- The `hangar` CLI over a real SSH session (CI runs it with `docker exec`, which is what the SSH
+  wrapper does).
+- Health check overrides against a real app run locally, because the development core runs
+  outside Docker; CI's integration job covers them.

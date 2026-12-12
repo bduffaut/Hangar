@@ -8,6 +8,28 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Added
 
+- **Your whole server in one file (D76).** `/opt/hangar/config/hangar.yml` lists every app and how
+  it runs, your domains, the HTTPS mode, and which modules are on. The dashboard and the file stay
+  in step: a change in one shows up in the other within a minute. Env vars typed into the file are
+  encrypted on the next apply, so it is safe to keep in git. A file with a mistake is never
+  applied, and the dashboard says which line is wrong. See
+  [Your server in one file](docs/guides/config.md).
+- **The `hangar` command (D76).** `ssh you@server sudo hangar status` shows every app; `deploy`,
+  `logs`, `exec`, `history`, `config show|edit|validate|plan|apply|history` and `modules` do the
+  rest, with SSH as the sign-in.
+- **Modules (D77).** Optional parts of Hangar with their own settings, pages, services and
+  commands, turned on in **Settings → Modules**, in `hangar.yml`, or with `hangar modules enable`.
+- **Instruments (D81).** A module that keeps history: the computer's CPU, memory, disk and
+  temperature, and each app's own CPU and memory, over an hour, a day or a week, on a new
+  Instruments page. Off until you turn it on.
+- **Let's Encrypt (D80).** On a server the internet can reach, `proxy.https.mode: acme` (or
+  `HANGAR_PUBLIC_HTTPS=1` at install, or `sudo hangar-admin set-https acme`) gives each public
+  address its own certificate on port 443. The Control Tower stays private.
+- **Advanced settings per app.** An app's **Settings → Advanced** (and `advanced:` in the file) sets
+  a CPU limit, the restart policy, the health check page and time, and the build and start
+  commands. Leaving them alone keeps today's defaults.
+- **The catalog is a folder of files (D79).** Each one-click app is a YAML file in `catalog/apps/`.
+  Your own go in `/opt/hangar/config/catalog.d/` and show up with no update.
 - **Preview deploys (D73).** Turn on **Pull request previews** in an app's Settings and each pull
   request from a branch of its repository gets its own app and address, removed when the pull
   request closes. Pull requests from forks never get one. The GitHub webhook needs the **Pull

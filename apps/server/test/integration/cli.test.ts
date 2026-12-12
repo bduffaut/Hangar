@@ -7,11 +7,31 @@ const h = createHarness()
 
 /** Runs `hangar …` inside hangar-core; returns its output and exit code. */
 function hangar(...args: string[]): { code: number; out: string } {
+  return hangarWith(undefined, ...args)
+}
+
+/** The same, with `input` on its standard input. */
+function hangarWith(input: string | undefined, ...args: string[]): { code: number; out: string } {
   try {
     const out = execFileSync(
       'docker',
-      ['exec', 'hangar-core', 'pnpm', '--silent', '--filter', '@hangar/server', 'cli', ...args],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 300_000 },
+      [
+        'exec',
+        ...(input === undefined ? [] : ['-i']),
+        'hangar-core',
+        'pnpm',
+        '--silent',
+        '--filter',
+        '@hangar/server',
+        'cli',
+        ...args,
+      ],
+      {
+        encoding: 'utf8',
+        input,
+        stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+        timeout: 300_000,
+      },
     )
     return { code: 0, out }
   } catch (error) {
@@ -46,6 +66,29 @@ describe('hangar', () => {
 
     expect(hangar('logs', project.name, '--build').out).toContain('#1  ready')
     expect(hangar('history', project.name).out).toContain('← live')
+  })
+
+  it('shows hangar.yml, checks a file before it is applied and lists the modules (D76, D77)', async () => {
+    const project = await h.createProject('cfg', {
+      repoUrl: '',
+      branch: '',
+      kind: 'image',
+      image: 'nginx:1.27-alpine',
+      port: 80,
+    })
+    const shown = hangar('config', 'show')
+    expect(shown.code).toBe(0)
+    expect(shown.out).toContain(project.name)
+    expect(shown.out).toContain('modules:')
+
+    expect(hangarWith(shown.out, 'config', 'validate', '-').code).toBe(0)
+    const broken = hangarWith('apps: 3\n', 'config', 'validate', '-')
+    expect(broken.code).not.toBe(0)
+    expect(broken.out).toMatch(/apps|version/)
+
+    const modules = hangar('modules')
+    expect(modules.code).toBe(0)
+    expect(modules.out).toMatch(/instruments\s+off/)
   })
 
   it('says what is wrong, with a non-zero exit code', () => {

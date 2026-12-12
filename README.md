@@ -96,6 +96,7 @@ job queue, and live events), Traefik for routing, and BuildKit for builds, all i
 
 - [Getting started: from a spare computer to a public site](docs/guides/getting-started.md)
 - [All guides: install, Tailscale, going public, apps, visitors, backups, troubleshooting](docs/guides)
+- [Your server in one file: hangar.yml and the hangar command](docs/guides/config.md)
 - [How the code works, in plain language](docs/GUIDE.md)
 - [Architecture and decisions](docs/ARCHITECTURE.md)
 - [Roadmap: the home server dashboard](docs/ROADMAP.md)
