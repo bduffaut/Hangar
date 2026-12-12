@@ -29,6 +29,9 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   in one click. Findings alert from `modules.radar.alerts` (high by default). An optional
   **Explain** button asks a model you choose (local Ollama, Anthropic or OpenAI) to explain a
   finding in plain words.
+- **Grafana, connected (D83).** With Instruments on, installing Grafana from the catalog gives you a
+  Grafana that already reads this computer's history, with a ready "This computer" dashboard. The
+  Instruments page links to it.
 - **Let's Encrypt (D80).** On a server the internet can reach, `proxy.https.mode: acme` (or
   `HANGAR_PUBLIC_HTTPS=1` at install, or `sudo hangar-admin set-https acme`) gives each public
   address its own certificate on port 443. The Control Tower stays private.

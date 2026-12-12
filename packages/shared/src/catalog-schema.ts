@@ -5,6 +5,7 @@
 // written into the manifest.
 import { z } from 'zod'
 import {
+  CATALOG_MODULE_NETWORKS,
   type CatalogApp,
   checkHostPort,
   checkMountPath,
@@ -89,6 +90,7 @@ export const catalogAppSchema = z
     files: z
       .array(z.object({ volume: z.string(), path: z.string(), content: z.string() }))
       .optional(),
+    moduleNetworks: z.array(z.enum(CATALOG_MODULE_NETWORKS)).optional(),
     memoryLimitMb: z.number().int().min(16).max(65536),
     buildTimeoutMinutes: z.number().int().min(1).max(180).optional(),
     volumes: z.array(volume.extend({ bulk: z.literal(true).optional() })),

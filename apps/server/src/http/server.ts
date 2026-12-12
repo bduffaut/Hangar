@@ -49,6 +49,12 @@ export interface Http {
   access: AccessPolicyCache
   /** Unknown page paths get the dashboard's index.html (its router takes over) while `available`. */
   enableDashboardFallback(available: () => boolean): void
+  /**
+   * Lets the container named `host` call `path` straight on core, past the proxy-only and
+   * hostname checks: a module's own service, such as Prometheus scraping core (D81). The route
+   * still checks its own token; this only lets the request reach it.
+   */
+  allowInternal(path: string, host: string): void
 }
 
 const APP_NOT_RUNNING_PAGE = `<!doctype html>
@@ -63,7 +69,8 @@ Open the Control Tower to check its status.</p></body></html>`
  * Addresses of Traefik, the only proxy in front of core. Other peers on the hangar network (app
  * containers) can reach core directly, and must not be able to choose their own client address.
  */
-function trackProxyAddresses(host: string) {
+/** The addresses `host` resolves to, looked up again every minute. */
+function trackAddresses(host: string) {
   const addresses = new Set<string>()
   let lastRefresh = 0
   const refresh = () => {
@@ -118,7 +125,8 @@ export function clientAddress(request: FastifyRequest): string {
 }
 
 export function createHttpServer(ctx: Ctx): Http {
-  const isProxy = trackProxyAddresses(ctx.config.proxyHost)
+  const isProxy = trackAddresses(ctx.config.proxyHost)
+  const internal: { path: string; isPeer: ReturnType<typeof trackAddresses> }[] = []
   const app = Fastify({
     loggerInstance: ctx.log as FastifyBaseLogger,
     // Trust the one X-Forwarded-For hop Traefik adds, and only when the request came from Traefik.
@@ -134,10 +142,14 @@ export function createHttpServer(ctx: Ctx): Http {
   app.decorateRequest('auth', null)
 
   app.addHook('onRequest', async (request, reply) => {
+    const peer = request.socket.remoteAddress ?? ''
+    const requestPath = request.url.split('?')[0]!
+    for (const allowed of internal) {
+      if (requestPath === allowed.path && (await allowed.isPeer.confirm(peer))) return
+    }
     // In production every request arrives through Traefik, except the container's own health
     // check. Anything else is an app on the shared app network calling core directly to skip the
     // proxy's checks, so it gets nothing.
-    const peer = request.socket.remoteAddress ?? ''
     if (ctx.config.isProduction && !isLoopback(peer) && !(await isProxy.confirm(peer))) {
       return reply.code(404).type('text/plain').send('Not found')
     }
@@ -236,6 +248,9 @@ export function createHttpServer(ctx: Ctx): Http {
     access,
     enableDashboardFallback: (available) => {
       dashboardFallback = available
+    },
+    allowInternal: (path, host) => {
+      internal.push({ path, isPeer: trackAddresses(host) })
     },
   }
 }

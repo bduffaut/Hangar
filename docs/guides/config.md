@@ -119,6 +119,12 @@ It runs Prometheus and node-exporter in containers of their own, on a network on
 reach, with nothing opened to your network or the internet. They use about 600 MB of memory
 between them at most. The readings on the home page don't need it.
 
+**Grafana.** Install Grafana from the catalog while Instruments is on and it comes connected: a data
+source called Instruments, and a dashboard under **Dashboards → Hangar → This computer**. Grafana
+joins Instruments' private network only when an admin owns it, because the readings cover the
+whole computer. A Grafana installed before this version can add the data source by hand: type
+Prometheus, address `http://hangar-instruments-prometheus:9090`.
+
 ### Radar
 
 Radar looks for weak spots and tells you what to do about each one. It is on unless you turn it
