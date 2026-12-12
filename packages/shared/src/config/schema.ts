@@ -140,6 +140,11 @@ const advanced = z
     /** What Docker does when the app exits. Defaults to unless-stopped. */
     restart: z.enum(RESTART_POLICIES).optional(),
     healthCheck: healthCheck.optional(),
+    /**
+     * Copies of the app behind its address, load-balanced on this computer (D84). Defaults to 1.
+     * Only for a web app with no storage of its own, no ports on the computer and no USB device.
+     */
+    replicas: z.number().int().min(1).max(8).optional(),
     /** Overrides for the automatic build, for apps built from a repository. */
     build: z
       .object({

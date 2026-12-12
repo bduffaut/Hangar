@@ -87,6 +87,54 @@ describe('an app from a published image', () => {
     expect(fixed.status).toBe('ready')
   })
 
+  it('runs several copies behind one address, and changes their number at once (D84)', async () => {
+    const project = await h.createProject('copies', {
+      repoUrl: '',
+      branch: '',
+      kind: 'image',
+      image: 'traefik/whoami:v1.11',
+      port: 80,
+      advanced: { replicas: 2 },
+    })
+    const done = await h.waitForEnd(await queueBranchHead(h.ctx, project, 'manual'))
+    expect(done.failureReason).toBeNull()
+    expect(done.status).toBe('ready')
+    const copies = async () =>
+      (await h.ctx.runtime.list({ kind: 'app', projectId: project.id }))
+        .filter((w) => w.running)
+        .map((w) => w.name)
+        .sort()
+    expect(await copies()).toEqual([
+      `hangar-app-${project.name}-1`,
+      `hangar-app-${project.name}-1-r2`,
+    ])
+    // whoami answers with its container's hostname: Traefik takes turns between the copies.
+    await eventually(async () => {
+      const seen = new Set<string>()
+      for (let i = 0; i < 6; i++) {
+        const { body } = await h.fetchApp(project.name)
+        seen.add(/Hostname: (\S+)/.exec(body)?.[1] ?? '')
+      }
+      expect(seen.size).toBe(2)
+    })
+
+    // Copies cannot share storage: adding some to a multi-copy app is refused.
+    const fresh = (await getProject(h.ctx.db, project.id))!
+    await expect(
+      updateProjectSettings(h.ctx, 'admin', fresh, {
+        volumes: [{ name: 'data', mountPath: '/data' }],
+      }),
+    ).rejects.toThrow(/one copy/)
+
+    await updateProjectSettings(h.ctx, 'admin', fresh, { advanced: { replicas: 3 } })
+    expect(await copies()).toHaveLength(3)
+    await updateProjectSettings(h.ctx, 'admin', (await getProject(h.ctx.db, project.id))!, {
+      advanced: {},
+    })
+    expect(await copies()).toEqual([`hangar-app-${project.name}-1`])
+    expect((await h.fetchApp(project.name)).status).toBe(200)
+  })
+
   it('answers to its own name for the other apps of its account (D50)', async () => {
     const project = await h.createProject('named', {
       repoUrl: '',

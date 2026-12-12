@@ -56,6 +56,15 @@ describe('planConfig', () => {
     expect(describePlan(plan)).toEqual(['+ wiki (catalog: wikijs)'])
   })
 
+  it('changes the copies of an app without a new deployment, and writes them back (D84)', () => {
+    const edited = stateOf(file(`${BLOG}    advanced: { replicas: 3 }\n`), current)
+    const plan = planConfig(current, edited)
+    expect(plan.changes).toMatchObject([{ kind: 'update', fields: ['replicas'], redeploy: false }])
+    expect(describePlan(plan).join('\n')).toMatch(/copies/)
+    expect(toFileApp(edited.apps.blog!, {}, context).advanced).toEqual({ replicas: 3 })
+    expect(toFileApp(current.apps.blog!, {}, context).advanced).toBeUndefined()
+  })
+
   it('removes an app that is no longer in the file', () => {
     const plan = planConfig(current, stateOf(file(''), current))
     expect(plan.changes).toEqual([{ kind: 'remove', app: 'blog' }])

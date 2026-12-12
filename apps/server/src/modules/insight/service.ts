@@ -1,3 +1,4 @@
+import { readingsByApp } from '../../worker/copies.ts'
 import { INSIGHT_DAYS, type ProjectInsight, UPTIME_DAYS } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
 import type { ContainerState } from '../../platform/docker.ts'
@@ -170,9 +171,10 @@ export async function projectInsight(ctx: Ctx, project: Project): Promise<Projec
   const now = Date.now()
   const since = new Date(now - KEEP_MS)
   const firstDay = new Date(now - INSIGHT_DAYS * DAY_MS)
-  const [container] = (await ctx.runtime.list({ kind: 'app', projectId: project.id })).filter(
-    (c) => c.deploymentId === project.currentDeploymentId,
-  )
+  // The first copy (D84) speaks for the app's health.
+  const [container] = (await ctx.runtime.list({ kind: 'app', projectId: project.id }))
+    .filter((c) => c.deploymentId === project.currentDeploymentId)
+    .sort((a, b) => a.name.localeCompare(b.name))
   const firstUptimeDay = new Date(now - (UPTIME_DAYS - 1) * DAY_MS).toISOString().slice(0, 10)
   const [state, resources, addresses, rows, outcomes, uptime] = await Promise.all([
     container ? ctx.runtime.inspect(container.id) : Promise.resolve(null),
@@ -209,18 +211,15 @@ export async function recordAppSamples(ctx: Ctx): Promise<Set<string>> {
   )
   const at = new Date()
   const stats = await Promise.all(running.map((app) => ctx.runtime.stats(app.id).catch(() => null)))
-  // One reading per app: during a rolling deploy two containers run for a moment; one is kept.
-  const byProject = new Map<string, { cpuPercent: number; memoryBytes: number }>()
-  running.forEach((app, i) => {
-    const reading = stats[i]
-    if (reading) {
-      byProject.set(app.projectId!, {
-        cpuPercent: reading.cpuPercent,
-        memoryBytes: Math.round(reading.memoryUsedBytes),
-      })
-    }
-  })
-  const rows = [...byProject].map(([projectId, reading]) => ({ projectId, at, ...reading }))
+  // One reading per app: its current deployment's copies (D84) added together. During a rolling
+  // deploy the old version runs for a moment too, and is left out.
+  const current = new Map(projects.map((p) => [p.id, p.currentDeploymentId]))
+  const rows = [...readingsByApp(running, stats, current)].map(([projectId, reading]) => ({
+    projectId,
+    at,
+    cpuPercent: reading.cpuPercent,
+    memoryBytes: Math.round(reading.memoryUsedBytes),
+  }))
   try {
     await saveAppSamples(ctx.db, rows)
   } catch {

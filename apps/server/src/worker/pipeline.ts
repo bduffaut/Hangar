@@ -35,6 +35,7 @@ import { ensureOwnerNetwork, startAppContainer, upstreamHost } from './app-conta
 import { createDeploymentLog, type DeploymentLog } from './deployment-log.ts'
 import { switchRoute } from './reconciler.ts'
 import { pullStackImages } from './stack.ts'
+import { copiesOf } from './copies.ts'
 
 /** Abort reasons for the controller the worker passes in. */
 export const ABORT_CANCEL = 'cancel'
@@ -119,7 +120,8 @@ export async function runDeployment(
     AbortSignal.timeout(project.buildTimeoutMinutes * 60_000),
   ])
   let deployment: Deployment = queued
-  let containerName: string | null = null
+  // This deployment's containers, every copy of it (D84), removed again if it never goes live.
+  let containerNames: string[] = []
   let live = false
 
   const advance = async (to: DeploymentStatus, patch: Partial<Deployment> = {}) => {
@@ -194,7 +196,7 @@ export async function runDeployment(
         const container = await step('container_start_failed', control, () =>
           startAppContainer(ctx, project, deployment, image, port, env, (line) => log.system(line)),
         )
-        containerName = container.name
+        containerNames.push(container.name)
         await updateDeployment(ctx.db, deployment.id, { containerId: container.id, port })
 
         // Advanced overrides (hangar.yml's advanced.healthCheck): a path that must answer with
@@ -207,6 +209,7 @@ export async function runDeployment(
             : HEALTH_CHECK_TIMEOUT_MS
         // An app on the computer's own network (D54) is reached at the computer's address.
         const host = await upstreamHost(ctx, project, deployment.number)
+        const kind = healthPath ? 'http' : await checkKind(ctx, project, port)
         await waitUntilHealthy(
           ctx,
           log,
@@ -214,16 +217,41 @@ export async function runDeployment(
           image,
           port,
           timeout,
-          healthPath ? 'http' : await checkKind(ctx, project, port),
+          kind,
           host,
           healthPath,
         )
-        live = await switchTraffic(ctx, project, deployment, container, port, log, host)
+        // More copies of the same version (D84), each answering before any visit reaches it.
+        const copies = await copiesOf(ctx, project)
+        if (copies.problem && (project.advanced?.replicas ?? 1) > 1) {
+          log.system(`Running one copy: ${copies.problem}`)
+        }
+        const copyIds = [container.id]
+        for (let copy = 2; copy <= copies.count; copy++) {
+          log.system(`Starting copy ${copy} of ${copies.count}`)
+          const extra = await step('container_start_failed', control, () =>
+            startAppContainer(ctx, project, deployment, image, port, env, undefined, copy),
+          )
+          containerNames.push(extra.name)
+          copyIds.push(extra.id)
+          await waitUntilHealthy(
+            ctx,
+            log,
+            extra.name,
+            image,
+            port,
+            timeout,
+            kind,
+            extra.name,
+            healthPath,
+          )
+        }
+        live = await switchTraffic(ctx, project, deployment, container, port, log, host, copyIds)
       } finally {
         if (!live && paused.length) {
           // The new version must be gone before the old one writes to the storage again.
-          if (containerName) await ctx.runtime.remove(containerName).catch(() => {})
-          containerName = null
+          for (const name of containerNames) await ctx.runtime.remove(name).catch(() => {})
+          containerNames = []
           for (const id of paused) await ctx.runtime.start(id).catch(() => {})
           log.system('Started the previous version again')
         }
@@ -247,10 +275,12 @@ export async function runDeployment(
       log,
     )
   } finally {
-    if (containerName && !live) {
-      await ctx.runtime.remove(containerName).catch((error: unknown) => {
-        ctx.log.warn({ err: error, container: containerName }, 'Could not remove failed container')
-      })
+    if (!live) {
+      for (const name of containerNames) {
+        await ctx.runtime.remove(name).catch((error: unknown) => {
+          ctx.log.warn({ err: error, container: name }, 'Could not remove failed container')
+        })
+      }
     }
     await rm(workDir, { recursive: true, force: true })
   }
@@ -546,6 +576,8 @@ async function switchTraffic(
   port: number,
   log: DeploymentLog,
   host: string = container.name,
+  /** Every copy of the new version (D84); the first is `container`. */
+  keep: string[] = [container.id],
 ): Promise<boolean> {
   const { lanDomain } = await getSettings(ctx.db)
   const url = project.web && lanDomain ? ` at http://${appHostname(project.name, lanDomain)}` : ''
@@ -565,7 +597,7 @@ async function switchTraffic(
     : await switchRoute(
         ctx,
         project.name,
-        { deploymentNumber: deployment.number, port },
+        { deploymentNumber: deployment.number, deploymentId: deployment.id, port },
         async () => {
           log.system('Switching traffic to the new version')
           const upstream = appUpstreamUrl({ host, port })
@@ -580,7 +612,7 @@ async function switchTraffic(
   if (!live) return false
 
   for (const old of await ctx.runtime.list({ kind: 'app', projectId: project.id })) {
-    if (old.id === container.id) continue
+    if (keep.includes(old.id)) continue
     await ctx.runtime.remove(old.id, CONTAINER_STOP_GRACE_SECONDS).catch((error: unknown) => {
       ctx.log.warn({ err: error, container: old.name }, 'Could not remove previous container')
     })

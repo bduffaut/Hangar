@@ -29,7 +29,7 @@ Each one is easy to find again here if you want it changed.
    the next tick. A file that fails validation is never applied: the last good one keeps running
    and an alert says what is wrong. So the file always knows everything the dashboard shows.
    Moving each route to edit the document first, instead of Postgres first, is a later clean-up
-   listed in Phase 7; the visible behaviour is the same either way.
+   listed under Clean-ups; the visible behaviour is the same either way.
 4. **Traefik stays, and stays on the file provider, not Docker labels.** You leaned toward Traefik
    for label discovery and load balancing. Traefik is the right proxy (I would not switch to
    Caddy: Traefik is already wired in, does ACME, has weighted and health-checked load balancing,
@@ -115,6 +115,13 @@ Each one is easy to find again here if you want it changed.
     joined app can only read. Grafana installed before this change keeps working; it gets the
     network but not the provisioned files (they live in a new volume), and the guide says how to
     add the data source by hand.
+15. **An app's copies are workloads of their own, not `runtime.scale` (D84).** The plan said
+    `runtime.scale`, but each copy needs its own name for Traefik and its own health check during
+    a deploy, which the Docker runtime can give only as separate containers. So the worker starts
+    copies by name and `scale` stays at one per workload in Docker. A Kubernetes runtime will map
+    the same setting onto a Deployment's replicas behind a Service. Copies are refused for apps
+    with storage of their own rather than allowed with a warning, because two copies writing one
+    database file corrupt it quietly.
 
 ## Where the spec and the repo disagreed
 
@@ -369,10 +376,21 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 - [x] Fix: Prometheus can reach core's scrape route (core turned away everything not from Traefik)
 - [x] Instruments page links to Grafana; tests for the network rule and the provisioned files
 
+### Phase 7: copies of an app on one computer (D84)
+
+- [x] `advanced.replicas` (1 to 8) in `hangar.yml`, the API and the dashboard's Advanced settings
+- [x] Each copy is a workload of its own (`-r2`, `-r3`), started and health-checked by the deploy
+      before any visitor reaches the new version; a failed copy fails the deploy
+- [x] Traefik service with a server per running copy, health-checked when the app has a path
+- [x] The reconciler starts, recreates and removes copies, so a new number applies at once
+- [x] One copy (with the reason in the deploy log) for apps with kept storage, ports, USB devices
+      or the host network; the dashboard refuses those up front
+- [x] Memory and CPU add the copies up (also fixes duplicate series in Instruments during a
+      rolling deploy); logs and exec use the first copy
+- [x] Unit tests for names, routing, readings and the file; a Docker test with whoami
+
 ### Later phases (room is left for each)
 
-- **Replicas and load balancing on one node:** `advanced.replicas` in the file, `runtime.scale`,
-  several servers per Traefik service with its health check. The file provider already supports it.
 - **Multi-node on k3s:** a `cluster` module and a Kubernetes runtime behind the same interface;
   `hangar.yml` gains `nodes:` and per-app placement.
 - **Charter nodes:** a small agent (`hangar-charter`) for a spare machine such as a gaming PC under
@@ -382,7 +400,7 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
   from the main server with Wake-on-LAN.
 - **Teams:** several people sharing apps, on top of today's accounts and roles.
 
-### Phase 7: clean-ups
+### Clean-ups
 
 - [ ] Move each dashboard route to edit the config document first (decision 3)
 - [ ] Shrink the Docker import allow-list to the runtime and the build, volume and helper adapters
@@ -411,3 +429,6 @@ Docker integration run only:
 - Grafana reading Prometheus on a real install with Instruments on, and Prometheus scraping core
   through the new internal allowance. CI's template boot starts Grafana with its files; CI does
   not turn Instruments on.
+- Traefik's health check leaving out a copy that stopped answering, on a live proxy. CI checks
+  that visits reach both copies of a two-copy app and that the number of copies changes at once;
+  unit tests check the routing file it writes.

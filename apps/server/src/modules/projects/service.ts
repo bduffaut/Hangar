@@ -35,6 +35,7 @@ import {
   type CatalogService,
   type AppAdvancedSettings,
   cleanAdvanced,
+  replicasProblem,
 } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
 import { projectLockKey, withAdvisoryLock } from '../../db/lock.ts'
@@ -46,6 +47,7 @@ import { insertAppPorts, listAppPorts } from '../ports/repo.ts'
 import { checkPorts, portAddress, portHost } from '../ports/service.ts'
 import { addressViews, listAddressChecks, pruneAddressChecks } from '../addresses/service.ts'
 import { reconcileOne, syncRouting } from '../../worker/reconciler.ts'
+import { replicaFacts } from '../../worker/copies.ts'
 import {
   HTTPS_OFF,
   httpsAvailable,
@@ -704,6 +706,18 @@ export async function updateProjectSettings(
       )
     }
   }
+  // Several copies (D84) only where they cannot step on each other, checked against the result.
+  const replicas = (advanced ?? project.advanced ?? {}).replicas ?? 1
+  const addsShared = Boolean(storage.volumes?.length) || device !== undefined
+  if (replicas > 1 && (advanced?.replicas !== undefined || addsShared)) {
+    const facts = await replicaFacts(ctx, project)
+    const problem = replicasProblem({
+      ...facts,
+      ...(storage.volumes ? { keptStorage: storage.volumes.length > 0 } : {}),
+      ...(device !== undefined ? { devices: 1 } : {}),
+    })
+    if (problem) throw new ProjectError(problem)
+  }
   // Storage added to an app that starts its new version first: stop the old one first instead,
   // unless this change chose the strategy itself.
   if (storage.volumes?.length && clean.strategy === undefined && project.strategy === 'rolling') {
@@ -725,6 +739,14 @@ export async function updateProjectSettings(
       path: device,
       mountPath: deviceTemplate.mountPath,
     })
+  }
+  // Copies (D84) start or stop without a new version.
+  if (
+    advanced !== undefined &&
+    (cleanAdvanced(advanced).replicas ?? 1) !== (project.advanced?.replicas ?? 1) &&
+    project.currentDeploymentId
+  ) {
+    await reconcileOne(ctx, project.id)
   }
   // Private HTTPS (D57) is a route and a port on the Tailscale name, so it applies right away.
   if (privateHttps !== undefined) {
@@ -1011,8 +1033,9 @@ export async function followRuntimeLogs(
     const state = await ctx.runtime.inspect(name)
     return state?.running ? ctx.runtime.logs(name, { tail: RUNTIME_LOG_TAIL, signal }) : null
   }
-  const [container] = (await ctx.runtime.list({ kind: 'app', projectId: project.id })).filter(
-    (c) => c.deploymentId === project.currentDeploymentId,
-  )
+  // The first copy's output (D84): every copy runs the same version.
+  const [container] = (await ctx.runtime.list({ kind: 'app', projectId: project.id }))
+    .filter((c) => c.deploymentId === project.currentDeploymentId)
+    .sort((a, b) => a.name.localeCompare(b.name))
   return container ? ctx.runtime.logs(container.id, { tail: RUNTIME_LOG_TAIL, signal }) : null
 }

@@ -114,6 +114,7 @@ export async function readCurrentState(ctx: Ctx, accounts?: Account[]): Promise<
       restart: advanced.restart ?? DEFAULT_RESTART,
       healthPath: advanced.healthPath ?? DEFAULT_HEALTH_PATH,
       healthTimeout: advanced.healthTimeoutSeconds ?? DEFAULT_HEALTH_TIMEOUT_SECONDS,
+      replicas: advanced.replicas ?? 1,
       buildCommand: advanced.buildCommand ?? null,
       startCommand: advanced.startCommand ?? null,
       ports: ports

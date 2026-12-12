@@ -28,7 +28,7 @@ import {
 } from '../../modules/projects/service.ts'
 import { getSettings, setSettings } from '../../modules/settings/repo.ts'
 import { listLibraries } from '../../modules/storage/repo.ts'
-import { syncRouting } from '../../worker/reconciler.ts'
+import { reconcileOne, syncRouting } from '../../worker/reconciler.ts'
 import type { Account } from './current.ts'
 import type { ConfigChange, ConfigPlan } from './plan.ts'
 import type { AppState } from './state.ts'
@@ -55,6 +55,7 @@ const advancedOf = (app: AppState): AppAdvancedSettings => ({
   ...(app.restart !== 'unless-stopped' ? { restart: app.restart } : {}),
   ...(app.healthPath !== '/' ? { healthPath: app.healthPath } : {}),
   ...(app.healthTimeout !== 60 ? { healthTimeoutSeconds: app.healthTimeout } : {}),
+  ...(app.replicas !== 1 ? { replicas: app.replicas } : {}),
   ...(app.buildCommand ? { buildCommand: app.buildCommand } : {}),
   ...(app.startCommand ? { startCommand: app.startCommand } : {}),
 })
@@ -220,13 +221,21 @@ async function updateApp(
   if (Object.keys(patch).length) project = await updateProjectSettings(ctx, 'admin', project, patch)
   if (
     fields.some((f) =>
-      ['cpus', 'restart', 'healthPath', 'healthTimeout', 'buildCommand', 'startCommand'].includes(
-        f,
-      ),
+      [
+        'cpus',
+        'restart',
+        'healthPath',
+        'healthTimeout',
+        'replicas',
+        'buildCommand',
+        'startCommand',
+      ].includes(f),
     )
   ) {
     await updateProject(ctx.db, project.id, { advanced: advancedOf(to) })
   }
+  // Copies (D84) start or stop without a new deployment.
+  if (has('replicas')) await reconcileOne(ctx, project.id)
   if (has('env')) await setEnv(ctx, project.id, to.env)
   if (has('addons')) {
     for (const kind of to.addons.filter((k) => !project!.addons.includes(k))) {

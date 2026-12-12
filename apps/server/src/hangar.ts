@@ -208,9 +208,10 @@ async function containerOf(ctx: Ctx, project: Project): Promise<string> {
     if (!(await ctx.runtime.inspect(name))?.running) throw new Error(`${part} is not running.`)
     return name
   }
-  const [live] = (await ctx.runtime.list({ kind: 'app', projectId: project.id })).filter(
-    (c) => c.running && c.deploymentId === project.currentDeploymentId,
-  )
+  // The first running copy (D84).
+  const [live] = (await ctx.runtime.list({ kind: 'app', projectId: project.id }))
+    .filter((c) => c.running && c.deploymentId === project.currentDeploymentId)
+    .sort((a, b) => a.name.localeCompare(b.name))
   if (!live) throw new Error(`${project.name} is not running.`)
   return live.id
 }

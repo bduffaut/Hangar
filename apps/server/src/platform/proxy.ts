@@ -15,6 +15,10 @@ export interface AppRoute {
   hostnames?: string[]
   /** null when the app has no running container; the fallback router then sends LAN visitors to core. */
   target: { host: string; port: number } | null
+  /** Its other running copies (D84), on the same port: Traefik spreads visits across them all. */
+  copies?: string[]
+  /** With copies, the path Traefik checks every few seconds to leave out a copy that stopped answering. */
+  healthPath?: string | null
   /** Its private HTTPS port on the Tailscale name (D57): `tailscale serve` passes to it on loopback. */
   httpsPort?: number | null
   /** Its website in Umami, when its public addresses are counted (D59). */
@@ -62,7 +66,10 @@ interface Router {
 }
 
 interface Service {
-  loadBalancer: { servers: { url: string }[] }
+  loadBalancer: {
+    servers: { url: string }[]
+    healthCheck?: { path: string; interval: string; timeout: string }
+  }
 }
 
 interface HeaderMiddleware {
@@ -131,6 +138,30 @@ export const appServiceName = (projectName: string) => `app-${projectName}`
 /** The URL Traefik forwards an app's traffic to. `waitForService` matches it exactly. */
 export const appUpstreamUrl = (target: { host: string; port: number }) =>
   `http://${target.host}:${target.port}`
+
+/**
+ * An app's service: its first copy, then its other copies (D84). Traefik sends each visit to the
+ * next server in turn. With copies and a health check path, it also asks each copy every 10 s and
+ * leaves out one that stops answering until it answers again; the first copy alone is never
+ * checked, so a single app keeps today's behaviour.
+ */
+function appService(
+  target: { host: string; port: number },
+  copies: string[],
+  healthPath: string | null,
+): Service {
+  const servers = [target.host, ...copies].map((host) => ({
+    url: appUpstreamUrl({ host, port: target.port }),
+  }))
+  return {
+    loadBalancer: {
+      servers,
+      ...(copies.length && healthPath
+        ? { healthCheck: { path: healthPath, interval: '10s', timeout: '3s' } }
+        : {}),
+    },
+  }
+}
 
 export function renderRouting(input: RoutingInput): DynamicConfig {
   const { lanIp, lanDomain, defaultDomain } = input
@@ -227,7 +258,7 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
   for (const app of apps) {
     if (!app.target) continue
     const service = appServiceName(app.name)
-    services[service] = loadBalancer(appUpstreamUrl(app.target))
+    services[service] = appService(app.target, app.copies ?? [], app.healthPath ?? null)
     if (app.hidden) continue
     routers[`app-${app.name}`] = {
       entryPoints: ['web'],

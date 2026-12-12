@@ -64,6 +64,8 @@ export interface AppState {
   healthPath: string
   /** Seconds. */
   healthTimeout: number
+  /** Copies behind its address (D84). */
+  replicas: number
   buildCommand: string | null
   startCommand: string | null
   ports: { port: number; protocol: PortProtocol }[]
@@ -173,6 +175,7 @@ export function resolveApp(
     healthTimeout: advanced.healthCheck?.timeout
       ? durationSeconds(advanced.healthCheck.timeout)
       : DEFAULT_HEALTH_TIMEOUT_SECONDS,
+    replicas: advanced.replicas ?? 1,
     buildCommand: advanced.build?.command ?? null,
     startCommand: advanced.build?.start ?? null,
     ports: advanced.ports
@@ -276,6 +279,7 @@ export function toFileApp(
         : {}),
     }
   }
+  if (app.replicas !== 1) advanced.replicas = app.replicas
   if (app.buildCommand || app.startCommand) {
     advanced.build = {
       ...(app.buildCommand ? { command: app.buildCommand } : {}),

@@ -6,7 +6,7 @@ import type { Project } from '../modules/projects/repo.ts'
 import { httpsUrlOf } from '../modules/https/service.ts'
 import { listAppVolumes } from '../modules/storage/repo.ts'
 import { keptVolumeName, resolveMounts } from '../modules/storage/service.ts'
-import { appAlias, appContainerName, ownerNetworkName } from '../platform/names.ts'
+import { appAlias, appCopyName, ownerNetworkName } from '../platform/names.ts'
 import { ensureStack } from './stack.ts'
 import { addressEnvValue, imageRepository, isTemplateFilePath } from '@hangar/shared'
 import { writeFileIfMissing } from '../platform/host.ts'
@@ -32,8 +32,9 @@ export async function upstreamHost(
   ctx: Ctx,
   project: { name: string; ownerId: string; hostNetwork: boolean },
   deploymentNumber: number,
+  copy = 1,
 ): Promise<string> {
-  if (!project.hostNetwork) return appContainerName(project.name, deploymentNumber)
+  if (!project.hostNetwork) return appCopyName(project.name, deploymentNumber, copy)
   const gateway = await ctx.docker.networkGateway(ownerNetworkName(project.ownerId))
   if (!gateway) throw new Error('Could not find the computer’s address on the app network')
   return gateway
@@ -61,8 +62,12 @@ export async function startAppContainer(
   port: number,
   env?: Record<string, string>,
   log?: (line: string) => void,
+  /** Which copy of the deployment (D84); the first is its own container. */
+  copy = 1,
 ): Promise<{ name: string; id: string }> {
-  const name = appContainerName(project.name, deployment.number)
+  const name = appCopyName(project.name, deployment.number, copy)
+  // The first copy says what it does; the others do the same quietly.
+  if (copy > 1) log = undefined
   env ??= await getEnv(ctx, project.id)
   // An app that must be told its own public addresses (D48).
   const addressEnv = project.catalogId
@@ -82,7 +87,7 @@ export async function startAppContainer(
   // A template's starting files (D53), into kept folders the app still has, only when missing.
   const template = project.catalogId ? findTemplate(ctx, project.catalogId) : null
   const ownVolumes = template?.files?.length ? await listAppVolumes(ctx.db, [project.id]) : []
-  for (const file of template?.files ?? []) {
+  for (const file of copy > 1 ? [] : (template?.files ?? [])) {
     const own = ownVolumes.find((v) => v.name === file.volume && !v.service)
     const volume = keptVolumeName(project.name, own ?? { name: file.volume, libraryId: null })
     if (!isTemplateFilePath(file.path) || !mounts.some((m) => m.source === volume)) continue
