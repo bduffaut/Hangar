@@ -1,5 +1,6 @@
 import type { Ctx } from './context.ts'
 import { configSync } from './core/config/sync.ts'
+import { moduleRoutes } from './core/modules/routes.ts'
 import { createHttpServer } from './http/server.ts'
 import { addSecurityHeaders, serveDashboard } from './http/web.ts'
 import { addonRoutes } from './modules/addons/routes.ts'
@@ -64,6 +65,7 @@ export function buildApp(ctx: Ctx) {
     insightRoutes(scoped)
     metricsRoutes(scoped)
     webhookRoutes(scoped)
+    moduleRoutes(scoped)
     await serveDashboard(scoped)
   })
   return http.app

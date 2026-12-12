@@ -14,6 +14,7 @@ import {
   renderConfigText,
   CONFIG_VERSION,
   formatProblems,
+  configSchemaWithModules,
 } from '@hangar/shared/config'
 import type { Ctx } from '../../context.ts'
 import { withAdvisoryLock } from '../../db/lock.ts'
@@ -30,6 +31,7 @@ import {
   resolveContext,
   type Revision,
 } from './current.ts'
+import { moduleRegistry } from '../modules/index.ts'
 import { type ConfigPlan, describePlan, planConfig } from './plan.ts'
 import { openEnv, SealedValueError, sealEnv } from './seal.ts'
 import {
@@ -137,7 +139,7 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
   }
 
   function problemsOf(text: string): FileProblem[] | HangarConfig {
-    const parsed = parseConfigText(text)
+    const parsed = parseConfigText(text, configSchemaWithModules(moduleRegistry(ctx).schemas()))
     if (!parsed.ok) return parsed.problems
     return parsed.config
   }
@@ -196,7 +198,12 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
       }
       return outcome
     }
-    const result: ApplyResult = await applyConfig(ctx, outcome.plan, accounts, hooks.onModuleChange)
+    const result: ApplyResult = await applyConfig(
+      ctx,
+      outcome.plan,
+      accounts,
+      hooks.onModuleChange ?? (async () => moduleRegistry(ctx).forget()),
+    )
     const problems = [
       ...outcome.plan.problems.map((p) => (p.app ? `${p.app}: ${p.message}` : p.message)),
       ...result.failures,

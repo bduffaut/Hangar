@@ -25,6 +25,7 @@ import { pruneAlerts } from '../modules/alerts/repo.ts'
 import { executeRun, pruneRuns, recoverRuns, startDueJobs } from './runs.ts'
 import { executeBackupRun, startDueBackup } from '../modules/backups/service.ts'
 import { configSync } from '../core/config/sync.ts'
+import { moduleRegistry } from '../core/modules/index.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
 const RUN_CONCURRENCY = 3
@@ -168,13 +169,18 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   await ctx.queue.schedule('addresses', '* * * * *')
   await ctx.queue.schedule('samples', '* * * * *')
 
-  // hangar.yml (D76): the first file is written now, and edits are applied within seconds.
+  // hangar.yml (D76): the first file is written now, and edits are applied within seconds. Module
+  // services (D77) follow right after, so turning a module on in the file starts it in seconds,
+  // whichever process made the change.
   const sync = configSync(ctx)
+  const modules = moduleRegistry(ctx)
   let checking: Promise<void> | null = null
   const checkConfig = () => {
     checking ??= sync
       .check()
       .catch((error: unknown) => ctx.log.warn({ err: error }, 'Could not check hangar.yml'))
+      .then(() => modules.reconcile())
+      .catch((error: unknown) => ctx.log.warn({ err: error }, 'Could not start or stop modules'))
       .finally(() => {
         checking = null
       })

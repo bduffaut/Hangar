@@ -9,6 +9,8 @@ import { getEnv } from '../../modules/env-vars/service.ts'
 import { listAppPorts } from '../../modules/ports/repo.ts'
 import { listProjects, type Project } from '../../modules/projects/repo.ts'
 import { getSettings } from '../../modules/settings/repo.ts'
+import { moduleRegistry } from '../modules/index.ts'
+import { resolveModuleState } from '../modules/registry.ts'
 import { listAppLibraries, listAppVolumes, listLibraries } from '../../modules/storage/repo.ts'
 import {
   type AppState,
@@ -130,11 +132,17 @@ export async function readCurrentState(ctx: Ctx, accounts?: Account[]): Promise<
       domains: settings.publicDomains,
       visitors: settings.visitorsOn,
       https: settings.https,
+      // Every installed module, so the file shows what can be turned on; a module that is no
+      // longer installed drops out of the file (its stored settings stay, should it come back).
       modules: Object.fromEntries(
-        Object.entries(settings.modules).map(([id, { enabled, ...rest }]) => [
-          id,
-          { enabled: enabled ?? true, settings: rest },
-        ]),
+        moduleRegistry(ctx).modules.map((module) => {
+          const stored = settings.modules[module.id]
+          const { enabled } = resolveModuleState(module, stored)
+          const rest = Object.fromEntries(
+            Object.entries(stored ?? {}).filter(([key]) => key !== 'enabled'),
+          )
+          return [module.id, { enabled, settings: rest }]
+        }),
       ),
     },
     apps,

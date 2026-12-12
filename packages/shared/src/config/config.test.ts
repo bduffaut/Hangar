@@ -1,7 +1,9 @@
+import { z } from 'zod'
 import { describe, expect, it } from 'vitest'
 import {
   appKindOf,
   catalogRef,
+  configSchemaWithModules,
   durationSeconds,
   EMPTY_CONFIG,
   formatProblems,
@@ -234,5 +236,36 @@ apps:
 
   it('starts over when the previous file does not parse', () => {
     expect(renderConfigText({ version: 1 }, 'version: [')).toMatch(/^# Hangar/)
+  })
+})
+
+describe('configSchemaWithModules', () => {
+  const schema = configSchemaWithModules({
+    instruments: z.object({ retention: z.string().default('15d') }),
+  })
+  it('checks each module section with its own schema, with line numbers', () => {
+    const ok = parseConfigText('version: 1\nmodules:\n  instruments: { retention: 30d }\n', schema)
+    expect(ok.ok).toBe(true)
+    const bad = parseConfigText(
+      'version: 1\nmodules:\n  instruments:\n    enabled: true\n    retention: 30\n    colour: red\n',
+      schema,
+    )
+    expect(bad.ok).toBe(false)
+    if (bad.ok) return
+    expect(bad.problems).toEqual([
+      expect.objectContaining({ path: 'modules.instruments.retention', line: 5 }),
+      expect.objectContaining({
+        path: 'modules.instruments',
+        message: 'has no setting "colour"',
+      }),
+    ])
+  })
+  it('names the installed modules when one is unknown', () => {
+    const bad = parseConfigText('version: 1\nmodules:\n  radar: {}\n', schema)
+    expect(!bad.ok && bad.problems[0]).toMatchObject({
+      path: 'modules.radar',
+      line: 3,
+      message: 'is not an installed module (installed: instruments)',
+    })
   })
 })

@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import * as b from './backups.ts'
 import * as m from './mail.ts'
+import * as mod from './modules.ts'
 import * as mv from './moves.ts'
 import * as st from './starters.ts'
 import * as w from './widgets.ts'
@@ -798,6 +799,20 @@ export const contract = {
     access: 'session',
     body: s.alertsRead,
     response: s.ok,
+  }),
+  listModules: endpoint({
+    method: 'GET',
+    path: '/api/modules',
+    access: 'session',
+    response: mod.moduleList,
+  }),
+  setModuleEnabled: endpoint({
+    method: 'PUT',
+    path: '/api/modules/:id',
+    access: 'admin',
+    params: mod.moduleParams,
+    body: mod.moduleToggle,
+    response: mod.moduleView,
   }),
   getAlertSettings: endpoint({
     method: 'GET',
