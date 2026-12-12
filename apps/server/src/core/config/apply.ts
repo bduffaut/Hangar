@@ -247,7 +247,9 @@ async function updateApp(
   }
   // The file describes what should run, so a change the running app only sees in a fresh
   // container is deployed now rather than "on the next deploy".
-  if (change.redeploy && project.currentDeploymentId && to.state === 'running') {
+  // A change to how it runs deploys again; for an app that never went live too, since the edit
+  // may be the fix.
+  if (change.redeploy && to.state === 'running') {
     await queueBranchHead(ctx, project, 'manual')
   }
 }

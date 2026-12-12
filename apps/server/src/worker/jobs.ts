@@ -77,17 +77,17 @@ export async function recover(ctx: Ctx): Promise<void> {
   }
 
   const live = new Set((await listCurrentDeployments(ctx.db)).map((row) => row.deployment.id))
-  for (const container of await ctx.docker.listManagedApps()) {
+  for (const container of await ctx.runtime.list({ kind: 'app' })) {
     if (container.deploymentId && live.has(container.deploymentId)) continue
-    await ctx.docker.removeContainer(container.id)
+    await ctx.runtime.remove(container.id)
     ctx.log.info({ container: container.name }, 'Removed leftover app container')
   }
   // Stack services (D44) of apps that no longer exist.
   const projectIds = new Set((await listProjects(ctx.db)).map((p) => p.id))
-  for (const container of await ctx.docker.listManagedServices()) {
+  for (const container of await ctx.runtime.list({ kind: 'service' })) {
     if (container.projectId && projectIds.has(container.projectId)) continue
     if (container.projectId) await removeStack(ctx, container.projectId)
-    else await ctx.docker.removeContainer(container.id)
+    else await ctx.runtime.remove(container.id)
     ctx.log.info({ container: container.name }, 'Removed a leftover stack service')
   }
 

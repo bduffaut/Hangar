@@ -16,9 +16,12 @@ export function createMetricsSampler(ctx: Ctx) {
   let timer: NodeJS.Timeout | null = null
 
   async function sample(): Promise<void> {
-    const [host, apps] = await Promise.all([ctx.hostMetrics.sample(), ctx.docker.listManagedApps()])
+    const [host, apps] = await Promise.all([
+      ctx.hostMetrics.sample(),
+      ctx.runtime.list({ kind: 'app' }),
+    ])
     const running = apps.filter((app) => app.running && app.projectId)
-    const stats = await Promise.all(running.map((app) => ctx.docker.containerStats(app.id)))
+    const stats = await Promise.all(running.map((app) => ctx.runtime.stats(app.id)))
     const containers = running.flatMap((app, i) =>
       stats[i] ? [{ projectId: app.projectId!, ...stats[i] }] : [],
     )

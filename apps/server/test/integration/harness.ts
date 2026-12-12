@@ -175,8 +175,8 @@ export function createHarness() {
 
     async close() {
       for (const project of projects) {
-        for (const container of await ctx.docker.listManagedApps(project.id)) {
-          await ctx.docker.removeContainer(container.id)
+        for (const container of await ctx.runtime.list({ kind: 'app', projectId: project.id })) {
+          await ctx.runtime.remove(container.id)
         }
         await removeStack(ctx, project.id)
         for (const tag of await ctx.docker.listTags(appImageRepository(project.name))) {

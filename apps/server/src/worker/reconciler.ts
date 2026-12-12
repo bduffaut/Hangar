@@ -165,17 +165,17 @@ export async function ensureTunnel(ctx: Ctx): Promise<void> {
   const token = await getTunnelToken(ctx)
   const existing = await ctx.docker.listTunnels()
   if (!token) {
-    for (const container of existing) await ctx.docker.removeContainer(container.id, 10)
+    for (const container of existing) await ctx.runtime.remove(container.id, 10)
     return
   }
   const tokenHash = createHash('sha256').update(token).digest('hex').slice(0, 16)
   const current = existing.find((c) => c.labels[LABELS.tunnelToken] === tokenHash)
   if (current?.running && existing.length === 1) return
   if (current && existing.length === 1) {
-    await ctx.docker.startContainer(current.id)
+    await ctx.runtime.start(current.id)
     return
   }
-  for (const container of existing) await ctx.docker.removeContainer(container.id, 10)
+  for (const container of existing) await ctx.runtime.remove(container.id, 10)
   await ctx.docker.ensureImage(CLOUDFLARED_IMAGE)
   await ctx.docker.runTunnel({ image: CLOUDFLARED_IMAGE, token, tokenHash })
   ctx.log.info('Cloudflare tunnel started')
@@ -187,9 +187,9 @@ async function reconcileProject(ctx: Ctx, projectId: string): Promise<void> {
   if (!current) return
   const { project, deployment } = current
   const name = appContainerName(project.name, deployment.number)
-  const state = await ctx.docker.containerState(name)
+  const state = await ctx.runtime.inspect(name)
   if (project.desiredState === 'stopped') {
-    if (state?.running) await ctx.docker.stopContainer(name, CONTAINER_STOP_GRACE_SECONDS)
+    if (state?.running) await ctx.runtime.stop(name, CONTAINER_STOP_GRACE_SECONDS)
     await stopStack(ctx, project)
     return
   }
@@ -204,7 +204,7 @@ async function reconcileProject(ctx: Ctx, projectId: string): Promise<void> {
     }
   }
   if (state && !state.running && !state.restarting) {
-    await ctx.docker.startContainer(name)
+    await ctx.runtime.start(name)
     ctx.log.info({ container: name }, 'Started stopped app container')
   } else if (!state) {
     if (

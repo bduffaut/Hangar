@@ -182,10 +182,10 @@ export async function runDeployment(
       // It is only stopped, so it can be started again if the new version does not come up.
       const paused: string[] = []
       if (project.strategy === 'recreate') {
-        for (const old of await ctx.docker.listManagedApps(project.id)) {
+        for (const old of await ctx.runtime.list({ kind: 'app', projectId: project.id })) {
           if (!old.running) continue
           log.system('Stopping the running version first, so the two never share storage')
-          await ctx.docker.stopContainer(old.id, CONTAINER_STOP_GRACE_SECONDS)
+          await ctx.runtime.stop(old.id, CONTAINER_STOP_GRACE_SECONDS)
           paused.push(old.id)
         }
       }
@@ -215,9 +215,9 @@ export async function runDeployment(
       } finally {
         if (!live && paused.length) {
           // The new version must be gone before the old one writes to the storage again.
-          if (containerName) await ctx.docker.removeContainer(containerName).catch(() => {})
+          if (containerName) await ctx.runtime.remove(containerName).catch(() => {})
           containerName = null
-          for (const id of paused) await ctx.docker.startContainer(id).catch(() => {})
+          for (const id of paused) await ctx.runtime.start(id).catch(() => {})
           log.system('Started the previous version again')
         }
       }
@@ -241,7 +241,7 @@ export async function runDeployment(
     )
   } finally {
     if (containerName && !live) {
-      await ctx.docker.removeContainer(containerName).catch((error: unknown) => {
+      await ctx.runtime.remove(containerName).catch((error: unknown) => {
         ctx.log.warn({ err: error, container: containerName }, 'Could not remove failed container')
       })
     }
@@ -410,10 +410,10 @@ async function waitUntilHealthy(
   )
 
   while (Date.now() - started < timeoutMs) {
-    const state = await ctx.docker.containerState(containerName)
+    const state = await ctx.runtime.inspect(containerName)
     if (!state || !state.running || state.restarting || state.restartCount > 0) {
       log.system('The app stopped while starting. Its last output:')
-      for (const line of await ctx.docker.containerLogTail(containerName, 20)) {
+      for (const line of await ctx.runtime.logTail(containerName, 20)) {
         log.write('stdout', line)
       }
       throw new PipelineError(
@@ -474,12 +474,12 @@ async function waitForOwnCheck(
   const started = Date.now()
   let last = ''
   while (Date.now() < deadline) {
-    const state = await ctx.docker.containerState(containerName)
+    const state = await ctx.runtime.inspect(containerName)
     if (!state?.running || state.restarting || state.restartCount > 0) {
       throw new PipelineError('health_check_failed', 'The app stopped during its own health check')
     }
-    const result = await ctx.docker
-      .execOnce(containerName, cmd, OWN_CHECK_TIMEOUT_MS)
+    const result = await ctx.runtime
+      .exec(containerName, cmd, OWN_CHECK_TIMEOUT_MS)
       .catch((error: unknown) => ({ exitCode: -1, output: String(error) }))
     if (result.exitCode === 0) {
       const seconds = Math.round((Date.now() - started) / 100) / 10
@@ -549,13 +549,11 @@ async function switchTraffic(
       )
   if (!live) return false
 
-  for (const old of await ctx.docker.listManagedApps(project.id)) {
+  for (const old of await ctx.runtime.list({ kind: 'app', projectId: project.id })) {
     if (old.id === container.id) continue
-    await ctx.docker
-      .removeContainer(old.id, CONTAINER_STOP_GRACE_SECONDS)
-      .catch((error: unknown) => {
-        ctx.log.warn({ err: error, container: old.name }, 'Could not remove previous container')
-      })
+    await ctx.runtime.remove(old.id, CONTAINER_STOP_GRACE_SECONDS).catch((error: unknown) => {
+      ctx.log.warn({ err: error, container: old.name }, 'Could not remove previous container')
+    })
   }
   return true
 }

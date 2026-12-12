@@ -145,7 +145,7 @@ async function forgetExpired(ctx: Ctx) {
 }
 
 async function isRunning(ctx: Ctx, container: string): Promise<boolean> {
-  const state = await ctx.docker.containerState(container).catch(() => null)
+  const state = await ctx.runtime.inspect(container).catch(() => null)
   return state?.running === true
 }
 
@@ -230,7 +230,8 @@ export async function exportApp(
         // Its writer holds still while its files are copied, so the copy is whole.
         const writerName = volume.service
           ? serviceContainerName(project.name, volume.service)
-          : (await ctx.docker.listManagedApps(project.id)).find((c) => c.running)?.id
+          : (await ctx.runtime.list({ kind: 'app', projectId: project.id })).find((c) => c.running)
+              ?.id
         const pause = Boolean(writerName && (await isRunning(ctx, writerName)))
         if (pause) await ctx.docker.pauseContainer(writerName!)
         try {

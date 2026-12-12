@@ -1,5 +1,6 @@
 import { PassThrough, type Readable } from 'node:stream'
 import Dockerode from 'dockerode'
+import type { WorkloadSpec } from '../core/runtime/types.ts'
 
 /**
  * The tunnel's network, shared with Traefik and core. Each account's apps and builds get a network
@@ -30,6 +31,8 @@ export const LABELS = {
   serviceSpec: 'hangar.service-spec',
   /** On a job's run container (D65): the run it belongs to. */
   run: 'hangar.run',
+  /** On a module's service container (D77): the module it belongs to. */
+  module: 'hangar.module',
 } as const
 
 /** One mount of an app container: a Hangar volume, or a library folder from the computer. */
@@ -50,31 +53,6 @@ export interface DataVolume {
 }
 
 export const TUNNEL_CONTAINER = 'hangar-tunnel'
-
-export interface AppContainerSpec {
-  name: string
-  image: string
-  projectId: string
-  deploymentId: string
-  env: Record<string, string>
-  memoryLimitMb: number
-  network: string
-  mounts?: AppMount[]
-  /** Pass /dev/dri (the graphics chip) through. */
-  gpu?: boolean
-  /** More networks to join, such as the app's private stack network. */
-  extraNetworks?: string[]
-  /** Other names the app answers to on `network`. */
-  aliases?: string[]
-  /** The command to run instead of the image's own. */
-  cmd?: string[]
-  /** USB devices (D55): a path on the computer (a link is followed) and where the app sees it. */
-  devices?: { path: string; mountPath: string }[]
-  /** On the computer's own network (D54): no Docker network, aliases, or published ports. */
-  hostNetwork?: boolean
-  /** Ports published on `hostIp` only (D51), never on every address of the computer. */
-  ports?: { port: number; protocol: 'tcp' | 'udp'; hostPort: number; hostIp: string }[]
-}
 
 /** A job's run (D65): a fresh container of the app's live image that runs one command, then goes. */
 /** A short-lived backup helper (D68). */
@@ -102,22 +80,6 @@ export interface RunContainerSpec {
   extraNetworks?: string[]
   mounts?: AppMount[]
   hostNetwork?: boolean
-}
-
-/** A supporting container of a stack (D44): never routed, only on its stack's network. */
-export interface ServiceContainerSpec {
-  name: string
-  image: string
-  projectId: string
-  service: string
-  /** A hash of image, env, and mounts: a different hash means the container must be replaced. */
-  specHash: string
-  env: Record<string, string>
-  memoryLimitMb: number
-  network: string
-  mounts: AppMount[]
-  healthCommand?: string
-  shmSizeMb?: number
 }
 
 /** Docker's view of a container's health: `none` when it has no health check. */
@@ -151,6 +113,8 @@ export interface ContainerState {
   health: ContainerHealth
   /** Health checks failed in a row; 0 without a health check. */
   failingStreak: number
+  /** The hash of what it was made from (`hangar.service-spec`), or null. */
+  fingerprint: string | null
 }
 
 /** Docker writes `0001-01-01T00:00:00Z` for a time that never happened. */
@@ -391,15 +355,21 @@ export function createDocker(docker = new Dockerode()) {
     },
 
     /** Creates and starts an app container on its network. Replaces a leftover with the same name. */
-    async runApp(spec: AppContainerSpec): Promise<string> {
+    /**
+     * Creates and starts a workload (D78): an app, a stack's service or a module's service, with
+     * the same limits for each. Replaces a leftover with the same name. A failure to start leaves
+     * nothing half made behind (a port another program holds, for example).
+     */
+    async runWorkload(spec: WorkloadSpec): Promise<string> {
       const leftover = await inspectContainer(spec.name)
       if (leftover) await docker.getContainer(leftover.Id).remove({ force: true, v: true })
-
+      const hostNetwork = spec.network === 'host'
+      const health = spec.healthCheck
       const container = await docker.createContainer({
         name: spec.name,
         Image: spec.image,
         Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
-        ...(spec.cmd?.length ? { Cmd: spec.cmd } : {}),
+        ...(spec.command?.length ? { Cmd: spec.command } : {}),
         ...(spec.ports?.length
           ? {
               ExposedPorts: Object.fromEntries(
@@ -409,16 +379,36 @@ export function createDocker(docker = new Dockerode()) {
           : {}),
         Labels: {
           [LABELS.managed]: 'true',
-          [LABELS.kind]: 'app',
-          [LABELS.project]: spec.projectId,
-          [LABELS.deployment]: spec.deploymentId,
+          [LABELS.kind]: spec.kind,
+          ...(spec.owner.projectId ? { [LABELS.project]: spec.owner.projectId } : {}),
+          ...(spec.owner.deploymentId ? { [LABELS.deployment]: spec.owner.deploymentId } : {}),
+          ...(spec.owner.service ? { [LABELS.service]: spec.owner.service } : {}),
+          ...(spec.owner.module ? { [LABELS.module]: spec.owner.module } : {}),
+          ...(spec.fingerprint ? { [LABELS.serviceSpec]: spec.fingerprint } : {}),
         },
-        ...(spec.aliases?.length && !spec.hostNetwork
+        ...(health
+          ? {
+              Healthcheck: {
+                Test: ['CMD-SHELL', health.command],
+                Interval: health.intervalSeconds * 1e9,
+                Timeout: health.timeoutSeconds * 1e9,
+                Retries: health.retries,
+                StartPeriod: health.startSeconds * 1e9,
+              },
+            }
+          : {}),
+        ...(spec.aliases?.length && !hostNetwork
           ? { NetworkingConfig: { EndpointsConfig: { [spec.network]: { Aliases: spec.aliases } } } }
           : {}),
         HostConfig: {
-          ...appHostConfig(spec),
-          ...(spec.hostNetwork ? { NetworkMode: 'host' } : {}),
+          ...appHostConfig({
+            network: spec.network,
+            memoryLimitMb: spec.resources.memoryMb,
+            mounts: spec.mounts,
+          }),
+          RestartPolicy: { Name: spec.restart ?? 'unless-stopped' },
+          ...(spec.resources.cpus ? { NanoCpus: Math.round(spec.resources.cpus * 1e9) } : {}),
+          ...(spec.resources.shmMb ? { ShmSize: spec.resources.shmMb * 1024 * 1024 } : {}),
           PortBindings: Object.fromEntries(
             (spec.ports ?? []).map((p) => {
               if (!p.hostIp || p.hostIp === '0.0.0.0') throw new Error('Ports need an address')
@@ -441,68 +431,15 @@ export function createDocker(docker = new Dockerode()) {
         },
       })
       try {
-        for (const network of spec.hostNetwork ? [] : (spec.extraNetworks ?? [])) {
+        for (const network of hostNetwork ? [] : (spec.extraNetworks ?? [])) {
           await docker.getNetwork(network).connect({ Container: container.id })
         }
         await container.start()
       } catch (error) {
-        // A port another program holds, for example: leave nothing half made behind.
         await container.remove({ force: true }).catch(() => {})
         throw error
       }
       return container.id
-    },
-
-    /**
-     * Creates and starts a stack service (D44) with the same limits as an app, reachable on its
-     * stack network at its service name. Replaces a leftover with the same name.
-     */
-    async runService(spec: ServiceContainerSpec): Promise<string> {
-      const leftover = await inspectContainer(spec.name)
-      if (leftover) await docker.getContainer(leftover.Id).remove({ force: true, v: true })
-      const container = await docker.createContainer({
-        name: spec.name,
-        Image: spec.image,
-        Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
-        Labels: {
-          [LABELS.managed]: 'true',
-          [LABELS.kind]: 'service',
-          [LABELS.project]: spec.projectId,
-          [LABELS.service]: spec.service,
-          [LABELS.serviceSpec]: spec.specHash,
-        },
-        ...(spec.healthCommand
-          ? {
-              Healthcheck: {
-                Test: ['CMD-SHELL', spec.healthCommand],
-                Interval: 5e9,
-                Timeout: 5e9,
-                Retries: 5,
-                StartPeriod: 10e9,
-              },
-            }
-          : {}),
-        HostConfig: {
-          ...appHostConfig(spec),
-          ...(spec.shmSizeMb ? { ShmSize: spec.shmSizeMb * 1024 * 1024 } : {}),
-        },
-        NetworkingConfig: { EndpointsConfig: { [spec.network]: { Aliases: [spec.service] } } },
-      })
-      await container.start()
-      return container.id
-    },
-
-    /** A container's health, its image's spec hash label, and whether it runs; null if missing. */
-    async serviceState(
-      name: string,
-    ): Promise<{ running: boolean; health: ContainerHealth; specHash: string | null } | null> {
-      const info = await inspectContainer(name)
-      if (!info) return null
-      return {
-        running: info.State.Running,
-        health: (info.State.Health?.Status as ContainerHealth | undefined) ?? 'none',
-        specHash: info.Config.Labels?.[LABELS.serviceSpec] ?? null,
-      }
     },
 
     /** Creates a stack's private network if needed. Only the stack's own containers join it. */
@@ -531,6 +468,7 @@ export function createDocker(docker = new Dockerode()) {
         oomKilled: info.State.OOMKilled,
         health: (info.State.Health?.Status as ContainerHealth | undefined) ?? 'none',
         failingStreak: info.State.Health?.FailingStreak ?? 0,
+        fingerprint: info.Config.Labels?.[LABELS.serviceSpec] ?? null,
       }
     },
 
@@ -756,6 +694,7 @@ export function createDocker(docker = new Dockerode()) {
     listManagedRuns: () => listManaged('run'),
     listManagedApps: (projectId?: string) => listManaged('app', projectId),
     listManagedServices: (projectId?: string) => listManaged('service', projectId),
+    listManagedModules: (module?: string) => listManaged('module', undefined, module),
     listTunnels: () => listManaged('tunnel'),
     listOtherContainers: listOthers,
 
@@ -1066,11 +1005,13 @@ export function createDocker(docker = new Dockerode()) {
   }
 
   async function listManaged(
-    kind: 'app' | 'service' | 'tunnel' | 'run',
+    kind: 'app' | 'service' | 'tunnel' | 'run' | 'module',
     projectId?: string,
+    module?: string,
   ): Promise<ManagedContainer[]> {
     const label = [`${LABELS.managed}=true`, `${LABELS.kind}=${kind}`]
     if (projectId) label.push(`${LABELS.project}=${projectId}`)
+    if (module) label.push(`${LABELS.module}=${module}`)
     const containers = await docker.listContainers({ all: true, filters: { label } })
     return containers.map((c) => ({
       id: c.Id,

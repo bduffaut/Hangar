@@ -1,4 +1,5 @@
 import type { Ctx } from '../context.ts'
+import type { WorkloadSpec } from '../core/runtime/types.ts'
 import type { Deployment } from '../modules/deployments/repo.ts'
 import { getEnv } from '../modules/env-vars/service.ts'
 import type { Project } from '../modules/projects/repo.ts'
@@ -103,32 +104,36 @@ export async function startAppContainer(
       'This app publishes ports, but Hangar does not know this computer’s Tailscale address (HANGAR_LAN_IP). Run sudo hangar-tailscale.',
     )
   }
-  const spec = {
+  const spec: WorkloadSpec = {
     name,
+    kind: 'app',
     // Other apps of the account reach it by its name (D50).
     ...(alias ? { aliases: [alias] } : {}),
     ...(ports.length ? { ports: ports.map((p) => ({ ...p, hostIp: ip! })) } : {}),
-    ...(project.hostNetwork ? { hostNetwork: true } : {}),
     // A template's own command, while the app runs any version of the template's image.
     ...(template?.command &&
     project.image &&
     imageRepository(project.image) === imageRepository(template.image)
-      ? { cmd: template.command }
+      ? { command: template.command }
       : {}),
     ...(devices.length
       ? { devices: devices.map(({ path, mountPath }) => ({ path, mountPath })) }
       : {}),
     image,
-    projectId: project.id,
-    deploymentId: deployment.id,
+    owner: { projectId: project.id, deploymentId: deployment.id },
     env: { ...env, PORT: String(port) },
-    memoryLimitMb: project.memoryLimitMb,
-    network,
+    // Advanced overrides (progressive disclosure): a CPU limit and a restart policy, if set.
+    resources: {
+      memoryMb: project.memoryLimitMb,
+      ...(project.advanced.cpus ? { cpus: project.advanced.cpus } : {}),
+    },
+    ...(project.advanced.restart ? { restart: project.advanced.restart } : {}),
+    network: project.hostNetwork ? 'host' : network,
     mounts,
     gpu: project.gpu,
-    ...(stackNetwork ? { extraNetworks: [stackNetwork] } : {}),
+    ...(stackNetwork && !project.hostNetwork ? { extraNetworks: [stackNetwork] } : {}),
   }
-  const id = await ctx.docker.runApp(spec).catch((error: unknown) => {
+  const id = await ctx.runtime.deploy(spec).catch((error: unknown) => {
     const inUse = portInUseMessage(error, ports)
     throw inUse ? new Error(inUse) : error
   })

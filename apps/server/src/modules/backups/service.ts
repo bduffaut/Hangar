@@ -433,7 +433,8 @@ async function backUp(
       if (!(await ctx.docker.inspectDataVolume(source))) continue
       const writer = volume.service
         ? serviceContainerName(project.name, volume.service)
-        : (await ctx.docker.listManagedApps(project.id)).find((c) => c.running)?.id
+        : (await ctx.runtime.list({ kind: 'app', projectId: project.id })).find((c) => c.running)
+            ?.id
       const pause = Boolean(writer && !onDrive && (await isRunning(ctx, writer)))
       try {
         if (pause) await ctx.docker.pauseContainer(writer!)
@@ -551,7 +552,7 @@ async function restore(ctx: Ctx, run: repo.BackupRun, repository: Repository, si
 }
 
 async function isRunning(ctx: Ctx, container: string): Promise<boolean> {
-  const state = await ctx.docker.containerState(container).catch(() => null)
+  const state = await ctx.runtime.inspect(container).catch(() => null)
   return state?.running === true
 }
 

@@ -60,5 +60,22 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Workloads run through the runtime (D78), so a Kubernetes runtime can replace Docker without
+    // touching the services above it. Docker's own adapter keeps builds, volumes, images and
+    // helper containers, which a cluster does differently.
+    files: ['apps/server/src/**', 'apps/server/test/**'],
+    ignores: ['apps/server/src/core/runtime/**', 'apps/server/src/platform/docker.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "MemberExpression[object.property.name='docker'][property.name=/^(runWorkload|startContainer|stopContainer|removeContainer|restartContainer|containerState|followLogs|containerLogTail|containerStats|execOnce|listManagedApps|listManagedServices|listManagedModules)$/]",
+          message: 'Run, stop, inspect and list workloads with ctx.runtime (D78).',
+        },
+      ],
+    },
+  },
   prettier,
 )

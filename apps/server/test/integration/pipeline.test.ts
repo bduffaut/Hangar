@@ -85,7 +85,10 @@ describe('a project through its lifecycle', () => {
     // The failure is recorded first and the container removed just after, so give it a moment.
     await expect
       .poll(
-        async () => (await h.ctx.docker.listManagedApps(projectId)).map((c) => c.deploymentId),
+        async () =>
+          (await h.ctx.runtime.list({ kind: 'app', projectId: projectId })).map(
+            (c) => c.deploymentId,
+          ),
         { timeout: 15_000 },
       )
       .toEqual([before.currentDeploymentId])
@@ -159,7 +162,7 @@ describe('a project through its lifecycle', () => {
     expect((await h.fetchApp(name())).body).toContain('fixture: dockerfile-app greeting=hello')
     // Previous versions get a grace period to shut down after traffic has moved.
     await eventually(async () => {
-      expect(await h.ctx.docker.listManagedApps(projectId)).toHaveLength(1)
+      expect(await h.ctx.runtime.list({ kind: 'app', projectId: projectId })).toHaveLength(1)
     })
   })
 })
@@ -219,7 +222,7 @@ describe('interrupting builds', () => {
     expect([retry!.commitSha, retry!.trigger]).toEqual([sha, 'manual'])
     await requestCancel(h.ctx, retry!.id)
     expect((await h.waitForEnd(retry!, 120_000)).status).toBe('cancelled')
-    expect(await h.ctx.docker.listManagedApps(project.id)).toEqual([])
+    expect(await h.ctx.runtime.list({ kind: 'app', projectId: project.id })).toEqual([])
     expect(docker('exec', 'hangar-core', 'ls', '-A', h.ctx.config.buildDir)).toBe('')
   })
 

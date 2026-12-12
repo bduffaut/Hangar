@@ -90,32 +90,46 @@ export async function ensureStack(
       .digest('hex')
       .slice(0, 16)
 
-    const state = await ctx.docker.serviceState(name)
-    if (state?.specHash === specHash) {
+    const state = await ctx.runtime.inspect(name)
+    if (state?.fingerprint === specHash) {
       if (state.running && state.health !== 'unhealthy' && state.health !== 'starting') continue
       if (!state.running) {
         log(`Starting ${service.name}`)
-        await ctx.docker.startContainer(name)
+        await ctx.runtime.start(name)
       }
     } else {
       if (state) {
         log(`Replacing ${service.name}: its image or settings changed`)
-        await ctx.docker.removeContainer(name, CONTAINER_STOP_GRACE_SECONDS)
+        await ctx.runtime.remove(name, CONTAINER_STOP_GRACE_SECONDS)
       }
       log(`Starting ${service.name} (${image})`)
       await ctx.docker.ensureImage(image)
-      await ctx.docker.runService({
+      await ctx.runtime.deploy({
         name,
+        kind: 'service',
         image,
-        projectId: project.id,
-        service: service.name,
-        specHash,
+        owner: { projectId: project.id, service: service.name },
+        fingerprint: specHash,
         env,
-        memoryLimitMb: service.memoryLimitMb,
+        resources: {
+          memoryMb: service.memoryLimitMb,
+          ...(service.shmSizeMb ? { shmMb: service.shmSizeMb } : {}),
+        },
         network,
+        // Reachable on its stack network at its service name, never routed.
+        aliases: [service.name],
         mounts,
-        ...(service.healthCommand ? { healthCommand: service.healthCommand } : {}),
-        ...(service.shmSizeMb ? { shmSizeMb: service.shmSizeMb } : {}),
+        ...(service.healthCommand
+          ? {
+              healthCheck: {
+                command: service.healthCommand,
+                intervalSeconds: 5,
+                timeoutSeconds: 5,
+                retries: 5,
+                startSeconds: 10,
+              },
+            }
+          : {}),
       })
     }
     await waitUntilReady(ctx, name, service.name)
@@ -130,11 +144,11 @@ async function waitUntilReady(ctx: Ctx, name: string, service: string): Promise<
   let upSince: number | null = null
   let downChecks = 0
   while (Date.now() < deadline) {
-    const state = await ctx.docker.serviceState(name)
+    const state = await ctx.runtime.inspect(name)
     // Down on two checks in a row: it exited (one check may catch a restart in progress).
     downChecks = state?.running ? 0 : downChecks + 1
     if (!state || downChecks >= 2) {
-      const tail = state ? await ctx.docker.containerLogTail(name, 20).catch(() => []) : []
+      const tail = state ? await ctx.runtime.logTail(name, 20).catch(() => []) : []
       throw new StackError(
         `${service} stopped while starting${tail.length ? `. Its last lines:\n${tail.join('\n')}` : ''}`,
       )
@@ -154,7 +168,7 @@ async function waitUntilReady(ctx: Ctx, name: string, service: string): Promise<
 export async function stackStatus(ctx: Ctx, project: Project): Promise<ServiceView[]> {
   return Promise.all(
     stackServices(ctx, project).map(async (service) => {
-      const state = await ctx.docker.serviceState(serviceContainerName(project.name, service.name))
+      const state = await ctx.runtime.inspect(serviceContainerName(project.name, service.name))
       return {
         name: service.name,
         image: serviceImage(service, project.image ?? ''),
@@ -176,9 +190,8 @@ export async function stackStatus(ctx: Ctx, project: Project): Promise<ServiceVi
 /** Stops an app's services, for a stopped app. Their containers and data stay. */
 export async function stopStack(ctx: Ctx, project: Project): Promise<void> {
   if (stackServices(ctx, project).length === 0) return
-  for (const container of await ctx.docker.listManagedServices(project.id)) {
-    if (container.running)
-      await ctx.docker.stopContainer(container.id, CONTAINER_STOP_GRACE_SECONDS)
+  for (const container of await ctx.runtime.list({ kind: 'service', projectId: project.id })) {
+    if (container.running) await ctx.runtime.stop(container.id, CONTAINER_STOP_GRACE_SECONDS)
   }
 }
 
@@ -186,8 +199,8 @@ export async function stopStack(ctx: Ctx, project: Project): Promise<void> {
 export async function removeStack(ctx: Ctx, projectId: string): Promise<void> {
   // An empty id would match every stack's services.
   if (!projectId) throw new Error('removeStack needs a project id')
-  for (const container of await ctx.docker.listManagedServices(projectId)) {
-    await ctx.docker.removeContainer(container.id, CONTAINER_STOP_GRACE_SECONDS)
+  for (const container of await ctx.runtime.list({ kind: 'service', projectId: projectId })) {
+    await ctx.runtime.remove(container.id, CONTAINER_STOP_GRACE_SECONDS)
   }
   await ctx.docker.removeAppNetwork(stackNetworkName(projectId))
 }

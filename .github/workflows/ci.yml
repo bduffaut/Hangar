@@ -45,6 +45,10 @@ jobs:
           for i in $(seq 1 60); do curl -sf localhost:3000/api/health && exit 0; sleep 2; done
           exit 1
       - run: pnpm test:integration
+      - name: Runtime conformance on Docker
+        run: pnpm --filter @hangar/server exec vitest run src/core/runtime
+        env:
+          HANGAR_DOCKER_TESTS: '1'
       - name: Core logs
         if: failure()
         run: docker logs hangar-core
