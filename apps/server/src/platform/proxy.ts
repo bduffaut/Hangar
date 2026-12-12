@@ -370,6 +370,28 @@ export function createProxy(options: { dynamicDir: string; apiUrl: string; apiKe
         `Traefik did not pick up the route for ${service} within ${timeoutMs / 1000}s`,
       )
     },
+
+    /** Waits until Traefik no longer sends any of `service`'s visits to `urls` (D84). */
+    async waitForServiceWithout(
+      service: string,
+      urls: string[],
+      timeoutMs = 10_000,
+    ): Promise<void> {
+      const deadline = Date.now() + timeoutMs
+      const endpoint = `${options.apiUrl}/api/http/services/${service}@file`
+      while (Date.now() < deadline) {
+        const response = await fetch(endpoint, {
+          headers: { [PROXY_API_KEY_HEADER]: options.apiKey },
+        }).catch(() => null)
+        if (response?.status === 404) return
+        if (response?.ok) {
+          const body = (await response.json()) as Partial<Service>
+          if (!body.loadBalancer?.servers?.some((server) => urls.includes(server.url ?? ''))) return
+        }
+        await sleep(200)
+      }
+      throw new Error(`Traefik still routed to a copy of ${service} after ${timeoutMs / 1000}s`)
+    },
   }
 }
 

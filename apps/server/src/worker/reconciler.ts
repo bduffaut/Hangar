@@ -18,7 +18,7 @@ import { LABELS } from '../platform/docker.ts'
 import { appContainerName, appCopyName, copyNumberOf } from '../platform/names.ts'
 import type { WorkloadSummary } from '../core/runtime/types.ts'
 import { copiesOf } from './copies.ts'
-import { renderRouting } from '../platform/proxy.ts'
+import { appServiceName, appUpstreamUrl, renderRouting } from '../platform/proxy.ts'
 import { ensureOwnerNetwork, startAppContainer, upstreamHost } from './app-container.ts'
 import { ensureStack, stopStack } from './stack.ts'
 
@@ -75,7 +75,15 @@ export function runningCopies(
     .map((w) => w.name)
 }
 
-async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {}): Promise<void> {
+/**
+ * `leaving` names copies (D84) about to be removed: they are left out of the routing now, so no
+ * visit reaches a copy in the moment between its removal and the next routing write.
+ */
+async function writeRouting(
+  ctx: Ctx,
+  overrides: Record<string, RouteTarget> = {},
+  leaving: ReadonlySet<string> = new Set(),
+): Promise<void> {
   const settings = await getSettings(ctx.db)
   if (!settings.lanIp || !settings.lanDomain) {
     ctx.log.warn('No LAN address configured yet (HANGAR_LAN_IP); routing is not written')
@@ -100,7 +108,9 @@ async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {
       const host = routed ? await upstreamHost(ctx, row, number).catch(() => null) : null
       const copies =
         host && !row.hostNetwork && number !== null
-          ? runningCopies(workloads, row.id, row.name, number, deploymentId)
+          ? runningCopies(workloads, row.id, row.name, number, deploymentId).filter(
+              (copy) => !leaving.has(copy),
+            )
           : []
       return {
         id: row.id,
@@ -290,7 +300,24 @@ async function reconcileCopies(
 ): Promise<void> {
   const existing = await copiesOfDeployment(ctx, project, deployment)
   const { count } = await copiesOf(ctx, project)
-  for (const extra of existing.filter((c) => c.copy > count)) {
+  const extras = existing.filter((c) => c.copy > count)
+  const routed = extras.filter((c) => c.running)
+  if (routed.length) {
+    // Take them out of Traefik's list first, so no visit lands on a copy that is going away.
+    const port = deployment.port ?? DEFAULT_APP_PORT
+    await withAdvisoryLock(ctx.db, ROUTING_LOCK, async () => {
+      await writeRouting(ctx, {}, new Set(routed.map((c) => c.name)))
+      await ctx.proxy
+        .waitForServiceWithout(
+          appServiceName(project.name),
+          routed.map((c) => appUpstreamUrl({ host: c.name, port })),
+        )
+        .catch((error: unknown) => {
+          ctx.log.warn({ err: error, project: project.name }, 'Traefik kept a copy in its list')
+        })
+    })
+  }
+  for (const extra of extras) {
     await ctx.runtime.remove(extra.id, CONTAINER_STOP_GRACE_SECONDS)
     ctx.log.info({ container: extra.name }, 'Removed an app copy that is no longer asked for')
   }
