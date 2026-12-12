@@ -33,6 +33,8 @@ export interface WorkloadSpec {
   name: string
   kind: WorkloadKind
   image: string
+  /** Instead of the image's own entrypoint, such as a shell that writes a config file first. */
+  entrypoint?: string[]
   /** Instead of the image's own command. */
   command?: string[]
   env: Record<string, string>

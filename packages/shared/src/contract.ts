@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import * as b from './backups.ts'
 import * as cat from './catalog-schema.ts'
+import * as ins from './instruments.ts'
 import * as m from './mail.ts'
 import * as mod from './modules.ts'
 import * as mv from './moves.ts'
@@ -814,6 +815,13 @@ export const contract = {
     path: '/api/modules',
     access: 'session',
     response: mod.moduleList,
+  }),
+  instrumentsOverview: endpoint({
+    method: 'GET',
+    path: '/api/m/instruments/overview',
+    access: 'session',
+    query: ins.instrumentsQuery,
+    response: ins.instrumentsOverview,
   }),
   setModuleEnabled: endpoint({
     method: 'PUT',

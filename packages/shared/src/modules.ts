@@ -30,3 +30,4 @@ export type ModuleView = z.infer<typeof moduleView>
 export const moduleList = z.object({ modules: z.array(moduleView) })
 export const moduleParams = z.object({ id: moduleId })
 export const moduleToggle = z.object({ enabled: z.boolean() })
+export type ModuleList = z.infer<typeof moduleList>

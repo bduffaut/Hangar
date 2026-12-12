@@ -4,6 +4,11 @@
 // renders it unchanged.
 import {
   catalogApp,
+  INSTRUMENT_RANGES,
+  type InstrumentPoint,
+  type InstrumentRange,
+  type InstrumentsOverview,
+  type ModuleList,
   isAppWidgetKind,
   findAddon,
   nextCronRun,
@@ -1340,5 +1345,60 @@ export function demoAppBackups(): AppBackupsView {
       bytes: 3.4 * 1024 ** 3,
       volumes: ['data', 'database'],
     })),
+  }
+}
+
+/** The tour's one module (D77), on, with its page. */
+export const demoModules = (): ModuleList => ({
+  modules: [
+    {
+      id: 'instruments',
+      name: 'Instruments',
+      description:
+        "Charts of the computer's CPU, memory, disk and temperature, and each app's own use, over the last hour, day or week.",
+      enabled: true,
+      pages: [{ path: '/m/instruments', title: 'Instruments', icon: 'gauge' }],
+      services: [
+        { name: 'prometheus', running: true },
+        { name: 'node-exporter', running: true },
+      ],
+    },
+  ],
+})
+
+/** A week of believable readings for the tour's Instruments page (D81). */
+export function demoInstruments(range: InstrumentRange): InstrumentsOverview {
+  const { seconds, stepSeconds: step } = INSTRUMENT_RANGES[range]
+  const to = Math.floor(now() / 1000 / step) * step
+  const steps = Math.floor(seconds / step) + 1
+  const curve = (seed: number, base: number, swing: number, noise: number): InstrumentPoint[] => {
+    const random = seeded(seed + steps)
+    return Array.from({ length: steps }, (_, i) => {
+      const at = to - (steps - 1 - i) * step
+      const hour = new Date(at * 1000).getUTCHours()
+      const daily = Math.max(0, Math.sin(((hour - 7) / 24) * 2 * Math.PI))
+      const value = base + swing * daily + noise * (random() - 0.5)
+      return [at, Math.round(Math.max(0, value) * 100) / 100]
+    })
+  }
+  const apps = demoProjects()
+    .slice(0, 6)
+    .map((p, i) => ({
+      projectId: p.id,
+      name: p.name,
+      cpu: curve(11 * (i + 1), 0.6 + i * 0.4, 1.5 + i, 0.8),
+      memory: curve(17 * (i + 1), (60 + i * 45) * 2 ** 20, 12 * 2 ** 20, 6 * 2 ** 20),
+    }))
+  return {
+    range,
+    ready: true,
+    problem: null,
+    host: {
+      cpu: curve(3, 9, 14, 6),
+      memory: curve(5, 46, 6, 2),
+      disk: curve(7, 38, 0.2, 0.1),
+      temperature: curve(9, 44, 7, 2),
+    },
+    apps,
   }
 }

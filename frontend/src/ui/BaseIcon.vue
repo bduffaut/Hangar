@@ -53,6 +53,7 @@ const paths = {
   layout: 'M3 3h18v18H3zM3 9h18M9 21V9',
   undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
   redo: 'm15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
+  gauge: 'M3.5 17a9 9 0 1 1 17 0M12 14l4-5M12 14h.01',
 } as const
 
 withDefaults(defineProps<{ name: IconName; size?: number; label?: string }>(), { size: 18 })

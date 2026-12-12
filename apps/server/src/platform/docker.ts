@@ -331,6 +331,33 @@ export function createDocker(docker = new Dockerode()) {
       }
     },
 
+    /**
+     * A module's own network (D81): internal, so nothing on it reaches the internet, and joined
+     * only by the module's services and `peers` (core). Safe to repeat.
+     */
+    async ensureModuleNetwork(name: string, moduleId: string, peers: string[]): Promise<void> {
+      const network = docker.getNetwork(name)
+      const info = (await network.inspect().catch(async (error: unknown) => {
+        if (!isNotFound(error)) throw error
+        await docker.createNetwork({
+          Name: name,
+          Driver: 'bridge',
+          Internal: true,
+          Labels: { [LABELS.managed]: 'true', [LABELS.module]: moduleId },
+        })
+        return network.inspect()
+      })) as { Containers?: Record<string, { Name: string }> }
+      const attached = Object.values(info.Containers ?? {}).map((c) => c.Name)
+      for (const peer of peers) {
+        if (attached.includes(peer)) continue
+        await network.connect({ Container: peer }).catch((error: unknown) => {
+          // Not a container here (development and tests), or attached a moment ago.
+          const status = (error as { statusCode?: number }).statusCode
+          if (status !== 404 && status !== 403) throw error
+        })
+      }
+    },
+
     /** A network's gateway: the computer itself, as seen from containers on that network. */
     async networkGateway(name: string): Promise<string | null> {
       const info = (await docker
@@ -369,6 +396,7 @@ export function createDocker(docker = new Dockerode()) {
         name: spec.name,
         Image: spec.image,
         Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
+        ...(spec.entrypoint?.length ? { Entrypoint: spec.entrypoint } : {}),
         ...(spec.command?.length ? { Cmd: spec.command } : {}),
         ...(spec.ports?.length
           ? {
