@@ -42,6 +42,7 @@ import DeviceEditor from './DeviceEditor.vue'
 import HttpsEditor from './HttpsEditor.vue'
 import VisitorsSwitch from './VisitorsSwitch.vue'
 import PreviewsSwitch from './PreviewsSwitch.vue'
+import AdvancedSettings from './AdvancedSettings.vue'
 import AppWidgetSetup from './AppWidgetSetup.vue'
 import DatabasesEditor from './DatabasesEditor.vue'
 import StorageEditor from './StorageEditor.vue'
@@ -490,6 +491,9 @@ function goTo(id: string) {
           </div>
         </HgPanel>
         <PreviewsSwitch :project="project" />
+      </section>
+      <section id="ps-advanced" class="hg-settings-section" data-section="Advanced">
+        <AdvancedSettings :project="project" />
       </section>
       <section id="ps-move" class="hg-settings-section" data-section="Move">
         <AppMove :project="project" />

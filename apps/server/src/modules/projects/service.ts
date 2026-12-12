@@ -33,6 +33,8 @@ import {
   type CatalogInstall,
   type UserRole,
   type CatalogService,
+  type AppAdvancedSettings,
+  cleanAdvanced,
 } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
 import { projectLockKey, withAdvisoryLock } from '../../db/lock.ts'
@@ -123,6 +125,8 @@ export type ProjectPatch = ProjectSettings &
     trackVisitors?: boolean
     /** A preview app for each pull request (D73). */
     previews?: boolean
+    /** Advanced overrides, as a whole set. */
+    advanced?: AppAdvancedSettings
   }
 
 const IMAGE_PROBLEM =
@@ -632,8 +636,12 @@ export async function updateProjectSettings(
     privateHttps,
     trackVisitors,
     previews,
+    advanced,
     ...settings
   } = patch
+  if ((advanced?.buildCommand || advanced?.startCommand) && project.kind !== 'source') {
+    throw new ProjectError('Build and start commands only apply to apps built from a repository.')
+  }
   if (previews && (project.kind !== 'source' || project.previewOf)) {
     throw new ProjectError('Only an app built from its repository can have previews.')
   }
@@ -707,6 +715,7 @@ export async function updateProjectSettings(
     ...(trackVisitors !== undefined ? { trackVisitors } : {}),
     ...(previews !== undefined ? { previews } : {}),
     ...(storage.gpu !== undefined ? { gpu: storage.gpu } : {}),
+    ...(advanced !== undefined ? { advanced: cleanAdvanced(advanced) } : {}),
   }
   // A change of storage or device alone leaves nothing to set on the project itself.
   if (Object.keys(row).length) await updateProject(ctx.db, project.id, row)
@@ -965,6 +974,7 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
       recent: recent
         .filter((d) => d.projectId === p.id)
         .map(({ id, number, status }) => ({ id, number, status })),
+      advanced: p.advanced ?? {},
       createdAt: p.createdAt.toISOString(),
     }
   })

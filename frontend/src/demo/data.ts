@@ -321,6 +321,7 @@ function buildProjects(): ProjectRecord[] {
         buildTimeoutMinutes: 15,
         triggerMode: seed.image ? 'manual' : index === 1 ? 'webhook' : 'poll',
         desiredState: seed.stopped ? 'stopped' : 'running',
+        advanced: {},
         url: template?.privateHttps
           ? 'https://hangar.tail1234.ts.net:8401'
           : template?.web === false

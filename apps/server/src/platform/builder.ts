@@ -26,6 +26,11 @@ export interface BuildRequest {
   noCache?: boolean
   signal?: AbortSignal
   onLine: LineHandler
+  /**
+   * Advanced overrides of what Railpack detected (hangar.yml's advanced.build). Railpack reads them
+   * as RAILPACK_BUILD_CMD and RAILPACK_START_CMD; a Dockerfile build has its own and ignores them.
+   */
+  commands?: { build?: string; start?: string }
   /** Called once the build method is known, before any output. */
   onMethod?: (method: BuildMethod) => void
 }
@@ -50,6 +55,14 @@ const TOOL_CONTROL_ENV =
 /** The env vars that are safe to hand to the Railpack CLI. */
 export function railpackEnv(secrets: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(secrets).filter(([key]) => !TOOL_CONTROL_ENV.test(key)))
+}
+
+/** The build and start commands as the env vars Railpack reads them from. */
+export function railpackCommands(request: Pick<BuildRequest, 'commands'>): Record<string, string> {
+  return {
+    ...(request.commands?.build ? { RAILPACK_BUILD_CMD: request.commands.build } : {}),
+    ...(request.commands?.start ? { RAILPACK_START_CMD: request.commands.start } : {}),
+  }
 }
 
 /** A fingerprint of a build's env vars (names and values), never stored alongside them. */
@@ -93,7 +106,7 @@ export function createBuilder(options: { railpackFrontend: string | null }) {
   async function railpackPlan(request: BuildRequest): Promise<string> {
     const planFile = path.join(request.workDir, 'railpack-plan.json')
     const args = ['prepare', request.contextDir, '--plan-out', planFile]
-    const env = railpackEnv(request.secrets)
+    const env = { ...railpackEnv(request.secrets), ...railpackCommands(request) }
     // A bare `--env NAME` makes Railpack read the value from its environment and list NAME as a
     // build secret in the plan.
     for (const key of Object.keys(env)) args.push('--env', key)
@@ -137,7 +150,7 @@ export function createBuilder(options: { railpackFrontend: string | null }) {
           '--build-arg',
           `BUILDKIT_SYNTAX=${options.railpackFrontend}`,
           '--build-arg',
-          `secrets-hash=${secretsHash(request.secrets)}`,
+          `secrets-hash=${secretsHash({ ...request.secrets, ...railpackCommands(request) })}`,
           '--build-arg',
           `cache-key=${request.cacheKey}`,
           '--file',

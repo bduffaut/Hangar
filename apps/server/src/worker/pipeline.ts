@@ -197,8 +197,14 @@ export async function runDeployment(
         containerName = container.name
         await updateDeployment(ctx.db, deployment.id, { containerId: container.id, port })
 
-        const timeout =
-          project.kind === 'image' ? IMAGE_HEALTH_CHECK_TIMEOUT_MS : HEALTH_CHECK_TIMEOUT_MS
+        // Advanced overrides (hangar.yml's advanced.healthCheck): a path that must answer with
+        // success, and more or less time than the default to do it.
+        const { healthPath, healthTimeoutSeconds } = project.advanced ?? {}
+        const timeout = healthTimeoutSeconds
+          ? healthTimeoutSeconds * 1000
+          : project.kind === 'image'
+            ? IMAGE_HEALTH_CHECK_TIMEOUT_MS
+            : HEALTH_CHECK_TIMEOUT_MS
         // An app on the computer's own network (D54) is reached at the computer's address.
         const host = await upstreamHost(ctx, project, deployment.number)
         await waitUntilHealthy(
@@ -208,8 +214,9 @@ export async function runDeployment(
           image,
           port,
           timeout,
-          await checkKind(ctx, project, port),
+          healthPath ? 'http' : await checkKind(ctx, project, port),
           host,
+          healthPath,
         )
         live = await switchTraffic(ctx, project, deployment, container, port, log, host)
       } finally {
@@ -326,6 +333,7 @@ async function build(
   await updateDeployment(ctx.db, deployment.id, { secretsHash: hash })
   if (noCache) log.system('Env vars changed since the last build; building without the cache')
   const builderName = ownerBuilderName(project.ownerId)
+  const advanced = project.advanced ?? {}
   await step('build_failed', signal, async () => {
     await ctx.builder.ensureBuilder(builderName, await ensureOwnerNetwork(ctx, project.ownerId))
     await ctx.builder.build({
@@ -335,16 +343,27 @@ async function build(
       workDir,
       tag,
       secrets: env,
+      commands: { build: advanced.buildCommand, start: advanced.startCommand },
       noCache,
       cacheKey: project.id,
       signal,
       onLine: log.write,
-      onMethod: (m) =>
+      onMethod: (m) => {
         log.system(
           m === 'dockerfile'
             ? 'Found a Dockerfile; building with it'
             : 'No Dockerfile found; detecting the framework with Railpack',
-        ),
+        )
+        if (m === 'railpack' && advanced.buildCommand) {
+          log.system(`Build command (from the app's advanced settings): ${advanced.buildCommand}`)
+        }
+        if (m === 'railpack' && advanced.startCommand) {
+          log.system(`Start command (from the app's advanced settings): ${advanced.startCommand}`)
+        }
+        if (m === 'dockerfile' && (advanced.buildCommand || advanced.startCommand)) {
+          log.system("The Dockerfile's own commands apply; the advanced build commands do not")
+        }
+      },
     })
   })
   log.system(`Built ${tag}`)
@@ -400,13 +419,16 @@ async function waitUntilHealthy(
   timeoutMs: number,
   kind: CheckKind = 'http',
   host: string = containerName,
+  /** A health path of the app's own: it must answer with a success, not just answer. */
+  healthPath?: string,
 ): Promise<void> {
-  const url = `http://${host}:${port}/`
+  const url = `http://${host}:${port}${healthPath ?? '/'}`
   const started = Date.now()
+  let last = 0
   log.system(
     kind === 'running'
       ? `Waiting for the app to keep running for ${STEADY_MS / 1000} s`
-      : `Waiting for the app to answer on port ${port} (up to ${timeoutMs / 1000} s)`,
+      : `Waiting for the app to answer on port ${port}${healthPath ? ` at ${healthPath}` : ''} (up to ${timeoutMs / 1000} s)`,
   )
 
   while (Date.now() - started < timeoutMs) {
@@ -444,12 +466,20 @@ async function waitUntilHealthy(
         return res
       })
       .catch(() => null)
-    if (response) {
+    if (response && healthPath && response.status >= 400) {
+      last = response.status
+    } else if (response) {
       const seconds = Math.round((Date.now() - started) / 100) / 10
       log.system(`The app answered with HTTP ${response.status} after ${seconds} s`)
       return waitForOwnCheck(ctx, log, containerName, image, started + timeoutMs)
     }
     await sleep(HEALTH_CHECK_INTERVAL_MS)
+  }
+  if (healthPath && last) {
+    throw new PipelineError(
+      'health_check_failed',
+      `${healthPath} answered with HTTP ${last}, not a success, for ${timeoutMs / 1000} seconds`,
+    )
   }
   throw new PipelineError(
     'health_check_failed',

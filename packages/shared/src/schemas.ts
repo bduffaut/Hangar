@@ -36,6 +36,7 @@ import {
   USERNAME_PATTERN,
 } from './validation.ts'
 import { ADDON_KINDS } from './addons.ts'
+import { appAdvancedInput } from './advanced.ts'
 import { quotaShape } from './quotas.ts'
 import { isValidTimeZone, parseCron } from './cron.ts'
 import {
@@ -479,6 +480,8 @@ export const projectPatch = projectInput
     trackVisitors: z.boolean().optional(),
     /** A preview app for each pull request from a branch of its repository (D73). */
     previews: z.boolean().optional(),
+    /** Advanced overrides, as a whole set (progressive disclosure). Applied on the next deploy. */
+    advanced: appAdvancedInput.optional(),
     ...appStorage,
   })
   .partial()
@@ -776,6 +779,8 @@ export const projectView = z.object({
   buildTimeoutMinutes: z.number().int(),
   triggerMode: z.enum(TRIGGER_MODES),
   desiredState: z.enum(DESIRED_STATES),
+  /** Advanced overrides of its defaults; `{}` when it runs on the defaults. */
+  advanced: appAdvancedInput,
   url: z.string().nullable(),
   /** Public addresses (hostnames) and the same as https:// URLs. */
   hostnames: z.array(z.string()),
