@@ -82,6 +82,32 @@ Each one is easy to find again here if you want it changed.
       there.
     - Build and start command overrides only apply to apps built from a repository; the file and
       the API refuse them on image and catalog apps.
+13. **Radar is on by default, and only reads (D82).** It starts no container of its own, so it
+    costs almost nothing. Three sweeps run in the worker: posture every 30 minutes (ports answering
+    on every network, SSH settings, weak passwords in env vars, newer versions, nothing backed up),
+    anomalies every 5 minutes on Instruments' readings (CPU or memory far from its own usual, memory
+    that keeps climbing), and threats every 5 minutes (Control Tower sign-in failures, and the
+    proxy's refused requests: password guessing, probing, bursts). Each sweep closes only the
+    findings of the checks it could actually run, so a probe that fails never makes a problem look
+    fixed, and what it could not check is shown to admins in plain words.
+    - The proxy keeps a local log of refused requests only (status 400 and up), with the time, the
+      address, the host, the path and the status, and nothing else (no headers but Cloudflare's
+      visitor address, no query strings, no cookies). Radar reads it every 5 minutes and empties it
+      past 5 MB, so it never fills the disk and never leaves the machine.
+    - A finding alerts its app's owner, or the admins for the computer, once a day while it stays
+      open. `modules.radar.alerts` sets the lowest severity that alerts (default `high`); the page
+      lists everything. Ignore keeps a finding listed but quiet.
+    - Fixes Hangar can make itself, for now only "update to the newest version", are owner-only and
+      go through the usual deployment, so they show in history and can be rolled back. Everything
+      else comes with steps.
+    - Members see findings about their own apps only; findings about the computer are for admins.
+    - **Explain is off until an admin picks a provider and a model** under
+      `modules.radar.explainer`: `ollama` (local, with `url`), `anthropic` or `openai` (with a key
+      set from the page or `PUT /api/m/radar/explainer-key`, sealed like any secret). There is no
+      default model on purpose: a model name written into Hangar would be out of date within months,
+      and choosing what may read your findings is the owner's call. It talks plain HTTP rather than
+      a provider's SDK, so it adds no dependency and works with any OpenAI-compatible server too.
+      Only the finding's title, detail and steps are sent, never logs or env vars.
 
 ## Where the spec and the repo disagreed
 
@@ -316,13 +342,20 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 - [x] Architecture decisions D76 onward, GUIDE, guides for `hangar.yml` and the CLI, CHANGELOG
 - [x] Integration tests in CI for config apply and the CLI
 
+### Phase 5: Radar (D82)
+
+- [x] Module tasks: `tasks` on a module, run by the worker on their own schedule
+- [x] Posture checks: ports on every network (from the host's socket tables and Docker), SSH
+      settings, weak passwords in env vars, newer versions, no backups; tests
+- [x] Anomaly detection on Instruments' readings (robust z-score against the last day, and a
+      steady climb for memory); tests
+- [x] Threat detection on sign-in failures and the proxy's refused requests; tests
+- [x] Optional explainer (Ollama, Anthropic, OpenAI-compatible), off by default; tests
+- [x] Radar page with fix, ignore and explain; alerts; `hangar radar sweep`; tour data
+- [x] Integration test for sweeping, ignoring and Explain
+
 ### Later phases (room is left for each)
 
-- **Radar, the security module.** Posture checks (exposed ports, default credentials, outdated
-  images from the existing update checks, SSH settings read from the host), then anomaly
-  detection on Instruments' readings, then log-based threat detection on app and proxy logs, then
-  an optional explainer: local Ollama when the graphics chip is there, or a key the owner gives,
-  that explains an alert in plain English and offers a fix as a `hangar.yml` change to approve.
 - **Replicas and load balancing on one node:** `advanced.replicas` in the file, `runtime.scale`,
   several servers per Traefik service with its health check. The file provider already supports it.
 - **Grafana in one click:** a catalog manifest with a provisioned data source pointing at
@@ -357,3 +390,8 @@ Docker integration run only:
   wrapper does).
 - Health check overrides against a real app run locally, because the development core runs
   outside Docker; CI's integration job covers them.
+- Radar's host probes on real hardware: reading `/proc/net/tcp` and `/etc/ssh` through a
+  read-only helper container, and Traefik's access log field names on a live proxy. Unit tests
+  cover the parsers with real samples; CI runs the sweeps but its machine has no SSH server.
+- The explainer against real Ollama, Anthropic and OpenAI servers (unit tests check the requests
+  it sends and the answers it reads).

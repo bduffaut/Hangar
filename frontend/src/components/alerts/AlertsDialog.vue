@@ -28,6 +28,7 @@ const look: Record<AlertKind, { icon: IconName; tone: 'bad' | 'warn' | 'good' }>
   temperature_high: { icon: 'server', tone: 'warn' },
   backup_failed: { icon: 'cloud', tone: 'bad' },
   config_invalid: { icon: 'settings', tone: 'bad' },
+  security_finding: { icon: 'radar', tone: 'bad' },
 }
 </script>
 

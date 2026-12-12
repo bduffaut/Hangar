@@ -94,6 +94,14 @@ export interface ManagedContainer {
   labels: Record<string, string>
 }
 
+export interface PublishedPort {
+  container: string
+  image: string
+  port: number
+  protocol: 'tcp' | 'udp'
+  projectId: string | null
+}
+
 export interface ContainerStats {
   cpuPercent: number
   memoryUsedBytes: number
@@ -1007,6 +1015,35 @@ export function createDocker(docker = new Dockerode()) {
     async imageDiskUsage(): Promise<number> {
       const images = await docker.listImages({ filters: { reference: ['hangar/*'] } })
       return images.reduce((sum, image) => sum + image.Size, 0)
+    },
+
+    /**
+     * Running containers with a port published on every address of the computer (0.0.0.0 or ::),
+     * for Radar's posture sweep (D82). Hangar publishes app ports on one address only (D51), so
+     * these are usually containers someone started by hand.
+     */
+    async publishedPorts(): Promise<PublishedPort[]> {
+      const containers = await docker.listContainers()
+      const found: PublishedPort[] = []
+      for (const c of containers) {
+        for (const port of c.Ports ?? []) {
+          if (!port.PublicPort || (port.IP !== '0.0.0.0' && port.IP !== '::')) continue
+          found.push({
+            container: (c.Names[0] ?? '').replace(/^\//, ''),
+            image: c.Image,
+            port: port.PublicPort,
+            protocol: port.Type === 'udp' ? 'udp' : 'tcp',
+            projectId: c.Labels?.[LABELS.project] ?? null,
+          })
+        }
+      }
+      const seen = new Set<string>()
+      return found.filter((p) => {
+        const key = `${p.container}:${p.port}/${p.protocol}`
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
     },
   }
   return api

@@ -46,6 +46,8 @@ export function createModuleRegistry(ctx: Ctx, modules: HangarModule[]) {
   let cache: { at: number; states: Map<string, ModuleState> } | null = null
   /** What the worker last converged each module's services to: a fingerprint, or null when off. */
   const converged = new Map<string, string | null>()
+  /** Tasks still running, by `<module>/<task>`, so a slow one is never started twice. */
+  const runningTasks = new Set<string>()
 
   async function states(fresh = false): Promise<Map<string, ModuleState>> {
     if (!fresh && cache && Date.now() - cache.at < STATE_CACHE_MS) return cache.states
@@ -182,6 +184,37 @@ export function createModuleRegistry(ctx: Ctx, modules: HangarModule[]) {
           )
         }
       }
+    },
+
+    /**
+     * Worker, once a minute: starts each task of a module that is on whose time has come. Returns
+     * once they finish, so a test can await them; the worker does not wait.
+     */
+    async runTasks(now = new Date()): Promise<void> {
+      const minute = Math.floor(now.getTime() / 60_000)
+      const current = await states(true)
+      const started: Promise<void>[] = []
+      for (const module of modules) {
+        const state = current.get(module.id)!
+        if (!state.enabled) continue
+        for (const task of module.tasks ?? []) {
+          const key = `${module.id}/${task.name}`
+          if (minute % Math.max(1, task.everyMinutes) !== 0 || runningTasks.has(key)) continue
+          runningTasks.add(key)
+          started.push(
+            task
+              .run(ctx, state.settings, now)
+              .catch((error: unknown) =>
+                ctx.log.warn(
+                  { err: error, module: module.id, task: task.name },
+                  'A module task failed',
+                ),
+              )
+              .finally(() => runningTasks.delete(key)),
+          )
+        }
+      }
+      await Promise.all(started)
     },
 
     /** Finds `hangar <id> <name>`. */

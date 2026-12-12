@@ -125,6 +125,28 @@ providers:
 log:
   level: INFO
 
+# Radar (D82): refused requests only (4xx and 5xx), with only the fields its threat checks read,
+# into a volume core reads and empties. Nothing leaves the computer. The tunnel's visitors all
+# come from cloudflared, so their own address is kept from the header Cloudflare adds.
+accessLog:
+  filePath: /var/log/traefik/access.log
+  format: json
+  filters:
+    statusCodes: ['400-599']
+  fields:
+    defaultMode: drop
+    names:
+      StartUTC: keep
+      entryPointName: keep
+      ClientHost: keep
+      RequestHost: keep
+      RequestPath: keep
+      DownstreamStatus: keep
+    headers:
+      defaultMode: drop
+      names:
+        Cf-Connecting-Ip: keep
+
 global:
   checkNewVersion: false
   sendAnonymousUsage: false

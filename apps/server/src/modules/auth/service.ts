@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import type { UserRole } from '@hangar/shared'
 import { hash, verify } from '@node-rs/argon2'
 import type { Ctx } from '../../context.ts'
+import { recordSignInFailure } from '../../core/security/events.ts'
 import { UserError } from '../../errors.ts'
 import { setSettings } from '../settings/repo.ts'
 import {
@@ -155,7 +156,8 @@ export function isValidCsrfToken(ctx: Ctx, sessionId: string, token: string | un
 
 // Sign-in
 
-export async function login(ctx: Ctx, username: string, password: string) {
+/** `ip` is where the attempt came from, kept with a failure for Radar (D82). */
+export async function login(ctx: Ctx, username: string, password: string, ip?: string) {
   const name = username.trim().toLowerCase()
   checkLockout(name)
   const user = await getUserByUsername(ctx.db, name)
@@ -164,6 +166,7 @@ export async function login(ctx: Ctx, username: string, password: string) {
   )
   if (!user || !valid) {
     recordFailure(name)
+    if (ip) await recordSignInFailure(ctx.db, ip, name)
     throw new AuthError(401, 'invalid_credentials', 'The username or password is not correct.')
   }
   failures.delete(name)

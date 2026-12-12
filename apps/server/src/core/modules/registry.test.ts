@@ -162,3 +162,75 @@ describe('routes', () => {
     await expect(server([stray])).rejects.toThrow(/outside \/api\/m\/gauges\//)
   })
 })
+
+describe('module tasks', () => {
+  function sweeper(log: string[], everyMinutes = 5, fail = false) {
+    return defineModule({
+      id: 'sweeper',
+      name: 'Sweeper',
+      description: 'Checks things',
+      settings: z.object({ level: z.string().default('low') }),
+      defaultEnabled: true,
+      tasks: [
+        {
+          name: 'sweep',
+          everyMinutes,
+          async run(_ctx, settings, now) {
+            log.push(`${settings.level} ${now.toISOString().slice(11, 16)}`)
+            if (fail) throw new Error('broke')
+          },
+        },
+      ],
+    })
+  }
+  const at = (hhmm: string) => new Date(`2026-12-12T${hhmm}:00Z`)
+
+  it('runs a task on its minute, with the module settings, and only while the module is on', async () => {
+    const log: string[] = []
+    const registry = createModuleRegistry(ctx, [sweeper(log)])
+    await registry.runTasks(at('10:00'))
+    await registry.runTasks(at('10:03'))
+    stored.modules = { sweeper: { enabled: true, level: 'high' } }
+    await registry.runTasks(at('10:05'))
+    stored.modules = { sweeper: { enabled: false } }
+    await registry.runTasks(at('10:10'))
+    expect(log).toEqual(['low 10:00', 'high 10:05'])
+  })
+
+  it('logs a failing task and runs it again next time', async () => {
+    const log: string[] = []
+    const registry = createModuleRegistry(ctx, [sweeper(log, 1, true)])
+    await registry.runTasks(at('10:00'))
+    await registry.runTasks(at('10:01'))
+    expect(log).toHaveLength(2)
+    expect(ctx.log.warn).toHaveBeenCalled()
+  })
+
+  it('does not start a task that is still running', async () => {
+    let release!: () => void
+    let runs = 0
+    const slow = defineModule({
+      id: 'slow',
+      name: 'Slow',
+      description: '',
+      settings: z.object({}),
+      defaultEnabled: true,
+      tasks: [
+        {
+          name: 'wait',
+          everyMinutes: 1,
+          run: () => {
+            runs++
+            return new Promise<void>((resolve) => (release = resolve))
+          },
+        },
+      ],
+    })
+    const registry = createModuleRegistry(ctx, [slow])
+    const first = registry.runTasks(at('10:00'))
+    await registry.runTasks(at('10:01'))
+    release()
+    await first
+    expect(runs).toBe(1)
+  })
+})

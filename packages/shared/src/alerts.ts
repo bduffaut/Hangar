@@ -14,6 +14,7 @@ export const ALERT_KINDS = [
   'temperature_high',
   'backup_failed',
   'config_invalid',
+  'security_finding',
 ] as const
 export type AlertKind = (typeof ALERT_KINDS)[number]
 

@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import * as b from './backups.ts'
 import * as cat from './catalog-schema.ts'
+import * as rad from './radar.ts'
 import * as ins from './instruments.ts'
 import * as m from './mail.ts'
 import * as mod from './modules.ts'
@@ -822,6 +823,47 @@ export const contract = {
     access: 'session',
     query: ins.instrumentsQuery,
     response: ins.instrumentsOverview,
+  }),
+  radarOverview: endpoint({
+    method: 'GET',
+    path: '/api/m/radar/overview',
+    access: 'session',
+    response: rad.radarOverview,
+  }),
+  radarSweep: endpoint({
+    method: 'POST',
+    path: '/api/m/radar/sweep',
+    access: 'admin',
+    response: rad.radarOverview,
+  }),
+  radarFix: endpoint({
+    method: 'POST',
+    path: '/api/m/radar/findings/:key/fix',
+    access: 'session',
+    params: rad.radarFindingParams,
+    response: rad.radarOverview,
+  }),
+  radarIgnore: endpoint({
+    method: 'PUT',
+    path: '/api/m/radar/findings/:key/ignored',
+    access: 'session',
+    params: rad.radarFindingParams,
+    body: rad.radarIgnoreBody,
+    response: rad.radarOverview,
+  }),
+  radarExplain: endpoint({
+    method: 'POST',
+    path: '/api/m/radar/findings/:key/explain',
+    access: 'session',
+    params: rad.radarFindingParams,
+    response: rad.radarExplanation,
+  }),
+  radarExplainerKey: endpoint({
+    method: 'PUT',
+    path: '/api/m/radar/explainer-key',
+    access: 'admin',
+    body: rad.radarExplainerKeyBody,
+    response: s.ok,
   }),
   setModuleEnabled: endpoint({
     method: 'PUT',

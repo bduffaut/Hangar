@@ -54,6 +54,7 @@ const paths = {
   undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
   redo: 'm15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
   gauge: 'M3.5 17a9 9 0 1 1 17 0M12 14l4-5M12 14h.01',
+  radar: 'M12 12 19 5M21 12a9 9 0 1 1-3.5-7.1M17 12a5 5 0 1 1-2-4M12 12h.01',
 } as const
 
 withDefaults(defineProps<{ name: IconName; size?: number; label?: string }>(), { size: 18 })

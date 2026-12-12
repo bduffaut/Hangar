@@ -1207,6 +1207,7 @@ export const alertsCopy = {
     temperature_high: 'The computer is running hot',
     backup_failed: 'A backup did not finish',
     config_invalid: 'hangar.yml could not be applied',
+    security_finding: 'Radar found something',
   },
   adminOnly: 'Admins only',
   settingsTitle: 'Where alerts go',

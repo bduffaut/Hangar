@@ -22,6 +22,13 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 - **Instruments (D81).** A module that keeps history: the computer's CPU, memory, disk and
   temperature, and each app's own CPU and memory, over an hour, a day or a week, on a new
   Instruments page. Off until you turn it on.
+- **Radar (D82).** A security module, on by default, that looks for weak spots (ports answering on
+  every network, SSH that accepts passwords, weak passwords in env vars, old versions, apps with
+  nothing backed up), unusual CPU and memory use once Instruments is on, and someone guessing
+  passwords or probing your apps. Each finding says what to do, and an old version can be updated
+  in one click. Findings alert from `modules.radar.alerts` (high by default). An optional
+  **Explain** button asks a model you choose (local Ollama, Anthropic or OpenAI) to explain a
+  finding in plain words.
 - **Let's Encrypt (D80).** On a server the internet can reach, `proxy.https.mode: acme` (or
   `HANGAR_PUBLIC_HTTPS=1` at install, or `sudo hangar-admin set-https acme`) gives each public
   address its own certificate on port 443. The Control Tower stays private.

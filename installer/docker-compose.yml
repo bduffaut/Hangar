@@ -40,6 +40,8 @@ services:
       - ./plugins-local:/plugins-local:ro
       # Let's Encrypt certificates and account (D80), kept across restarts and updates.
       - traefik-acme:/letsencrypt
+      # Refused requests, for Radar's threat checks (D82).
+      - traefik-logs:/var/log/traefik
     networks: [hangar, hangar-apps]
 
   hangar-core:
@@ -60,6 +62,7 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - traefik-dynamic:/var/lib/hangar/traefik
+      - traefik-logs:/var/lib/hangar/proxy-logs
       - hangar-builds:/tmp/hangar-builds
       # The https ports apps want, for the helper that runs `tailscale serve` (D57).
       - ./state:/var/lib/hangar/state
@@ -74,6 +77,7 @@ volumes:
   hangar-db-data:
   traefik-dynamic:
   traefik-acme:
+  traefik-logs:
   hangar-builds:
 
 networks:

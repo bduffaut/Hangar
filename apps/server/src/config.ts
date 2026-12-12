@@ -16,6 +16,8 @@ const envSchema = z.object({
   HANGAR_SESSION_SECRET: z.string().min(32),
   HANGAR_TRAEFIK_DYNAMIC_DIR: z.string().min(1).default('/var/lib/hangar/traefik'),
   HANGAR_TRAEFIK_API_URL: z.url().default('http://hangar-proxy:8082'),
+  // Traefik's log of refused requests, for Radar (D82): a volume the proxy writes and core empties.
+  HANGAR_PROXY_ACCESS_LOG: z.string().min(1).default('/var/lib/hangar/proxy-logs/access.log'),
   HANGAR_CORE_URL: z.url().default('http://hangar-core:3000'),
   // Only this host's addresses may set X-Forwarded-For.
   HANGAR_PROXY_HOST: z.string().min(1).default('hangar-proxy'),
@@ -74,6 +76,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     proxyApiKey: createHmac('sha256', e.HANGAR_SESSION_SECRET).update('proxy-api').digest('hex'),
     traefikDynamicDir: e.HANGAR_TRAEFIK_DYNAMIC_DIR,
     traefikApiUrl: e.HANGAR_TRAEFIK_API_URL,
+    proxyAccessLog: e.HANGAR_PROXY_ACCESS_LOG,
     coreUrl: e.HANGAR_CORE_URL,
     proxyHost: e.HANGAR_PROXY_HOST,
     migrationsDir: e.HANGAR_MIGRATIONS_DIR ?? path.resolve('drizzle'),
