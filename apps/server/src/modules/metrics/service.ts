@@ -1,3 +1,4 @@
+import { readingsByApp } from '../../worker/copies.ts'
 import type { MetricsSample } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
 
@@ -22,9 +23,11 @@ export function createMetricsSampler(ctx: Ctx) {
     ])
     const running = apps.filter((app) => app.running && app.projectId)
     const stats = await Promise.all(running.map((app) => ctx.runtime.stats(app.id)))
-    const containers = running.flatMap((app, i) =>
-      stats[i] ? [{ projectId: app.projectId!, ...stats[i] }] : [],
-    )
+    // One reading per app: its copies (D84) added together.
+    const containers = [...readingsByApp(running, stats)].map(([projectId, reading]) => ({
+      projectId,
+      ...reading,
+    }))
     const entry = { ts: new Date().toISOString(), host, containers }
     history.push(entry)
     if (history.length > HISTORY) history.shift()

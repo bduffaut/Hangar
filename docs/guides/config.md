@@ -49,11 +49,30 @@ picks the same defaults as the dashboard.
 | `build.command`          | Replaces the detected build command, for apps built from a repository.   |
 | `build.start`            | Replaces the detected start command.                                     |
 | `strategy`               | `rolling` (start the new version first) or `recreate`.                   |
+| `replicas`               | Copies of the app behind its address, from 1 to 8. One unless set.       |
 
 The same settings are in each app's **Settings → Advanced** in the dashboard.
 
 A custom health check path has to answer with a status below 400. The default path, `/`, still
 counts any answer, because many apps redirect or ask for a sign-in there.
+
+### Several copies of an app
+
+`replicas: 3` runs three copies of the same version on this computer. Visitors to the app's address
+are sent to each copy in turn, other apps of the account reach all of them by the app's name, and
+an update starts and checks every copy of the new version before any visitor reaches it. If one
+copy crashes, Docker starts it again and the others keep answering meanwhile. The number changes
+at once, without a new deployment.
+
+Copies suit a web app that keeps nothing on its own disk: its data lives in a database part, an
+add-on or somewhere else. Hangar runs one copy, and says why, for an app that keeps its own
+storage (two copies would write the same files), opens ports on the computer, uses a USB device,
+runs on the computer's own network or is not a web page.
+
+With copies, set `healthCheck.path` too. Traefik then asks every copy for that page every 10
+seconds and stops sending visitors to one that does not answer, until it answers again. Without a
+path, visitors still go to every running copy. The app's logs and `hangar exec` use the first copy,
+and its memory and CPU on the dashboard and in Instruments are all the copies added together.
 
 ## Secrets stay secret
 

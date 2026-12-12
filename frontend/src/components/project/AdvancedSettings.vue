@@ -4,6 +4,7 @@ import {
   HEALTH_PATH_PATTERN,
   HEALTH_TIMEOUT_SECONDS,
   type ProjectView,
+  REPLICAS,
   RESTART_POLICIES,
   type RestartPolicy,
 } from '@hangar/shared'
@@ -35,6 +36,7 @@ const cpus = ref('')
 const restart = ref<RestartPolicy | null>(null)
 const healthPath = ref('')
 const healthTimeout = ref('')
+const replicas = ref('')
 const buildCommand = ref('')
 const startCommand = ref('')
 
@@ -43,6 +45,7 @@ function load(a: AppAdvancedSettings) {
   restart.value = a.restart ?? null
   healthPath.value = a.healthPath ?? ''
   healthTimeout.value = a.healthTimeoutSeconds === undefined ? '' : String(a.healthTimeoutSeconds)
+  replicas.value = a.replicas === undefined ? '' : String(a.replicas)
   buildCommand.value = a.buildCommand ?? ''
   startCommand.value = a.startCommand ?? ''
 }
@@ -76,6 +79,19 @@ const timeoutValue = computed(() => {
     ? n
     : null
 })
+// Copies (D84): only a web app has an address to share between them.
+const canCopy = computed(() => props.project.web)
+const replicasValue = computed(() => {
+  const text = replicas.value.trim()
+  if (!text) return undefined
+  const n = Number(text)
+  return Number.isInteger(n) && n >= REPLICAS.min && n <= REPLICAS.max ? n : null
+})
+const replicasError = computed(() =>
+  replicasValue.value === null
+    ? `Enter a whole number from ${REPLICAS.min} to ${REPLICAS.max}.`
+    : null,
+)
 const cpusError = computed(() =>
   cpusValue.value === null ? 'Enter a number of cores, like 1.5.' : null,
 )
@@ -89,7 +105,9 @@ const pathError = computed(() =>
     ? 'Enter a path like /healthz.'
     : null,
 )
-const invalid = computed(() => !!(cpusError.value || timeoutError.value || pathError.value))
+const invalid = computed(
+  () => !!(cpusError.value || timeoutError.value || pathError.value || replicasError.value),
+)
 
 const busy = ref(false)
 const error = ref<string | null>(null)
@@ -103,6 +121,9 @@ async function save() {
     ...(restart.value && restart.value !== 'unless-stopped' ? { restart: restart.value } : {}),
     ...(healthPath.value.trim() ? { healthPath: healthPath.value.trim() } : {}),
     ...(timeoutValue.value ? { healthTimeoutSeconds: timeoutValue.value } : {}),
+    ...(canCopy.value && replicasValue.value && replicasValue.value > 1
+      ? { replicas: replicasValue.value }
+      : {}),
     ...(isSource.value && buildCommand.value.trim()
       ? { buildCommand: buildCommand.value.trim() }
       : {}),
@@ -179,6 +200,15 @@ async function save() {
           inputmode="numeric"
           :placeholder="project.kind === 'image' ? '180' : '60'"
         />
+      </BaseField>
+      <BaseField
+        v-if="canCopy"
+        label="Copies"
+        for="adv-replicas"
+        help="Copies of the app that share its address, so one can stop without visitors noticing. Changes right away. Not for an app that keeps its own storage."
+        :error="replicasError"
+      >
+        <BaseInput id="adv-replicas" v-model="replicas" inputmode="numeric" placeholder="1" />
       </BaseField>
       <template v-if="isSource">
         <BaseField

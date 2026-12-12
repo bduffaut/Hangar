@@ -114,7 +114,7 @@ export interface Runtime {
   readonly kind: 'docker' | 'memory' | 'kubernetes'
   /** Creates and starts it, replacing one with the same name. Returns its id. */
   deploy(spec: WorkloadSpec): Promise<string>
-  /** How many copies run. Docker runs one per workload until replicas land. */
+  /** How many copies run. Docker runs one per workload; an app's copies (D84) are workloads of their own. */
   scale(ref: WorkloadRef, replicas: number): Promise<void>
   start(ref: WorkloadRef): Promise<void>
   /** Already stopped or missing is fine. */

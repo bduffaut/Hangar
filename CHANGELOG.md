@@ -29,6 +29,10 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   in one click. Findings alert from `modules.radar.alerts` (high by default). An optional
   **Explain** button asks a model you choose (local Ollama, Anthropic or OpenAI) to explain a
   finding in plain words.
+- **Copies of an app (D84).** An app's Advanced settings, or `advanced.replicas` in `hangar.yml`,
+  can run up to 8 copies of it behind its address. Visitors are spread across them, a copy that
+  crashes is left out while it starts again, and an update checks every copy before switching.
+  For web apps that keep no storage of their own.
 - **Grafana, connected (D83).** With Instruments on, installing Grafana from the catalog gives you a
   Grafana that already reads this computer's history, with a ready "This computer" dashboard. The
   Instruments page links to it.

@@ -1,6 +1,7 @@
 // Per-app readings for Prometheus, from core itself (D81). Core already reads each app's CPU and
 // memory through the runtime, so Prometheus scrapes core instead of cAdvisor: cAdvisor would need
 // the Docker socket mounted, which Hangar never gives anything but core.
+import { readingsByApp } from '../../worker/copies.ts'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Ctx } from '../../context.ts'
 import { listProjectRoutes } from '../projects/repo.ts'
@@ -57,17 +58,13 @@ export async function readApps(ctx: Ctx): Promise<AppReading[]> {
   const names = new Map(projects.map((p) => [p.id, p.name]))
   const running = workloads.filter((w) => w.running && w.projectId && names.has(w.projectId))
   const stats = await Promise.all(running.map((w) => ctx.runtime.stats(w.id).catch(() => null)))
-  return running.flatMap((w, i) => {
-    const s = stats[i]
-    return s
-      ? [
-          {
-            projectId: w.projectId!,
-            app: names.get(w.projectId!)!,
-            cpuPercent: s.cpuPercent,
-            memoryBytes: s.memoryUsedBytes,
-          },
-        ]
-      : []
-  })
+  // One series per app: its current deployment's copies (D84) added together. Two series with the
+  // same labels would make Prometheus drop the whole scrape, as during a rolling deploy.
+  const current = new Map(projects.map((p) => [p.id, p.deploymentId]))
+  return [...readingsByApp(running, stats, current)].map(([projectId, s]) => ({
+    projectId,
+    app: names.get(projectId)!,
+    cpuPercent: s.cpuPercent,
+    memoryBytes: s.memoryUsedBytes,
+  }))
 }

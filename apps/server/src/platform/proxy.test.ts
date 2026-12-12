@@ -41,6 +41,39 @@ describe('renderRouting', () => {
     })
   })
 
+  it('spreads visits across an app’s copies, health-checked only with a path (D84)', () => {
+    const target = { host: 'hangar-app-blog-3', port: 3000 }
+    const copies = ['hangar-app-blog-3-r2', 'hangar-app-blog-3-r3']
+    const checked = renderRouting({
+      ...lanOnly,
+      apps: [{ name: 'blog', target, copies, healthPath: '/healthz' }],
+    }).http.services['app-blog']
+    expect(checked).toEqual({
+      loadBalancer: {
+        servers: [
+          { url: 'http://hangar-app-blog-3:3000' },
+          { url: 'http://hangar-app-blog-3-r2:3000' },
+          { url: 'http://hangar-app-blog-3-r3:3000' },
+        ],
+        healthCheck: { path: '/healthz', interval: '10s', timeout: '3s' },
+      },
+    })
+    const unchecked = renderRouting({
+      ...lanOnly,
+      apps: [{ name: 'blog', target, copies, healthPath: null }],
+    }).http.services['app-blog']
+    expect(unchecked?.loadBalancer.servers).toHaveLength(3)
+    expect(unchecked?.loadBalancer.healthCheck).toBeUndefined()
+    // One copy with a path is not checked: a single app keeps today's behaviour.
+    const single = renderRouting({
+      ...lanOnly,
+      apps: [{ name: 'blog', target, copies: [], healthPath: '/healthz' }],
+    }).http.services['app-blog']
+    expect(single).toEqual({
+      loadBalancer: { servers: [{ url: 'http://hangar-app-blog-3:3000' }] },
+    })
+  })
+
   it('leaves stopped apps to the LAN fallback', () => {
     const { routers, services } = renderRouting(lanOnly).http
     expect(routers['app-stopped']).toBeUndefined()
