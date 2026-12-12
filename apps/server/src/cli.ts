@@ -18,9 +18,7 @@ import { queueBranchHead } from './modules/deployments/service.ts'
 import { installCatalogApp } from './modules/projects/service.ts'
 import { users } from './db/schema.ts'
 import { eq } from 'drizzle-orm'
-import { formatProblems } from '@hangar/shared/config'
-import { listRevisions } from './core/config/current.ts'
-import { configSync } from './core/config/sync.ts'
+import { configCommand } from './core/config/command.ts'
 
 const USAGE = `Usage: hangar-admin <command>
 
@@ -49,74 +47,6 @@ async function readLine(): Promise<string> {
   }
 }
 
-/** All of standard input. */
-async function readAll(): Promise<string> {
-  const chunks: Buffer[] = []
-  for await (const chunk of process.stdin) chunks.push(chunk as Buffer)
-  return Buffer.concat(chunks).toString('utf8')
-}
-
-async function configCommand(ctx: Parameters<typeof configSync>[0], args: string[]) {
-  const sync = configSync(ctx)
-  const [sub, arg] = args
-  switch (sub) {
-    case 'validate': {
-      const text = arg === '-' ? await readAll() : (await sync.store.read())?.text
-      if (text === undefined) throw new Error(`There is no ${sync.store.file} yet.`)
-      const problems = sync.validate(text)
-      if (problems.length) {
-        console.log(formatProblems(problems))
-        process.exitCode = 1
-      } else console.error('hangar.yml is valid.')
-      return
-    }
-    case 'plan': {
-      const outcome = await sync.plan()
-      if (!outcome.ok) {
-        console.log(formatProblems(outcome.problems))
-        process.exitCode = 1
-        return
-      }
-      console.log(
-        outcome.lines.length
-          ? outcome.lines.join('\n')
-          : 'Nothing to change: the server matches hangar.yml.',
-      )
-      return
-    }
-    case 'apply': {
-      const outcome = await sync.apply()
-      if (!outcome.ok) {
-        console.log(formatProblems(outcome.problems))
-        process.exitCode = 1
-        return
-      }
-      for (const line of outcome.lines) console.log(line)
-      for (const line of [...outcome.problems, ...outcome.failures]) console.log(`! ${line}`)
-      if (!outcome.lines.length && !outcome.failures.length && !outcome.problems.length) {
-        console.error('Nothing to change: the server matches hangar.yml.')
-      }
-      if (outcome.failures.length || outcome.problems.length) process.exitCode = 1
-      return
-    }
-    case 'show':
-      process.stdout.write(await sync.render())
-      return
-    case 'history':
-      for (const revision of await listRevisions(ctx, Number(arg) || 20)) {
-        const when = revision.createdAt.toISOString().slice(0, 19).replace('T', ' ')
-        console.log(
-          `${when}  ${revision.source}${revision.problems.length ? '  (not applied in full)' : ''}`,
-        )
-        for (const line of [...revision.changes, ...revision.problems.map((p) => `! ${p}`)]) {
-          console.log(`    ${line}`)
-        }
-      }
-      return
-    default:
-      throw new Error(USAGE)
-  }
-}
 
 async function main() {
   const [command, ...args] = process.argv.slice(2)
@@ -189,7 +119,7 @@ async function main() {
         break
       }
       case 'config':
-        await configCommand(ctx, args)
+        await configCommand(ctx, args, () => console.error(USAGE))
         break
       default:
         console.error(USAGE)

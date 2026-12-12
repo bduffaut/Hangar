@@ -59,6 +59,6 @@ systemctl disable --now hangar-https.path hangar-https.service >/dev/null 2>&1 |
 rm -f /etc/systemd/system/hangar-https.path /etc/systemd/system/hangar-https.service
 rm -f /etc/systemd/system/docker.service.d/hangar-tailscale.conf /etc/sysctl.d/90-hangar.conf
 systemctl daemon-reload >/dev/null 2>&1 || true
-rm -f /usr/local/bin/hangar-update /usr/local/bin/hangar-uninstall /usr/local/bin/hangar-admin \
+rm -f /usr/local/bin/hangar /usr/local/bin/hangar-update /usr/local/bin/hangar-uninstall /usr/local/bin/hangar-admin \
   /usr/local/bin/hangar-tailscale /usr/local/bin/hangar-doctor
 printf '\nHangar has been removed. Tailscale is still installed; remove it with: sudo apt-get remove tailscale\n'

@@ -53,6 +53,8 @@ if docker cp "$container:/app/installer/." "$staging" >/dev/null 2>&1; then
   install_proxy_plugins "$staging" && proxy_config_changed=1
   install -m 0755 "$staging/update.sh" /usr/local/bin/hangar-update
   install -m 0755 "$staging/uninstall.sh" /usr/local/bin/hangar-uninstall
+  # The everyday CLI (new in 0.5), passed through to hangar-core.
+  [ -f "$staging/hangar.sh" ] && install -m 0755 "$staging/hangar.sh" /usr/local/bin/hangar
   install_https_helper "$staging"
   if [ -f "$staging/tailscale.sh" ]; then
     install -m 0755 "$staging/tailscale.sh" "$HANGAR_DIR/tailscale.sh"

@@ -199,13 +199,14 @@ ok "All systems running"
 install -m 0755 "$SCRIPT_DIR/update.sh" /usr/local/bin/hangar-update
 install -m 0755 "$SCRIPT_DIR/uninstall.sh" /usr/local/bin/hangar-uninstall
 install -m 0755 "$SCRIPT_DIR/doctor.sh" /usr/local/bin/hangar-doctor
+install -m 0755 "$SCRIPT_DIR/hangar.sh" /usr/local/bin/hangar
 ln -sf "$HANGAR_DIR/tailscale.sh" /usr/local/bin/hangar-tailscale
 cat >/usr/local/bin/hangar-admin <<'ADMIN'
 #!/bin/sh
 exec docker exec -i hangar-core hangar-admin "$@"
 ADMIN
 chmod 0755 /usr/local/bin/hangar-admin
-ok "Installed hangar-update, hangar-uninstall, hangar-admin, hangar-tailscale, and hangar-doctor"
+ok "Installed hangar, hangar-update, hangar-uninstall, hangar-admin, hangar-tailscale, and hangar-doctor"
 
 # The database owns the address after the first start, so a changed .env alone would not reach
 # the running Hangar: apply an explicit or Tailscale address to it too.
