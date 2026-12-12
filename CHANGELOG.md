@@ -29,6 +29,9 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   in one click. Findings alert from `modules.radar.alerts` (high by default). An optional
   **Explain** button asks a model you choose (local Ollama, Anthropic or OpenAI) to explain a
   finding in plain words.
+- **A Kubernetes runtime (D86), for later.** Hangar can now run apps on a Kubernetes cluster such
+  as k3s, and is tested against one, but it keeps using Docker until the cluster module that
+  turns it on is built. Nothing changes on your server yet.
 - **Teams (D85).** An admin makes teams under **People**, and an app's owner shares the app with a
   team they are on, from its settings or with `team:` in `hangar.yml`. Teammates see it on their
   dashboard and use it as the owner does; only the owner deletes it, moves it or changes its team.

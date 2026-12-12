@@ -130,6 +130,15 @@ Each one is easy to find again here if you want it changed.
     env vars, because anyone who can deploy or run a command in an app can read its env anyway.
     Quotas stay on the owner, so sharing an app never gives anyone more room.
 
+17. **The Kubernetes runtime is built and tested, but not switched on (D86).** The runtime
+    interface covers running workloads, and the Kubernetes runtime meets it in full, against a
+    fake API in unit tests and against k3s with `HANGAR_K8S_TESTS=1`. Switching `ctx.runtime` to
+    it would still leave builds, volume data, backups and helper containers on Docker, which a
+    cluster does with a registry, PersistentVolumes and Jobs. Those need a real cluster to build
+    against, so they come with the `cluster` module once there is one. It talks to the cluster's
+    REST API with Node alone rather than `@kubernetes/client-node`, so Hangar gains no dependency
+    for a runtime most installs never turn on.
+
 ## Where the spec and the repo disagreed
 
 - **Single source of truth:** the spec puts all state in `hangar.yml`, the repo's principle 1 puts
@@ -407,15 +416,25 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 - [x] Leaving a team unshares the leaver's apps that were shared with it
 - [x] Unit test for the file; an API test for sharing, refusals and leaving; the tour has a team
 
+### Phase 9: a Kubernetes runtime (D86)
+
+- [x] A client for the cluster's API with no new dependency: requests, followed logs and exec
+- [x] Workloads as Deployments, Services, NetworkPolicies and claims, never privileged
+- [x] The runtime passes the conformance suite against a fake API; k3s with `HANGAR_K8S_TESTS=1`
+- [ ] Registry, volume data, Jobs for helpers, `nodes:` and placement: blocked until there is a
+      cluster to build against (Ben's hardware), then the `cluster` module switches it on
+
 ### Later phases (room is left for each)
 
-- **Multi-node on k3s:** a `cluster` module and a Kubernetes runtime behind the same interface;
-  `hangar.yml` gains `nodes:` and per-app placement.
+- **Multi-node on k3s:** a `cluster` module that switches `ctx.runtime` to the Kubernetes runtime
+  (D86) and moves images, volumes and helpers onto the cluster; `hangar.yml` gains `nodes:` and
+  per-app placement. Blocked until there is a cluster to build against.
 - **Charter nodes:** a small agent (`hangar-charter`) for a spare machine such as a gaming PC under
   WSL2. It joins as a worker tainted `hangar.dev/charter=preemptible:NoSchedule`, takes only
   workloads that tolerate it, starts accepting after a configurable idle time, evicts them within
   seconds of keyboard or mouse input, has `hangar charter hold|release|status`, and can be woken
-  from the main server with Wake-on-LAN.
+  from the main server with Wake-on-LAN. Blocked: it needs the `cluster` module above and a
+  Windows machine with WSL2 to run on, so none of it is built yet.
 
 ### Clean-ups
 
@@ -449,3 +468,7 @@ Docker integration run only:
 - Traefik's health check leaving out a copy that stopped answering, on a live proxy. CI checks
   that visits reach both copies of a two-copy app and that the number of copies changes at once;
   unit tests check the routing file it writes.
+- The Kubernetes runtime against a real k3s, including exec over its WebSocket, followed logs,
+  metrics-server and NetworkPolicies being enforced. There is no cluster here, so unit tests run
+  the conformance suite against a fake API, and `HANGAR_K8S_TESTS=1` runs it against k3s once
+  one is there.

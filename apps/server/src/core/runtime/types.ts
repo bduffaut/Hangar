@@ -1,10 +1,10 @@
 // The runtime (D78): how Hangar runs workloads, in words that do not depend on Docker. Docker
-// implements it today; a Kubernetes runtime for k3s can implement it later without the services
-// that deploy, stop, watch and inspect apps changing.
+// implements it, and so does a Kubernetes runtime for k3s (D86), without the services that
+// deploy, stop, watch and inspect apps changing.
 //
 // What stays outside on purpose: building images, Docker's volumes, pulling images and short-lived
 // helper containers (backups, probes, moves). A cluster does each of those differently (a
-// registry, PersistentVolumes, Jobs) and each gets its own interface when the k3s module comes.
+// registry, PersistentVolumes, Jobs) and each gets its own interface when the cluster module comes.
 import type { RestartPolicy } from '@hangar/shared'
 import type { Readable } from 'node:stream'
 

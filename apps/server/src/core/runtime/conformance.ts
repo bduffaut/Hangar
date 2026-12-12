@@ -1,6 +1,6 @@
 // What every runtime must do (D78). The in-memory runtime runs this in every test run; the Docker
-// runtime runs it against a real Docker when HANGAR_DOCKER_TESTS=1 (CI's integration job); a
-// Kubernetes runtime will run it against a k3s.
+// runtime runs it against a real Docker when HANGAR_DOCKER_TESTS=1 (CI's integration job); the
+// Kubernetes runtime (D86) runs it against a fake API always, and against k3s when HANGAR_K8S_TESTS=1.
 import { describe, expect, it } from 'vitest'
 import { ReplicasUnsupportedError, type Runtime, type WorkloadSpec } from './types.ts'
 
