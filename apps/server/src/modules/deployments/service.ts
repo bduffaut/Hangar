@@ -6,6 +6,7 @@ import {
   isTerminal,
 } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
+import { configSync } from '../../core/config/sync.ts'
 import { notFound, UserError } from '../../errors.ts'
 import { getProject, type Project, updateProject } from '../projects/repo.ts'
 import { canUse } from '../teams/service.ts'
@@ -55,10 +56,21 @@ export async function transition(
   return row
 }
 
-/** deploying → ready, and the deployment becomes the project's live one, atomically. */
+/**
+ * deploying → ready, and the deployment becomes the project's live one, atomically. A deploy or
+ * rollback by hand also marks the app as running, which `hangar.yml` holds as `state` (D76). That
+ * happens here in the worker, after the API request that queued it has already written the file,
+ * so the file is written again; otherwise it would still say `state: stopped`, and a full
+ * `hangar config apply` would stop the app.
+ */
 export async function goLive(ctx: Ctx, deployment: Deployment) {
   const outcome = await markDeploymentLive(ctx.db, deployment)
-  if (outcome === 'live') await publishStatus(ctx, { ...deployment, status: 'ready' })
+  if (outcome === 'live') {
+    await publishStatus(ctx, { ...deployment, status: 'ready' })
+    if (deployment.trigger === 'manual' || deployment.trigger === 'rollback') {
+      configSync(ctx).scheduleExport()
+    }
+  }
   return outcome
 }
 

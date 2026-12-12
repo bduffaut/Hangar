@@ -139,6 +139,9 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Fixed
 
+- **`hangar.yml` keeps up after a deploy by hand.** Deploying or rolling back a stopped app starts
+  it, and now the file says so too. Before, it kept `state: stopped`, and running
+  `hangar config apply` in full would stop the app again.
 - **Safer handling of what comes from outside.** An app file from another Hangar is checked for
   limits on its folders and jobs, app widgets stop reading an answer past 2 MB, alert webhooks
   cannot point at Hangar's own computer, mail sign-in needs TLS or STARTTLS, and pull requests
