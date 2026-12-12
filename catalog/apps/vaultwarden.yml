@@ -1,0 +1,38 @@
+# Vaultwarden: Your own password manager, for every device you use.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: vaultwarden
+name: Vaultwarden
+category: passwords
+summary: Your own password manager, for every device you use.
+description: 'Vaultwarden is a small server for the Bitwarden apps and browser extensions: it keeps
+  your passwords, notes, and cards encrypted on this computer, and your phone and laptop fill them
+  in. It only works on a secure https:// page, so Hangar gives it a private https:// address on your
+  Tailscale name, which only your own devices can open.'
+website: https://github.com/dani-garcia/vaultwarden
+image: vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f
+port: 80
+memoryLimitMb: 256
+volumes:
+  - name: data
+    mountPath: /data
+    purpose: Your encrypted vault, attachments, and settings
+    backup: true
+env: {}
+secrets:
+  - ADMIN_TOKEN
+privateHttps:
+  why:
+    The Bitwarden apps and the web vault refuse to work on a page whose address does not start with
+    https. Hangar gives Vaultwarden a private https:// address on your Tailscale name, and nothing
+    is opened to the internet.
+  env: DOMAIN
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app’s https:// address and create your account. Until you close sign-ups, anyone who
+    can open the address can make one, so do this first.
+  - In the Bitwarden phone app or browser extension, choose self-hosted, enter the same address, and
+    sign in.
+  - 'Close sign-ups: open this app’s Environment tab, add SIGNUPS_ALLOWED with the value false, and
+    press Update. The admin page at /admin opens with ADMIN_TOKEN from the same tab.'
+tier: standard

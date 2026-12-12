@@ -1,4 +1,4 @@
-import type { Session } from '@hangar/shared'
+import { type LocalCatalogProblem, type Session, setLocalCatalog } from '@hangar/shared'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, onUnauthorized, setCsrfToken } from '../api/client.ts'
@@ -14,6 +14,8 @@ export const useSessionStore = defineStore('session', () => {
   const loaded = ref(false)
   /** True when the server could not be reached on first load. */
   const unreachable = ref(false)
+  /** Manifests in the server's catalog.d that were left out, and why (admins only). */
+  const localCatalogProblems = ref<LocalCatalogProblem[]>([])
 
   const signedIn = computed(() => session.value !== null)
   const username = computed(() => session.value?.user.username ?? null)
@@ -25,6 +27,17 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   onUnauthorized(() => apply(null))
+
+  /**
+   * This server's own catalog apps (D79), merged into catalogApp() and catalogApps() before any
+   * page that lists or installs apps is drawn. Hangar's own catalog still shows if this fails.
+   */
+  async function loadLocalCatalog() {
+    if (IS_SITE || !session.value) return
+    const local = await api('localCatalog').catch(() => null)
+    setLocalCatalog(local?.apps ?? [])
+    localCatalogProblems.value = local?.problems ?? []
+  }
 
   /** Learns the current state once, on first navigation. */
   async function load() {
@@ -46,6 +59,7 @@ export const useSessionStore = defineStore('session', () => {
     }
     unreachable.value = false
     if (!needsSetup.value) apply(await api('me').catch(() => null))
+    await loadLocalCatalog()
     loaded.value = true
   }
 
@@ -54,6 +68,7 @@ export const useSessionStore = defineStore('session', () => {
     needsSetup,
     githubSignIn,
     unreachable,
+    localCatalogProblems,
     signedIn,
     /** On the site's tour (demo/mode.ts). */
     demo: IS_SITE,
@@ -68,6 +83,7 @@ export const useSessionStore = defineStore('session', () => {
     },
     async login(username: string, password: string) {
       apply(await api('login', { body: { username, password } }))
+      await loadLocalCatalog()
     },
     async logout() {
       await api('logout').catch(() => {})

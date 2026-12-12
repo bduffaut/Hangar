@@ -20,6 +20,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - name: Catalog is built from its manifests
+        run: pnpm catalog --check
       - run: pnpm typecheck
       - run: pnpm test
       # Traefik runs this from source (D59); the runner's own Go checks and tests it.

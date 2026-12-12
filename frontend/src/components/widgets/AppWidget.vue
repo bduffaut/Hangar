@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type AppWidgetKind, type AppWidgetView, appWidgetCopy, CATALOG } from '@hangar/shared'
+import { type AppWidgetKind, type AppWidgetView, appWidgetCopy, catalogApp } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { api, messageOf } from '../../api/client.ts'
 import type { DashboardWidgetProps } from '../../dashboard/index.ts'
@@ -12,7 +12,7 @@ import AppWidgetReading from '../apps/AppWidgetReading.vue'
 const props = defineProps<DashboardWidgetProps & { kind: AppWidgetKind }>()
 
 const apps = computed(() => props.data.projects.value.filter((p) => p.catalogId === props.kind))
-const appName = computed(() => CATALOG.find((a) => a.id === props.kind)?.name ?? props.kind)
+const appName = computed(() => catalogApp(props.kind)?.name ?? props.kind)
 const views = shallowRef<Record<string, AppWidgetView | string> | null>(null)
 
 async function load() {

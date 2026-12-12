@@ -1,0 +1,36 @@
+# File Browser: Upload, download, and share files from any browser.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: filebrowser
+name: File Browser
+category: files
+summary: Upload, download, and share files from any browser.
+description: 'File Browser gives you a simple web page to keep files on this computer: upload from
+  your phone, organize folders, and share a link to a file. Files are kept in storage that survives
+  updates.'
+website: https://filebrowser.org
+image: filebrowser/filebrowser:v2.63.23
+port: 80
+memoryLimitMb: 256
+volumes:
+  - name: files
+    mountPath: /srv
+    purpose: Your files
+    backup: true
+    bulk: true
+  - name: database
+    mountPath: /database
+    purpose: Accounts and shares
+    backup: true
+  - name: config
+    mountPath: /config
+    purpose: Settings
+    backup: true
+env: {}
+firstVisitorIsAdmin: false
+firstSteps:
+  - Open this app’s Logs in Hangar and find the password on the line that starts "User 'admin'
+    initialized".
+  - Sign in as admin with that password, then change it under Settings → Profile.
+  - Drag files onto the page to upload them.
+tier: standard

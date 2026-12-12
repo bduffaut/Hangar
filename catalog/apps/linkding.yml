@@ -1,0 +1,31 @@
+# linkding: Save and tag your bookmarks, and find them from any browser.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: linkding
+name: linkding
+category: home
+summary: Save and tag your bookmarks, and find them from any browser.
+description: linkding keeps your bookmarks in one place, with tags, notes, and a search that reads
+  the pages you saved. Browser extensions add the page you are on with one click, and it can keep a
+  copy of each page in case it disappears.
+website: https://linkding.link
+image: sissbruecker/linkding:1.47.0@sha256:e35cb50e0581178f245125ffaa909c565416c94c9f22ace305a7d234a4345522
+port: 9090
+memoryLimitMb: 512
+volumes:
+  - name: data
+    mountPath: /etc/linkding/data
+    purpose: Bookmarks, accounts, and saved pages
+    backup: true
+env:
+  LD_SUPERUSER_NAME: admin
+secrets:
+  - LD_SUPERUSER_PASSWORD
+addressEnv: LD_CSRF_TRUSTED_ORIGINS
+firstVisitorIsAdmin: false
+firstSteps:
+  - Find the password under Environment (LD_SUPERUSER_PASSWORD), then open the app and sign in as
+    admin.
+  - Install the linkding extension for your browser (Settings → Integrations) to save pages with one
+    click.
+tier: standard

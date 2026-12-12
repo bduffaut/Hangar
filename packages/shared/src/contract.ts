@@ -2,6 +2,7 @@
 // the dashboard derives its typed client from it, so the two cannot drift apart.
 import { z } from 'zod'
 import * as b from './backups.ts'
+import * as cat from './catalog-schema.ts'
 import * as m from './mail.ts'
 import * as mod from './modules.ts'
 import * as mv from './moves.ts'
@@ -382,6 +383,14 @@ export const contract = {
     access: 'session',
     params: s.catalogParams,
     response: s.catalogVersionsView,
+  }),
+
+  /** This server's own catalog manifests (D79), from catalog.d beside hangar.yml. */
+  localCatalog: endpoint({
+    method: 'GET',
+    path: '/api/catalog/local',
+    access: 'session',
+    response: cat.localCatalogView,
   }),
 
   // Libraries: folders on the computer that apps may use. Admins only.

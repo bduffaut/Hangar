@@ -1,0 +1,37 @@
+# Jellyfin: Watch your movies and shows on any device, like your own Netflix.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: jellyfin
+name: Jellyfin
+category: media
+summary: Watch your movies and shows on any device, like your own Netflix.
+description: 'Jellyfin organizes the videos in a folder on this computer, with posters and
+  descriptions, and streams them to phones, TVs, and browsers. It runs entirely here: no account
+  with anyone else, and only your Tailscale devices can reach it unless you make it public.'
+website: https://jellyfin.org
+image: jellyfin/jellyfin:12.4
+port: 8096
+memoryLimitMb: 2048
+volumes:
+  - name: config
+    mountPath: /config
+    purpose: Settings, users, and watch history
+    backup: true
+  - name: cache
+    mountPath: /cache
+    purpose: Thumbnails and converted video
+    backup: false
+library:
+  label: Movies and shows
+  mountPath: /media
+  hint: The folder that holds your videos. Jellyfin only reads it.
+  writable: false
+gpu:
+  hint: Converts video with the graphics chip, so it plays smoothly on phones and TVs.
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - 'Open the app and follow its setup: pick a language and create your Jellyfin account.'
+  - 'Add a library: choose "Movies" or "Shows" and the folder /media.'
+  - Install the Jellyfin app on your phone or TV and sign in with this address.
+tier: elevated

@@ -1,0 +1,35 @@
+# Audiobookshelf: Listen to your audiobooks and podcasts anywhere, and pick up where you left off.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: audiobookshelf
+name: Audiobookshelf
+category: media
+summary: Listen to your audiobooks and podcasts anywhere, and pick up where you left off.
+description: Audiobookshelf organizes the audiobooks in a folder on this computer, remembers where
+  each listener stopped, and has phone apps for listening on the go and offline. It can also follow
+  podcasts and download new episodes.
+website: https://www.audiobookshelf.org
+image: ghcr.io/advplyr/audiobookshelf:2.38.0
+port: 80
+memoryLimitMb: 1024
+volumes:
+  - name: config
+    mountPath: /config
+    purpose: Accounts, progress, and settings
+    backup: true
+  - name: metadata
+    mountPath: /metadata
+    purpose: Covers, descriptions, and the app’s own backups
+    backup: false
+library:
+  label: Audiobooks
+  mountPath: /audiobooks
+  hint: The folder that holds your audiobooks, one folder per book. Audiobookshelf only reads it.
+  writable: false
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app and create the root account.
+  - Add a library and choose the folder /audiobooks.
+  - Install the Audiobookshelf app on your phone and sign in with this address.
+tier: elevated

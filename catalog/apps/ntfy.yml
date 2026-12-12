@@ -1,0 +1,32 @@
+# ntfy: Send notifications to your phone from scripts, apps, and other servers.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: ntfy
+name: ntfy
+category: monitoring
+summary: Send notifications to your phone from scripts, apps, and other servers.
+description: 'ntfy delivers push notifications to your phone and computer: anything that can send a
+  web request (a script, a backup job, Uptime Kuma, Home Assistant) can notify you, by posting a
+  message to a topic you subscribe to in the ntfy app.'
+website: https://ntfy.sh
+image: binwiederhier/ntfy:v2.38.2@sha256:ca35419d29a834824db2440fa9320897fbe40b026c5fc2360c76ed3501b5e716
+command:
+  - serve
+port: 80
+memoryLimitMb: 256
+volumes:
+  - name: cache
+    mountPath: /var/cache/ntfy
+    purpose: Messages not yet delivered
+    backup: false
+env:
+  NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+  NTFY_BEHIND_PROXY: 'true'
+firstVisitorIsAdmin: false
+firstSteps:
+  - Install the ntfy app on your phone, add this address as your server (Settings, Default server),
+    and subscribe to a topic with a hard-to-guess name.
+  - 'Send a test from any computer with Tailscale: curl -d "Hello" <this address>/<your topic>.'
+  - Anyone who can reach it can use any topic, so keep it private, or set up its access control
+    before giving it a public address.
+tier: standard

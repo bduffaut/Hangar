@@ -4,3 +4,4 @@ apps/server/drizzle/
 docs/SPEC.md
 .cache/
 docker/site-headers.inc
+packages/shared/src/catalog.generated.ts

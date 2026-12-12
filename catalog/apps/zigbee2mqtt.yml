@@ -1,0 +1,52 @@
+# Zigbee2MQTT: Use Zigbee lights, sensors, and switches from any brand, with no hubs.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: zigbee2mqtt
+name: Zigbee2MQTT
+category: smart-home
+summary: Use Zigbee lights, sensors, and switches from any brand, with no hubs.
+description: Zigbee2MQTT talks to Zigbee devices (bulbs, buttons, door and motion sensors from IKEA,
+  Aqara, Philips, and many more) through a USB stick plugged into this computer, and passes them to
+  Home Assistant through Mosquitto. Install Mosquitto first, with the name mosquitto.
+website: https://www.zigbee2mqtt.io
+image: koenkk/zigbee2mqtt:2.14.3@sha256:fb4a6b0f6868ad1cd6a9996479802b2420e599c3463b62bbff8c8cd9a908f43a
+port: 8080
+device:
+  label: Zigbee stick
+  hint: The USB stick that talks to your Zigbee devices, like a Sonoff Zigbee 3.0 Dongle or a SkyConnect.
+  mountPath: /dev/zigbee
+memoryLimitMb: 512
+volumes:
+  - name: data
+    mountPath: /app/data
+    purpose: Settings, paired devices, and the Zigbee network key
+    backup: true
+files:
+  - volume: data
+    path: configuration.yaml
+    content: |
+      # Written by Hangar when Zigbee2MQTT was installed. Edit it freely: Hangar never writes
+      # it again while it exists. Zigbee2MQTT replaces GENERATE with your network's own keys.
+      version: 4
+      homeassistant:
+        enabled: true
+      mqtt:
+        server: mqtt://mosquitto:1883
+      serial:
+        port: /dev/zigbee
+      frontend:
+        enabled: true
+        port: 8080
+      advanced:
+        network_key: GENERATE
+        pan_id: GENERATE
+        ext_pan_id: GENERATE
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - 'Open the app: it shows the Zigbee network. Press Permit join, then pair each device as its
+    manual says (often by holding its button).'
+  - In Home Assistant, the devices appear by themselves through the MQTT integration.
+  - If it cannot reach the broker, install Mosquitto with the name mosquitto, or change mqtt.server
+    in configuration.yaml.
+tier: elevated

@@ -1,0 +1,46 @@
+# Minecraft (Bedrock): A Minecraft world for phones, consoles, and Windows, on your own computer.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: minecraft-bedrock
+name: Minecraft (Bedrock)
+category: games
+summary: A Minecraft world for phones, consoles, and Windows, on your own computer.
+description: 'A Minecraft: Bedrock Edition server, the version that runs on phones, tablets,
+  consoles, and Windows. It runs all the time on this computer, and players join with the address
+  Hangar shows from any device with Tailscale, with nothing open to the internet. Consoles cannot
+  add a server by address themselves: see the guide for the way round that.'
+website: https://www.minecraft.net
+image: itzg/minecraft-bedrock-server:2026.12.0@sha256:3dedf71ad74825736d20b6ee351f21546f6cd7fac1241a64e75bc1f54f058046
+port: 19132
+web: false
+ports:
+  - port: 19132
+    protocol: udp
+    purpose: Players join here
+questions:
+  - env: EULA
+    kind: accept
+    label: Accept the Minecraft EULA
+    hint: Mojang asks everyone who runs a server to accept its end user licence agreement.
+    link: https://www.minecraft.net/eula
+    value: 'TRUE'
+memoryLimitMb: 1536
+volumes:
+  - name: data
+    mountPath: /data
+    purpose: The world, players, and server settings
+    backup: true
+env:
+  TRANSPORT: raknet
+  VERSION: LATEST
+  SERVER_NAME: A Hangar world
+  ALLOW_LIST: 'false'
+firstVisitorIsAdmin: false
+firstSteps:
+  - 'In Minecraft: Bedrock Edition, open Play, then Servers, then Add Server, and enter the address
+    and port above.'
+  - To play with friends, share this computer with them from the Tailscale admin console (Machines,
+    then Share). They join with the same address.
+  - The server follows Minecraft’s newest version when it restarts. If friends cannot join after a
+    game update, press Update on this app.
+tier: elevated

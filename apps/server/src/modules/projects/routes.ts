@@ -24,6 +24,7 @@ import { stackStatus } from '../../worker/stack.ts'
 import { projectIcon } from './icon.ts'
 import { appVersion, catalogVersions } from './versions.ts'
 import { findTemplate } from '../catalog/templates.ts'
+import { localCatalog } from '../catalog/local.ts'
 import { UserError } from '../../errors.ts'
 
 export function projectRoutes(http: Http) {
@@ -52,6 +53,12 @@ export function projectRoutes(http: Http) {
     const project = await installCatalogApp(ctx, auth.user, params.id, input)
     if (deploy !== false) await queueBranchHead(ctx, project, 'manual')
     return projectView(ctx, await ownedProject(ctx, auth.user.id, project.id))
+  })
+
+  // This server's own manifests (D79). Why a file was left out is for admins only.
+  route(http, contract.localCatalog, async ({ auth }) => {
+    const { apps, problems } = localCatalog(ctx)
+    return { apps, problems: auth?.user.role === 'admin' ? problems : [] }
   })
 
   // Reads the template image's registry when nothing recent is cached (D60).

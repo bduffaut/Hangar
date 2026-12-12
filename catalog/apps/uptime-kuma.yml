@@ -1,0 +1,26 @@
+# Uptime Kuma: Watch your websites and apps, and get told when one goes down.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: uptime-kuma
+name: Uptime Kuma
+category: monitoring
+summary: Watch your websites and apps, and get told when one goes down.
+description: Uptime Kuma checks your sites, apps, and servers every minute and keeps a history of
+  when each was up. It can alert you by email, Discord, Telegram, ntfy, and many others, and can
+  show a public status page.
+website: https://uptime.kuma.pet
+image: louislam/uptime-kuma:2.5.12
+port: 3001
+memoryLimitMb: 512
+volumes:
+  - name: data
+    mountPath: /app/data
+    purpose: Monitors, history, and settings
+    backup: true
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - 'Open the app and choose SQLite as the database: it needs nothing else.'
+  - Create your admin account.
+  - Add a monitor for each site or app you want to watch, and a notification to hear about it.
+tier: standard

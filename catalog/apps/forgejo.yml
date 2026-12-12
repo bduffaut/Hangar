@@ -1,0 +1,28 @@
+# Forgejo: Your own Git server, with issues and pull requests, like a private GitHub.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: forgejo
+name: Forgejo
+category: developer
+summary: Your own Git server, with issues and pull requests, like a private GitHub.
+description: Forgejo hosts Git repositories with a web page for code, issues, pull requests, and
+  releases. Keep private projects at home, or mirror your GitHub repositories as a backup. Clone
+  over HTTP with its address.
+website: https://forgejo.org
+image: codeberg.org/forgejo/forgejo:17.0.2@sha256:879f4f10a98e3e167b32cde5f7ae3af0163d50bfacf567559a27a0e95a95670c
+port: 3000
+memoryLimitMb: 768
+volumes:
+  - name: data
+    mountPath: /data
+    purpose: Repositories, accounts, and settings
+    backup: true
+env:
+  FORGEJO__server__DISABLE_SSH: 'true'
+firstVisitorIsAdmin: true
+firstSteps:
+  - 'Open the app: its setup page is filled in. Under Server and third-party service settings, set
+    the Server domain and Base URL to this address, then create the administrator account at the
+    bottom.'
+  - Create a repository, or use New migration to mirror one from GitHub.
+tier: standard

@@ -1,5 +1,6 @@
 import { catalogApp, type CatalogApp } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
+import { localCatalog } from './local.ts'
 
 /**
  * Templates that exist only for the integration tests, when `HANGAR_TEST_TEMPLATES=1` outside
@@ -92,8 +93,12 @@ const TEST_TEMPLATES: CatalogApp[] = [
   },
 ]
 
-/** A catalog template by id, including the test ones when they are switched on. */
+/**
+ * A catalog template by id: Hangar's own, then this server's catalog.d (D79), then the test ones
+ * when they are switched on.
+ */
 export function findTemplate(ctx: Ctx, id: string): CatalogApp | null {
+  localCatalog(ctx)
   return (
     catalogApp(id) ??
     (ctx.config.testTemplates ? (TEST_TEMPLATES.find((t) => t.id === id) ?? null) : null)

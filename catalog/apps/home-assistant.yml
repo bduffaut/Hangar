@@ -1,0 +1,59 @@
+# Home Assistant: Your lights, sensors, and thermostat in one app, with automations that run at home.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: home-assistant
+name: Home Assistant
+category: smart-home
+summary: Your lights, sensors, and thermostat in one app, with automations that run at home.
+description: Home Assistant connects the smart devices in your home, from lights and plugs to
+  thermostats and sensors, and runs automations on this computer instead of in someone else’s cloud.
+  Its phone app gives you controls and notifications anywhere you have Tailscale.
+website: https://www.home-assistant.io
+image: ghcr.io/home-assistant/home-assistant:2026.11.3@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+port: 8123
+hostNetwork:
+  hint: Find devices that announce themselves on your home network, like Chromecast, HomeKit, and
+    DLNA. Home Assistant then also answers on port 8123 on every network this computer is on,
+    including your home network.
+memoryLimitMb: 1536
+volumes:
+  - name: config
+    mountPath: /config
+    purpose: Settings, automations, and history
+    backup: true
+files:
+  - volume: config
+    path: configuration.yaml
+    content: |
+      # Written by Hangar when Home Assistant was installed. Edit it freely: Hangar never
+      # writes it again while it exists.
+      default_config:
+
+      automation: !include automations.yaml
+      script: !include scripts.yaml
+      scene: !include scenes.yaml
+
+      http:
+        # Every visit arrives through Hangar's proxy, on a private Docker network.
+        use_x_forwarded_for: true
+        trusted_proxies:
+          - 10.0.0.0/8
+          - 172.16.0.0/12
+          - 192.168.0.0/16
+  - volume: config
+    path: automations.yaml
+    content: |
+      []
+  - volume: config
+    path: scripts.yaml
+    content: ''
+  - volume: config
+    path: scenes.yaml
+    content: ''
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app and create the owner account, then set your home’s location and time zone.
+  - Add your devices under Settings → Devices & services.
+  - Install the Home Assistant app on your phone and sign in with this address.
+tier: standard

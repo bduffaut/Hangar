@@ -8,7 +8,8 @@
     "./config": "./src/config/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "catalog": "node scripts/catalog.ts"
   },
   "dependencies": {
     "zod": "^4.6.7",

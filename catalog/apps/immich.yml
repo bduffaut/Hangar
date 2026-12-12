@@ -1,0 +1,65 @@
+# Immich: Back up the photos and videos on your phone, like your own Google Photos.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: immich
+name: Immich
+category: photos
+summary: Back up the photos and videos on your phone, like your own Google Photos.
+description: Immich backs up your phone’s camera roll automatically, then lets you browse it by
+  date, place, and person, and search it by what is in the picture. It runs as four parts on this
+  computer (the app, its database, a cache, and machine learning for faces and search), and Hangar
+  keeps them together.
+website: https://immich.app
+image: ghcr.io/immich-app/immich-server:v3.4.2
+port: 2283
+memoryLimitMb: 2048
+buildTimeoutMinutes: 45
+volumes:
+  - name: library
+    mountPath: /data
+    purpose: Your photos and videos
+    backup: true
+    bulk: true
+env:
+  DB_USERNAME: postgres
+  DB_DATABASE_NAME: immich
+secrets:
+  - DB_PASSWORD
+services:
+  - name: database
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    memoryLimitMb: 1024
+    env:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: postgres
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - name: database
+        mountPath: /var/lib/postgresql/data
+        purpose: Albums, people, and where each photo is
+        backup: true
+    shmSizeMb: 128
+  - name: redis
+    image: valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+    memoryLimitMb: 256
+    env: {}
+    volumes: []
+    healthCommand: redis-cli ping | grep -q PONG
+  - name: immich-machine-learning
+    image: ghcr.io/immich-app/immich-machine-learning:{version}
+    memoryLimitMb: 3072
+    env:
+      MACHINE_LEARNING_MODEL_REVISION: v2
+    volumes:
+      - name: model-cache
+        mountPath: /cache
+        purpose: Face and search models, downloaded once
+        backup: false
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app and create the admin account.
+  - Install the Immich app on your phone, sign in with this address, and turn on backup.
+  - 'Faces and search start working after the first photos arrive: the models download once, which
+    takes a few minutes.'
+tier: standard

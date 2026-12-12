@@ -47,7 +47,7 @@ Each one is easy to find again here if you want it changed.
    already has nightly encrypted restic backups to disk, S3 or SFTP (D68, D70) and invite-only
    accounts with admin and member roles, quotas and class mode (D30, D64). They stay. Teams
    (several people sharing apps) remain a later phase.
-7. **The catalog already has 36 apps**, as typed TypeScript in `packages/shared/src/apps.ts`. They
+7. **The catalog already has 35 apps**, as typed TypeScript in `packages/shared/src/apps.ts`. They
    move to one YAML manifest per app in `catalog/apps/`, checked against a zod schema in CI. The
    server reads the folder at start; the dashboard bundles it at build time and also asks the
    server, so an app dropped into `/opt/hangar/config/catalog.d/` shows up with no rebuild.
@@ -83,7 +83,7 @@ The repo is far past an MVP deploy tool (v0.4.0, 75 decisions in `docs/ARCHITECT
 - **Deploys:** from a GitHub repository by push, webhook or poll; Railpack detects the framework,
   a Dockerfile wins when present; zero-downtime switchover, rollback, previews per pull request,
   build logs and app logs live, env vars sealed at rest and passed to builds as BuildKit secrets.
-- **Apps:** a catalog of 36 templates (stacks with databases, kept folders, libraries, the
+- **Apps:** a catalog of 35 templates (stacks with databases, kept folders, libraries, the
   graphics chip, USB sticks, host network for Home Assistant), compose import, add-ons, jobs,
   update checks, widgets, moving an app between Hangars.
 - **Routing:** Traefik with a generated file, LAN names on sslip.io, private HTTPS over Tailscale,
@@ -105,7 +105,7 @@ The repo is far past an MVP deploy tool (v0.4.0, 75 decisions in `docs/ARCHITECT
 | One-command install                   | Exists                                                           | Config folder, `hangar` CLI on the host, ACME choice                |
 | Real authentication                   | Exists                                                           | Nothing new; module routes go through the same access check         |
 | Deploy from git, detection, env, logs | Exists                                                           | Advanced overrides: build and start commands, health check path     |
-| Catalog as data, one file per app     | 36 apps as TypeScript                                            | One YAML manifest per app, schema, loader, local additions          |
+| Catalog as data, one file per app     | 35 apps as TypeScript                                            | One YAML manifest per app, schema, loader, local additions          |
 | Reverse proxy, HTTPS, subdomains      | Traefik; HTTPS by Tailscale and Cloudflare                       | `acme` mode with Let's Encrypt                                      |
 | `hangar` CLI over SSH                 | `pnpm hangar` for development, `hangar-admin` for setup          | `hangar deploy`, `status`, `logs`, `exec`, `config`, `modules`      |
 | Progressive disclosure                | Partly (install and new project pages)                           | One Advanced section per app with every override optional           |
@@ -268,7 +268,7 @@ Progress is marked `[x]` when merged to `main` with CI green.
 
 ### Phase 2: the MVP core
 
-- [ ] Catalog as data: 36 manifests in `catalog/apps/`, schema, loaders for server and dashboard,
+- [ ] Catalog as data: 35 manifests in `catalog/apps/`, schema, loaders for server and dashboard,
       `catalog.d` for local additions, CI check
 - [ ] `hangar` CLI on the host over SSH: `deploy`, `status`, `logs`, `exec`, `config
 validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands

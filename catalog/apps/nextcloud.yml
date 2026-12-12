@@ -1,0 +1,63 @@
+# Nextcloud: Your files, calendar, and contacts on every device, like your own Google Drive.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: nextcloud
+name: Nextcloud
+category: files
+summary: Your files, calendar, and contacts on every device, like your own Google Drive.
+description: Nextcloud keeps your files on this computer and syncs them with its apps for phones and
+  computers, with sharing links, a calendar, contacts, and hundreds of add-ons. It runs as three
+  parts on this computer (the app, its database, and a cache), and Hangar keeps them together. Its
+  admin account is made while installing, with a password only you can see.
+website: https://nextcloud.com
+image: nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+port: 80
+memoryLimitMb: 1024
+volumes:
+  - name: html
+    mountPath: /var/www/html
+    purpose: The app, its settings, and its add-ons
+    backup: true
+  - name: data
+    mountPath: /var/www/html/data
+    purpose: Your files
+    backup: true
+    bulk: true
+env:
+  POSTGRES_HOST: database
+  POSTGRES_DB: nextcloud
+  POSTGRES_USER: nextcloud
+  REDIS_HOST: redis
+  NEXTCLOUD_ADMIN_USER: admin
+  NEXTCLOUD_TRUSTED_DOMAINS: '*'
+  TRUSTED_PROXIES: 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+secrets:
+  - POSTGRES_PASSWORD
+  - NEXTCLOUD_ADMIN_PASSWORD
+services:
+  - name: database
+    image: postgres:18@sha256:f5cbc081c25690710f3fc6f4c61a7565382bae01ca0d0f2028a53d7926b85a20
+    memoryLimitMb: 512
+    env:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: nextcloud
+      POSTGRES_DB: nextcloud
+    volumes:
+      - name: database
+        mountPath: /var/lib/postgresql
+        purpose: Accounts, shares, and where each file is
+        backup: true
+    healthCommand: pg_isready -U nextcloud -d nextcloud
+  - name: redis
+    image: valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+    memoryLimitMb: 256
+    env: {}
+    volumes: []
+    healthCommand: valkey-cli ping | grep -q PONG
+firstVisitorIsAdmin: false
+firstSteps:
+  - Find the admin password under Environment (NEXTCLOUD_ADMIN_PASSWORD), then open the app and sign
+    in as admin.
+  - Make an account for each person under Accounts, so the admin account stays for settings.
+  - Install the Nextcloud app on your phone and computer and sign in with this address.
+tier: standard

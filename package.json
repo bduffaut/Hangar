@@ -22,6 +22,7 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
     "db:generate": "pnpm --filter @hangar/server db:generate",
+    "catalog": "pnpm --silent --filter @hangar/shared catalog",
     "site": "pnpm --filter @hangar/frontend dev:site",
     "build:site": "pnpm --filter @hangar/frontend build:site",
     "test:site": "playwright test --config e2e/site/site.config.ts"
