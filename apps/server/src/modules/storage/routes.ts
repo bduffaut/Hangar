@@ -2,7 +2,7 @@ import { contract } from '@hangar/shared'
 import { type Http, OK, route } from '../../http/server.ts'
 import { deviceList } from '../devices/service.ts'
 import { portList } from '../ports/service.ts'
-import { ownedProject } from '../projects/service.ts'
+import { usableProject } from '../projects/service.ts'
 import {
   createLibrary,
   deleteLibrary,
@@ -17,7 +17,7 @@ export function storageRoutes(http: Http) {
   const { ctx } = http
 
   route(http, contract.projectStorage, async ({ auth, params }) =>
-    storageView(ctx, await ownedProject(ctx, auth.user.id, params.id)),
+    storageView(ctx, await usableProject(ctx, auth.user.id, params.id)),
   )
 
   route(http, contract.listLibraries, () => libraryList(ctx))

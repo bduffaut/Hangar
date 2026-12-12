@@ -40,7 +40,8 @@ else's cloud.
   catalog in one click, or run any published Docker image. Kept folders survive updates, and
   **libraries** share folders on the computer (your movies, your photos) read-only by default.
   More apps are on the [roadmap](docs/ROADMAP.md).
-- **Share it.** Invite family or a team; each person sees only their own apps.
+- **Share it.** Invite family or a team; each person sees their own apps, plus the ones shared
+  with their team.
 
 ![A project: its live version, build times, and resource use](docs/images/project.png)
 

@@ -34,6 +34,8 @@ export interface LibraryState {
 
 export interface AppState {
   owner: string
+  /** The team it is shared with (D85), or null. */
+  team: string | null
   kind: 'source' | 'image' | 'catalog'
   repo: string | null
   branch: string | null
@@ -140,6 +142,7 @@ export function resolveApp(
   const advanced = entry.advanced ?? {}
   return {
     owner: entry.owner ?? current?.owner ?? context.defaultOwner,
+    team: entry.team ?? null,
     kind,
     repo: entry.source?.repo ?? null,
     branch: entry.source ? (entry.source.branch ?? current?.branch ?? null) : null,
@@ -230,6 +233,7 @@ export function toFileApp(
   const defaults = context.defaultsFor(app.catalogId)
   const entry: AppConfig = {}
   if (app.owner !== context.defaultOwner) entry.owner = app.owner
+  if (app.team) entry.team = app.team
   if (app.kind === 'source' && app.repo) {
     entry.source = { repo: app.repo }
     if (app.branch) entry.source.branch = app.branch

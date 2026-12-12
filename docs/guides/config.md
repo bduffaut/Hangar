@@ -74,6 +74,12 @@ seconds and stops sending visitors to one that does not answer, until it answers
 path, visitors still go to every running copy. The app's logs and `hangar exec` use the first copy,
 and its memory and CPU on the dashboard and in Instruments are all the copies added together.
 
+### Sharing an app with a team
+
+`team: Family` at the app's level shares it with the team called Family, so everyone on it can use
+the app from their own account. Teams are made by an admin under **People**, and the app's owner
+has to be on the team. Leave `team` out to keep the app to its owner.
+
 ## Secrets stay secret
 
 Type an env var's value in plain text and Hangar encrypts it with the server's own key on the next

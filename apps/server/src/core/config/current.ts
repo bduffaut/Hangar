@@ -2,7 +2,7 @@
 import { type AddonKind, catalogImage, imageTag } from '@hangar/shared'
 import { asc, desc, eq, ne } from 'drizzle-orm'
 import type { Ctx } from '../../context.ts'
-import { configRevisions, users } from '../../db/schema.ts'
+import { configRevisions, teams, users } from '../../db/schema.ts'
 import { findTemplate } from '../../modules/catalog/templates.ts'
 import { listAppDevices } from '../../modules/devices/repo.ts'
 import { getEnv } from '../../modules/env-vars/service.ts'
@@ -60,6 +60,12 @@ export const describedApps = (projects: Project[]) => projects.filter((p) => !p.
 export async function readCurrentState(ctx: Ctx, accounts?: Account[]): Promise<ConfigState> {
   const people = accounts ?? (await listAccounts(ctx))
   const usernames = new Map(people.map((a) => [a.id, a.username]))
+  const teamNames = new Map(
+    (await ctx.db.select({ id: teams.id, name: teams.name }).from(teams)).map((t) => [
+      t.id,
+      t.name,
+    ]),
+  )
   const settings = await getSettings(ctx.db)
   const projects = describedApps(await listProjects(ctx.db))
   const ids = projects.map((p) => p.id)
@@ -81,6 +87,7 @@ export async function readCurrentState(ctx: Ctx, accounts?: Account[]): Promise<
         : null
     apps[project.name] = {
       owner: usernames.get(project.ownerId) ?? 'unknown',
+      team: project.teamId ? (teamNames.get(project.teamId) ?? null) : null,
       kind: project.catalogId ? 'catalog' : project.kind,
       repo: project.kind === 'source' ? project.repoUrl : null,
       branch: project.kind === 'source' ? project.branch : null,

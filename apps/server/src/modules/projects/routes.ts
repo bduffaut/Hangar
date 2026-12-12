@@ -13,6 +13,7 @@ import {
   installCatalogApp,
   needsRestartForAddresses,
   ownedProject,
+  usableProject,
   projectView,
   projectViewsOf,
   restartProject,
@@ -26,6 +27,8 @@ import { appVersion, catalogVersions } from './versions.ts'
 import { findTemplate } from '../catalog/templates.ts'
 import { localCatalog } from '../catalog/local.ts'
 import { UserError } from '../../errors.ts'
+import { shareProject } from '../teams/service.ts'
+import { getProject } from './repo.ts'
 
 export function projectRoutes(http: Http) {
   const { ctx } = http
@@ -38,21 +41,21 @@ export function projectRoutes(http: Http) {
     if (deploy !== false) {
       await queueDeployment(ctx, project, { commitSha: headSha, trigger: 'manual' })
     }
-    return projectView(ctx, await ownedProject(ctx, auth.user.id, project.id))
+    return projectView(ctx, await usableProject(ctx, auth.user.id, project.id))
   })
 
   route(http, contract.createImageApp, async ({ auth, body }) => {
     const { deploy, ...input } = body
     const project = await createImageApp(ctx, auth.user, input)
     if (deploy !== false) await queueBranchHead(ctx, project, 'manual')
-    return projectView(ctx, await ownedProject(ctx, auth.user.id, project.id))
+    return projectView(ctx, await usableProject(ctx, auth.user.id, project.id))
   })
 
   route(http, contract.installCatalogApp, async ({ auth, params, body }) => {
     const { deploy, ...input } = body
     const project = await installCatalogApp(ctx, auth.user, params.id, input)
     if (deploy !== false) await queueBranchHead(ctx, project, 'manual')
-    return projectView(ctx, await ownedProject(ctx, auth.user.id, project.id))
+    return projectView(ctx, await usableProject(ctx, auth.user.id, project.id))
   })
 
   // This server's own manifests (D79). Why a file was left out is for admins only.
@@ -69,11 +72,11 @@ export function projectRoutes(http: Http) {
   })
 
   route(http, contract.getProject, async ({ auth, params }) =>
-    projectView(ctx, await ownedProject(ctx, auth.user.id, params.id)),
+    projectView(ctx, await usableProject(ctx, auth.user.id, params.id)),
   )
 
   route(http, contract.updateProject, async ({ auth, params, body }) => {
-    const project = await ownedProject(ctx, auth.user.id, params.id)
+    const project = await usableProject(ctx, auth.user.id, params.id)
     const updated = await updateProjectSettings(ctx, auth.user.role, project, body)
     // An app told its addresses at start (D48) needs a fresh container to hear about new ones.
     if (needsRestartForAddresses(ctx, project, updated))
@@ -86,18 +89,29 @@ export function projectRoutes(http: Http) {
     return OK
   })
 
+  route(http, contract.setProjectTeam, async ({ auth, params, body }) => {
+    // An admin may stop sharing anyone's app, so look it up before the access check.
+    const found = await getProject(ctx.db, params.id)
+    const project =
+      found && auth.user.role === 'admin' && body.teamId === null
+        ? found
+        : await usableProject(ctx, auth.user.id, params.id)
+    await shareProject(ctx, auth.user, project, body.teamId)
+    return projectView(ctx, await usableProject(ctx, project.ownerId, project.id))
+  })
+
   route(http, contract.startProject, async ({ auth, params }) => {
-    await setDesiredState(ctx, await ownedProject(ctx, auth.user.id, params.id), 'running')
-    return projectView(ctx, await ownedProject(ctx, auth.user.id, params.id))
+    await setDesiredState(ctx, await usableProject(ctx, auth.user.id, params.id), 'running')
+    return projectView(ctx, await usableProject(ctx, auth.user.id, params.id))
   })
 
   route(http, contract.stopProject, async ({ auth, params }) => {
-    await setDesiredState(ctx, await ownedProject(ctx, auth.user.id, params.id), 'stopped')
-    return projectView(ctx, await ownedProject(ctx, auth.user.id, params.id))
+    await setDesiredState(ctx, await usableProject(ctx, auth.user.id, params.id), 'stopped')
+    return projectView(ctx, await usableProject(ctx, auth.user.id, params.id))
   })
 
   route(http, contract.restartProject, async ({ auth, params }) => {
-    const project = await ownedProject(ctx, auth.user.id, params.id)
+    const project = await usableProject(ctx, auth.user.id, params.id)
     await restartProject(ctx, project)
     return projectView(ctx, project)
   })
@@ -107,7 +121,7 @@ export function projectRoutes(http: Http) {
     http,
     contract.checkProjectAddresses,
     async ({ auth, params }) => {
-      const project = await ownedProject(ctx, auth.user.id, params.id)
+      const project = await usableProject(ctx, auth.user.id, params.id)
       await refreshAddresses(ctx, project.id)
       return projectView(ctx, project)
     },
@@ -115,22 +129,22 @@ export function projectRoutes(http: Http) {
   )
 
   route(http, contract.deployProject, async ({ auth, params }) => {
-    const project = await ownedProject(ctx, auth.user.id, params.id)
+    const project = await usableProject(ctx, auth.user.id, params.id)
     const deployment = await queueBranchHead(ctx, project, 'manual')
     return deploymentView(deployment, project.currentDeploymentId)
   })
 
   route(http, contract.projectServices, async ({ auth, params }) =>
-    stackStatus(ctx, await ownedProject(ctx, auth.user.id, params.id)),
+    stackStatus(ctx, await usableProject(ctx, auth.user.id, params.id)),
   )
 
   // Reads the image's registry when nothing recent is cached, so it can take a few seconds.
   route(http, contract.projectVersion, async ({ auth, params }) =>
-    appVersion(ctx, await ownedProject(ctx, auth.user.id, params.id)),
+    appVersion(ctx, await usableProject(ctx, auth.user.id, params.id)),
   )
 
   route(http, contract.projectWebhook, async ({ auth, params }) =>
-    webhookInfo(ctx, await ownedProject(ctx, auth.user.id, params.id)),
+    webhookInfo(ctx, await usableProject(ctx, auth.user.id, params.id)),
   )
 
   // The app's own icon, for the launcher (D45). Not in the contract: it answers with an image. An
@@ -138,7 +152,7 @@ export function projectRoutes(http: Http) {
   http.app.get('/api/projects/:id/icon', async (request, reply) => {
     const session = await authenticate(ctx, request, reply)
     const { id } = parseInput(schemas.idParams, request.params)
-    const project = await ownedProject(ctx, session.user.id, id)
+    const project = await usableProject(ctx, session.user.id, id)
     const icon = await projectIcon(ctx, project.id)
     if (!icon) {
       return reply
@@ -159,7 +173,7 @@ export function projectRoutes(http: Http) {
     streams.runtimeLogs,
     schemas.idParams,
     async (params, request) => {
-      const project = await ownedProject(ctx, request.auth!.user.id, params.id)
+      const project = await usableProject(ctx, request.auth!.user.id, params.id)
       const { part } = parseInput(schemas.runtimeLogsQuery, request.query)
       return { project, part: part ? checkPart(ctx, project, part) : undefined }
     },

@@ -35,6 +35,7 @@ import {
   demoSystemInfo,
   demoVisitorsSettings,
   startSimulation,
+  demoTeams,
 } from './data.ts'
 import { askToSignUp } from './mode.ts'
 
@@ -108,6 +109,10 @@ export async function demoCall(
       return demoPeopleApps()
     case 'listInvites':
       return []
+    case 'listTeams':
+      return demoTeams()
+    case 'myTeams':
+      return demoTeams().map(({ id, name }) => ({ id, name }))
     case 'getAccess':
       return { githubApp: null }
     case 'githubRepos':

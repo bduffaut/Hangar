@@ -238,6 +238,9 @@ interface ProjectRecord {
 const sha = (r: () => number) =>
   Array.from({ length: 40 }, () => Math.floor(r() * 16).toString(16)).join('')
 
+/** The tour's one team (D85). */
+const DEMO_TEAM_ID = uuid(15, 1)
+
 function buildProjects(): ProjectRecord[] {
   const random = seeded(7)
   let deploymentSeq = 0
@@ -337,6 +340,9 @@ function buildProjects(): ProjectRecord[] {
         publicUrls: seed.hostnames.map((h) => `https://${h}`),
         addresses,
         addons: seed.addons ?? [],
+        owner: { id: uuid(1, 1), username: 'you' },
+        // Shared with the household (D85), so sam can use it too.
+        team: seed.name === 'jellyfin' ? { id: DEMO_TEAM_ID, name: 'Family' } : null,
         createdAt: iso(createdAt),
       },
     }
@@ -480,6 +486,20 @@ export const demoAccount: AccountView = {
   githubApp: null,
   github: { connected: true, kind: 'app', login: 'you' },
 }
+
+/** The tour's one team (D85): the household, sharing the media server. */
+export const demoTeams = () => [
+  {
+    id: DEMO_TEAM_ID,
+    name: 'Family',
+    members: [
+      { id: uuid(1, 2), username: 'sam' },
+      { id: uuid(1, 1), username: 'you' },
+    ],
+    appCount: 1,
+    createdAt: iso(now() - 5 * DAY),
+  },
+]
 
 export const demoUsers = [
   {

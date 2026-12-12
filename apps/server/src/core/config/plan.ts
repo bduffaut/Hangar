@@ -70,6 +70,7 @@ export const APP_FIELDS = [
   'trackVisitors',
   'gpu',
   'device',
+  'team',
   ...CREATE_ONLY.filter((f) => !['repo', 'web', 'ports'].includes(f)),
 ] as const satisfies readonly (keyof AppState)[]
 
@@ -315,6 +316,7 @@ const FIELD_COPY: Partial<Record<AppField, string>> = {
   startCommand: 'start command',
   trackVisitors: 'visitor tracking',
   gpu: 'graphics chip',
+  team: 'team',
 }
 
 /** One line per change, for `hangar config plan` and the history. Never shows an env value. */

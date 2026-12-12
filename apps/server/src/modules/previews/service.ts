@@ -63,6 +63,8 @@ async function createPreview(ctx: Ctx, parent: Project, number: number, branch: 
   const hostnames = domain ? await usableHostnames(ctx, 'member', [appHostname(name, domain)]) : []
   const preview = await insertProject(ctx.db, {
     ownerId: parent.ownerId,
+    // A shared app's previews are shared with the same team (D85).
+    teamId: parent.teamId,
     name,
     kind: 'source',
     repoUrl: parent.repoUrl,

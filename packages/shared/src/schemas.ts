@@ -150,6 +150,33 @@ export const userView = z.object({
 })
 export type UserView = z.infer<typeof userView>
 export const userPatch = z.object({ role: z.enum(USER_ROLES) })
+
+/** A group of people who share apps (D85). Admins make teams; an owner shares an app with one. */
+export const TEAM_NAME = { min: 1, max: 40 } as const
+export const teamName = z
+  .string()
+  .trim()
+  .min(TEAM_NAME.min, { error: 'Give the team a name.' })
+  .max(TEAM_NAME.max, { error: `Keep the name under ${TEAM_NAME.max} characters.` })
+export const teamView = z.object({
+  id,
+  name: z.string(),
+  members: z.array(z.object({ id, username: z.string() })),
+  /** How many apps are shared with it. */
+  appCount: z.number().int(),
+  createdAt: timestamp,
+})
+export type TeamView = z.infer<typeof teamView>
+export const teamInput = z.object({
+  name: teamName,
+  /** Account ids. Everyone else on the team is taken off it. */
+  memberIds: z.array(id).max(200).default([]),
+})
+export type TeamInput = z.infer<typeof teamInput>
+/** The teams a person is on, for picking who to share an app with. */
+export const myTeamView = z.object({ id, name: z.string() })
+export type MyTeamView = z.infer<typeof myTeamView>
+export const projectTeamInput = z.object({ teamId: id.nullable() })
 export const inviteInput = z.object({
   role: z.enum(USER_ROLES).default('member'),
   /** A note for the admin, like who the link is for. */
@@ -790,6 +817,10 @@ export const projectView = z.object({
   latest: deploymentView.nullable(),
   /** The most recent deployments, oldest first: the runway lights on a project card. */
   recent: z.array(z.object({ id, number: z.number().int(), status: z.enum(DEPLOYMENT_STATUSES) })),
+  /** Who owns it. Only the owner can delete it, move it or choose its team (D85). */
+  owner: z.object({ id, username: z.string() }),
+  /** The team it is shared with, whose members can use it like its owner (D85). */
+  team: myTeamView.nullable(),
   createdAt: timestamp,
 })
 export type ProjectView = z.infer<typeof projectView>

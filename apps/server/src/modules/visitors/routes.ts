@@ -1,6 +1,6 @@
 import { contract } from '@hangar/shared'
 import { type Http, route } from '../../http/server.ts'
-import { ownedProject } from '../projects/service.ts'
+import { usableProject } from '../projects/service.ts'
 import { projectVisitors, setVisitorsOn, visitorsSettings } from './service.ts'
 
 export function visitorRoutes(http: Http) {
@@ -17,7 +17,7 @@ export function visitorRoutes(http: Http) {
     async ({ auth, params, query }) =>
       projectVisitors(
         ctx,
-        await ownedProject(ctx, auth.user.id, params.id),
+        await usableProject(ctx, auth.user.id, params.id),
         query.range,
         auth.user.role === 'admin',
       ),

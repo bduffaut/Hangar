@@ -439,7 +439,7 @@ export const githubAppCopy = {
 export const usersCopy = {
   title: 'People',
   subtitle:
-    'Everyone here signs in with their own account and sees only their own projects. Each account can run code on this server, so invite only people you trust.',
+    'Everyone here signs in with their own account and sees their own projects, plus any their team shares with them. Each account can run code on this server, so invite only people you trust.',
   accounts: 'Accounts',
   invites: 'Invites',
   inviteDescription: 'There is no public sign-up. An invite link works once, for 7 days.',
@@ -451,7 +451,7 @@ export const usersCopy = {
   linkHint: 'They need to be able to reach this address.',
   roles: { admin: 'Admin', member: 'Member' },
   roleHelp:
-    'Admins also manage accounts and server settings. Nobody sees anyone else’s projects, admins included.',
+    'Admins also manage accounts, teams and server settings. Nobody sees anyone else’s projects unless they are shared with a team, admins included.',
   resetPassword: 'Reset link',
   noInvites: 'No open invites.',
   projects: (n: number) => `${n} ${n === 1 ? 'project' : 'projects'}`,
@@ -463,6 +463,37 @@ export const usersCopy = {
         : 'This deletes the account. It cannot be undone.',
     action: 'Delete account',
   }),
+} as const
+
+/** Teams that share apps (D85). */
+export const teamsCopy = {
+  title: 'Teams',
+  meaning:
+    'People on a team can use the apps shared with it as if they were their own: deploy, change settings, read logs and see secrets. Only an app’s owner can delete it, move it or choose its team.',
+  none: 'No teams yet.',
+  name: 'Team name',
+  members: 'Members',
+  create: 'Make team',
+  save: 'Save team',
+  edit: 'Edit',
+  apps: (n: number) => `${n} shared ${n === 1 ? 'app' : 'apps'}`,
+  people: (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`,
+  deleteConfirm: (name: string, apps: number) => ({
+    title: `Delete the team ${name}?`,
+    body:
+      apps > 0
+        ? `Its ${apps === 1 ? 'shared app goes' : `${apps} shared apps go`} back to being only their owners’. Nothing is deleted from the apps.`
+        : 'Nobody loses any apps.',
+    action: 'Delete team',
+  }),
+  shareTitle: 'Team',
+  shareMeaning:
+    'Share this app with a team you are on. Its members can use it as you do, but only you can delete it, move it or change this.',
+  notShared: 'Only me',
+  noTeams: 'You are not on a team. An admin can add you to one on the People page.',
+  sharedBy: (owner: string, team: string) => `${owner}’s app, shared with ${team}`,
+  saved: (team: string | null) => (team ? `Shared with ${team}.` : 'No longer shared.'),
+  ownerOnly: (owner: string) => `Only ${owner} can delete this app, move it or choose its team.`,
 } as const
 
 /** Jobs and the command box on an app's page (D65). */

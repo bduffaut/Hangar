@@ -140,6 +140,31 @@ export const settings = pgTable('settings', {
   updatedAt: updatedAt(),
 })
 
+/**
+ * Teams (D85): people who share apps. An admin makes a team and chooses its members; an app's
+ * owner can share the app with a team they are in, and then every member uses it as the owner
+ * does, except deleting it, moving it and choosing its team.
+ */
+export const teams = pgTable('teams', {
+  id: id(),
+  name: text().notNull().unique(),
+  createdAt: createdAt(),
+})
+
+export const teamMembers = pgTable(
+  'team_members',
+  {
+    teamId: uuid()
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    addedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.teamId, t.userId] }), index().on(t.userId)],
+)
+
 export const projects = pgTable(
   'projects',
   {
@@ -148,6 +173,8 @@ export const projects = pgTable(
     ownerId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
+    /** The team it is shared with (D85), or null for the owner alone. */
+    teamId: uuid().references(() => teams.id, { onDelete: 'set null' }),
     name: text().notNull().unique(),
     /** source: built from `repoUrl`. image: pulls `image` (D42); repo fields are then empty. */
     kind: appKind().notNull().default('source'),

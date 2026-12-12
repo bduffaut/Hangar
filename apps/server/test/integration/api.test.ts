@@ -783,6 +783,7 @@ describe('accounts', () => {
       timezone: 'UTC',
       passphrase: 'a long enough passphrase',
       runId: someId,
+      teamId: null,
     }
     const values: Record<string, string> = {
       key: 'KEY',
@@ -812,6 +813,124 @@ describe('accounts', () => {
     expect((await call({ url: '/api/projects', cookie: member.cookie })).json()).toEqual([])
     // Still there, untouched, for its owner.
     expect((await call({ url: `/api/projects/${adminProject}`, cookie })).status).toBe(200)
+  })
+
+  it('shares an app with a team, keeping delete, move and the team choice for its owner (D85)', async () => {
+    const people = (await call({ url: '/api/users', cookie })).json() as {
+      id: string
+      username: string
+      role: string
+    }[]
+    const adminId = people.find((p) => p.role === 'admin')!.id
+    const made = await call({
+      method: 'POST',
+      url: '/api/teams',
+      body: { name: 'Family', memberIds: [adminId, member.id] },
+      cookie,
+      csrf,
+    })
+    expect(made.status).toBe(200)
+    const team = made.json()
+    expect(team.members.map((m: { username: string }) => m.username).sort()).toEqual(
+      ['member', people.find((p) => p.role === 'admin')!.username].sort(),
+    )
+    expect(
+      (
+        await call({
+          method: 'POST',
+          url: '/api/teams',
+          body: { name: 'Family' },
+          cookie,
+          csrf,
+        })
+      ).json().error.code,
+    ).toBe('team_name_taken')
+    expect((await call({ url: '/api/me/teams', cookie: member.cookie })).json()).toEqual([
+      { id: team.id, name: 'Family' },
+    ])
+
+    const shared = await call({
+      method: 'PUT',
+      url: `/api/projects/${adminProject}/team`,
+      body: { teamId: team.id },
+      cookie,
+      csrf,
+    })
+    expect(shared.json().team).toEqual({ id: team.id, name: 'Family' })
+
+    // The teammate sees it, with whose it is, and can use it.
+    const theirs = (await call({ url: '/api/projects', cookie: member.cookie })).json()
+    expect(theirs.map((p: { name: string }) => p.name)).toEqual(['admins-app'])
+    expect(theirs[0].owner.id).toBe(adminId)
+    expect(
+      (await call({ url: `/api/deployments/${adminDeployment}`, cookie: member.cookie })).status,
+    ).toBe(200)
+    expect(
+      (await call({ url: `/api/projects/${adminProject}/env`, cookie: member.cookie })).status,
+    ).toBe(200)
+    // But only the owner deletes it, moves it or chooses its team.
+    const asMember = { cookie: member.cookie, csrf: member.csrf }
+    const refused = await call({
+      method: 'DELETE',
+      url: `/api/projects/${adminProject}`,
+      ...asMember,
+    })
+    expect([refused.status, refused.json().error.code]).toEqual([403, 'not_owner'])
+    const exported = await call({
+      method: 'POST',
+      url: `/api/projects/${adminProject}/export`,
+      body: { passphrase: 'a long enough passphrase' },
+      ...asMember,
+    })
+    expect(exported.status).toBe(403)
+    const unshare = await call({
+      method: 'PUT',
+      url: `/api/projects/${adminProject}/team`,
+      body: { teamId: null },
+      ...asMember,
+    })
+    expect(unshare.json().error.code).toBe('not_owner')
+
+    // Off the team, the app is out of reach again, behind the same 404 as any other.
+    await call({
+      method: 'PUT',
+      url: `/api/teams/${team.id}`,
+      body: { name: 'Family', memberIds: [adminId] },
+      cookie,
+      csrf,
+    })
+    expect(
+      (await call({ url: `/api/projects/${adminProject}`, cookie: member.cookie })).status,
+    ).toBe(404)
+    expect((await call({ url: '/api/projects', cookie: member.cookie })).json()).toEqual([])
+
+    // An owner can only share with a team they are on.
+    const other = (
+      await call({
+        method: 'POST',
+        url: '/api/teams',
+        body: { name: 'Others', memberIds: [member.id] },
+        cookie,
+        csrf,
+      })
+    ).json()
+    const notOn = await call({
+      method: 'PUT',
+      url: `/api/projects/${adminProject}/team`,
+      body: { teamId: other.id },
+      cookie,
+      csrf,
+    })
+    expect(notOn.json().error.code).toBe('not_on_team')
+
+    // Deleting a team unshares its apps and deletes nothing else.
+    for (const id of [team.id, other.id]) {
+      expect((await call({ method: 'DELETE', url: `/api/teams/${id}`, cookie, csrf })).status).toBe(
+        200,
+      )
+    }
+    const after = (await call({ url: `/api/projects/${adminProject}`, cookie })).json()
+    expect(after.team).toBeNull()
   })
 
   it('keeps every admin endpoint from members', async () => {

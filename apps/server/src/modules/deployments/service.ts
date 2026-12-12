@@ -8,6 +8,7 @@ import {
 import type { Ctx } from '../../context.ts'
 import { notFound, UserError } from '../../errors.ts'
 import { getProject, type Project, updateProject } from '../projects/repo.ts'
+import { canUse } from '../teams/service.ts'
 import { getGithubToken } from '../settings/secrets.ts'
 import {
   type Deployment,
@@ -193,11 +194,16 @@ export async function cancelAllActive(ctx: Ctx, project: Project): Promise<void>
 
 export const findDeployment = (ctx: Ctx, id: string) => getDeployment(ctx.db, id)
 
-/** The deployment, if `userId` owns its project. Anyone else gets the same as for a missing one. */
+/**
+ * The deployment, if `userId` can use its project (D85). Anyone else gets the same as for a
+ * missing one.
+ */
 export async function ownedDeployment(ctx: Ctx, userId: string, id: string): Promise<Deployment> {
   const deployment = await getDeployment(ctx.db, id)
   const project = deployment && (await getProject(ctx.db, deployment.projectId))
-  if (!deployment || project?.ownerId !== userId) throw notFound('Deployment')
+  if (!deployment || !project || !(await canUse(ctx, userId, project))) {
+    throw notFound('Deployment')
+  }
   return deployment
 }
 

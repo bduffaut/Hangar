@@ -29,6 +29,10 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   in one click. Findings alert from `modules.radar.alerts` (high by default). An optional
   **Explain** button asks a model you choose (local Ollama, Anthropic or OpenAI) to explain a
   finding in plain words.
+- **Teams (D85).** An admin makes teams under **People**, and an app's owner shares the app with a
+  team they are on, from its settings or with `team:` in `hangar.yml`. Teammates see it on their
+  dashboard and use it as the owner does; only the owner deletes it, moves it or changes its team.
+  Leaving a team, or deleting it, unshares the apps at once.
 - **Copies of an app (D84).** An app's Advanced settings, or `advanced.replicas` in `hangar.yml`,
   can run up to 8 copies of it behind its address. Visitors are spread across them, a copy that
   crashes is left out while it starts again, and an update checks every copy before switching.

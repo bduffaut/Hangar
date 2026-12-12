@@ -24,7 +24,9 @@ can ask for it, to find devices at home) also answers on your home network, at i
 - **Admins** also invite people, change server settings, and install what reaches outside an app:
   libraries (folders of the computer), the graphics chip, USB devices, ports of the computer, and
   any published image.
-- **Nobody sees anyone else's apps**, logs, or environment variables, admins included.
+- **Nobody sees anyone else's apps**, logs, or environment variables, admins included, unless
+  the app's owner shares it with a team they are on. Teammates can then use that app as its owner
+  does, secrets included; only the owner can delete it, move it or change its team.
 
 ## What protects your Hangar
 

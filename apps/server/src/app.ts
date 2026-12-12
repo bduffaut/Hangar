@@ -23,6 +23,7 @@ import { settingsRoutes } from './modules/settings/routes.ts'
 import { storageRoutes } from './modules/storage/routes.ts'
 import { systemRoutes } from './modules/system/routes.ts'
 import { userRoutes } from './modules/users/routes.ts'
+import { teamRoutes } from './modules/teams/routes.ts'
 import { visitorRoutes } from './modules/visitors/routes.ts'
 import { widgetRoutes } from './modules/widgets/routes.ts'
 import { webhookRoutes } from './modules/webhooks/routes.ts'
@@ -45,6 +46,7 @@ export function buildApp(ctx: Ctx) {
     systemRoutes(scoped)
     authRoutes(scoped)
     userRoutes(scoped)
+    teamRoutes(scoped)
     settingsRoutes(scoped)
     githubRoutes(scoped)
     projectRoutes(scoped)
