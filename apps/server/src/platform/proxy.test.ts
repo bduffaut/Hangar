@@ -228,11 +228,92 @@ describe('renderRouting', () => {
     })
   })
 
+  describe('acme (D80)', () => {
+    const apps = [
+      {
+        name: 'blog',
+        hostnames: ['blog.example.com'],
+        target: lanOnly.apps[0]!.target,
+        visitorsSiteId: '0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f',
+      },
+      { name: 'home', hostnames: [], target: lanOnly.apps[0]!.target },
+    ]
+    const acme: RoutingInput = {
+      ...lanOnly,
+      defaultDomain: 'example.com',
+      apps,
+      visitors: { target: { host: 'hangar-app-umami-1', port: 3000 }, pluginReady: true },
+      https: { mode: 'acme', staging: false },
+    }
+
+    it("serves each public address on port 443 with a Let's Encrypt certificate", () => {
+      const { routers } = renderRouting(acme).http
+      expect(routers.secure_public_blog).toEqual({
+        entryPoints: ['websecure'],
+        rule: 'Host(`blog.example.com`)',
+        service: 'app-blog',
+        middlewares: ['visits-page-blog'],
+        tls: { certResolver: 'letsencrypt' },
+      })
+      expect(routers.secure_visits_blog).toMatchObject({
+        entryPoints: ['websecure'],
+        service: 'visits-collector',
+      })
+      expect(routers.secure_hooks).toMatchObject({ service: 'core', middlewares: ['from-public'] })
+      expect(routers['secure_address-check']).toMatchObject({ service: 'core' })
+      // The tunnel's routes stay, and an app with no public address gets nothing new.
+      expect(routers['public-blog']!.entryPoints).toEqual(['public'])
+      expect(Object.keys(routers).filter((n) => n.includes('home'))).toEqual(['app-home'])
+    })
+
+    it('sends plain HTTP for a public address to https, and nothing else', () => {
+      const { routers, middlewares } = renderRouting(acme).http
+      expect(routers.tohttps_blog).toEqual({
+        entryPoints: ['web'],
+        rule: 'Host(`blog.example.com`)',
+        service: 'noop@internal',
+        middlewares: ['to-https'],
+      })
+      expect(middlewares['to-https']).toEqual({
+        redirectScheme: { scheme: 'https', permanent: true },
+      })
+      expect(routers.tower!.middlewares).toEqual(['from-web'])
+    })
+
+    it('uses the test service when asked to', () => {
+      const { routers } = renderRouting({ ...acme, https: { mode: 'acme', staging: true } }).http
+      expect(routers.secure_public_blog!.tls).toEqual({ certResolver: 'letsencrypt-staging' })
+    })
+
+    it('opens nothing on port 443 in any other mode', () => {
+      for (const mode of ['tailscale', 'cloudflare', 'off'] as const) {
+        const { routers, middlewares } = renderRouting({
+          ...acme,
+          https: { mode, staging: false },
+        }).http
+        expect(Object.values(routers).filter((r) => r.entryPoints.includes('websecure'))).toEqual(
+          [],
+        )
+        expect(middlewares['to-https']).toBeUndefined()
+      }
+    })
+
+    it('never sends traffic on port 443 to core except hooks and address checks', () => {
+      const { routers } = renderRouting(acme).http
+      const toCore = Object.entries(routers)
+        .filter(([, r]) => r.entryPoints.includes('websecure') && r.service === 'core')
+        .map(([name]) => name)
+      expect(toCore.sort()).toEqual(['secure_address-check', 'secure_hooks'])
+    })
+  })
+
   it('tags every route to core with the entrypoint it came from', () => {
     const { routers } = renderRouting({ ...lanOnly, defaultDomain: 'example.com' }).http
     for (const router of Object.values(routers).filter((r) => r.service === 'core')) {
       expect(router.middlewares).toEqual([
-        router.entryPoints.includes('public') ? 'from-public' : 'from-web',
+        router.entryPoints.includes('public') || router.entryPoints.includes('websecure')
+          ? 'from-public'
+          : 'from-web',
       ])
     }
   })

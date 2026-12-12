@@ -1,0 +1,28 @@
+# n8n: Automate tasks between your apps and services, like your own Zapier.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: n8n
+name: n8n
+category: developer
+summary: Automate tasks between your apps and services, like your own Zapier.
+description: 'n8n connects hundreds of services (email, calendars, GitHub, spreadsheets, chat, AI
+  models) into workflows you draw on a page: when something happens in one, do something in another.
+  Workflows run on this computer, on a schedule or when called.'
+website: https://n8n.io
+image: n8nio/n8n:3.5.4@sha256:711ef4abc9c40831af146ee4ee462761af299e24b204d05544f1f95acb325da2
+port: 5678
+memoryLimitMb: 1536
+volumes:
+  - name: data
+    mountPath: /home/node/.n8n
+    purpose: Workflows, credentials, and their key
+    backup: true
+env:
+  N8N_SECURE_COOKIE: 'false'
+  N8N_DIAGNOSTICS_ENABLED: 'false'
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app and create the owner account.
+  - For workflows that other services call (webhooks), give n8n a public address under Settings,
+    then add WEBHOOK_URL with that address under Environment and press Update.
+tier: standard

@@ -182,10 +182,10 @@ export async function runDeployment(
       // It is only stopped, so it can be started again if the new version does not come up.
       const paused: string[] = []
       if (project.strategy === 'recreate') {
-        for (const old of await ctx.docker.listManagedApps(project.id)) {
+        for (const old of await ctx.runtime.list({ kind: 'app', projectId: project.id })) {
           if (!old.running) continue
           log.system('Stopping the running version first, so the two never share storage')
-          await ctx.docker.stopContainer(old.id, CONTAINER_STOP_GRACE_SECONDS)
+          await ctx.runtime.stop(old.id, CONTAINER_STOP_GRACE_SECONDS)
           paused.push(old.id)
         }
       }
@@ -197,8 +197,14 @@ export async function runDeployment(
         containerName = container.name
         await updateDeployment(ctx.db, deployment.id, { containerId: container.id, port })
 
-        const timeout =
-          project.kind === 'image' ? IMAGE_HEALTH_CHECK_TIMEOUT_MS : HEALTH_CHECK_TIMEOUT_MS
+        // Advanced overrides (hangar.yml's advanced.healthCheck): a path that must answer with
+        // success, and more or less time than the default to do it.
+        const { healthPath, healthTimeoutSeconds } = project.advanced ?? {}
+        const timeout = healthTimeoutSeconds
+          ? healthTimeoutSeconds * 1000
+          : project.kind === 'image'
+            ? IMAGE_HEALTH_CHECK_TIMEOUT_MS
+            : HEALTH_CHECK_TIMEOUT_MS
         // An app on the computer's own network (D54) is reached at the computer's address.
         const host = await upstreamHost(ctx, project, deployment.number)
         await waitUntilHealthy(
@@ -208,16 +214,17 @@ export async function runDeployment(
           image,
           port,
           timeout,
-          await checkKind(ctx, project, port),
+          healthPath ? 'http' : await checkKind(ctx, project, port),
           host,
+          healthPath,
         )
         live = await switchTraffic(ctx, project, deployment, container, port, log, host)
       } finally {
         if (!live && paused.length) {
           // The new version must be gone before the old one writes to the storage again.
-          if (containerName) await ctx.docker.removeContainer(containerName).catch(() => {})
+          if (containerName) await ctx.runtime.remove(containerName).catch(() => {})
           containerName = null
-          for (const id of paused) await ctx.docker.startContainer(id).catch(() => {})
+          for (const id of paused) await ctx.runtime.start(id).catch(() => {})
           log.system('Started the previous version again')
         }
       }
@@ -241,7 +248,7 @@ export async function runDeployment(
     )
   } finally {
     if (containerName && !live) {
-      await ctx.docker.removeContainer(containerName).catch((error: unknown) => {
+      await ctx.runtime.remove(containerName).catch((error: unknown) => {
         ctx.log.warn({ err: error, container: containerName }, 'Could not remove failed container')
       })
     }
@@ -326,6 +333,7 @@ async function build(
   await updateDeployment(ctx.db, deployment.id, { secretsHash: hash })
   if (noCache) log.system('Env vars changed since the last build; building without the cache')
   const builderName = ownerBuilderName(project.ownerId)
+  const advanced = project.advanced ?? {}
   await step('build_failed', signal, async () => {
     await ctx.builder.ensureBuilder(builderName, await ensureOwnerNetwork(ctx, project.ownerId))
     await ctx.builder.build({
@@ -335,16 +343,27 @@ async function build(
       workDir,
       tag,
       secrets: env,
+      commands: { build: advanced.buildCommand, start: advanced.startCommand },
       noCache,
       cacheKey: project.id,
       signal,
       onLine: log.write,
-      onMethod: (m) =>
+      onMethod: (m) => {
         log.system(
           m === 'dockerfile'
             ? 'Found a Dockerfile; building with it'
             : 'No Dockerfile found; detecting the framework with Railpack',
-        ),
+        )
+        if (m === 'railpack' && advanced.buildCommand) {
+          log.system(`Build command (from the app's advanced settings): ${advanced.buildCommand}`)
+        }
+        if (m === 'railpack' && advanced.startCommand) {
+          log.system(`Start command (from the app's advanced settings): ${advanced.startCommand}`)
+        }
+        if (m === 'dockerfile' && (advanced.buildCommand || advanced.startCommand)) {
+          log.system("The Dockerfile's own commands apply; the advanced build commands do not")
+        }
+      },
     })
   })
   log.system(`Built ${tag}`)
@@ -400,20 +419,23 @@ async function waitUntilHealthy(
   timeoutMs: number,
   kind: CheckKind = 'http',
   host: string = containerName,
+  /** A health path of the app's own: it must answer with a success, not just answer. */
+  healthPath?: string,
 ): Promise<void> {
-  const url = `http://${host}:${port}/`
+  const url = `http://${host}:${port}${healthPath ?? '/'}`
   const started = Date.now()
+  let last = 0
   log.system(
     kind === 'running'
       ? `Waiting for the app to keep running for ${STEADY_MS / 1000} s`
-      : `Waiting for the app to answer on port ${port} (up to ${timeoutMs / 1000} s)`,
+      : `Waiting for the app to answer on port ${port}${healthPath ? ` at ${healthPath}` : ''} (up to ${timeoutMs / 1000} s)`,
   )
 
   while (Date.now() - started < timeoutMs) {
-    const state = await ctx.docker.containerState(containerName)
+    const state = await ctx.runtime.inspect(containerName)
     if (!state || !state.running || state.restarting || state.restartCount > 0) {
       log.system('The app stopped while starting. Its last output:')
-      for (const line of await ctx.docker.containerLogTail(containerName, 20)) {
+      for (const line of await ctx.runtime.logTail(containerName, 20)) {
         log.write('stdout', line)
       }
       throw new PipelineError(
@@ -444,12 +466,20 @@ async function waitUntilHealthy(
         return res
       })
       .catch(() => null)
-    if (response) {
+    if (response && healthPath && response.status >= 400) {
+      last = response.status
+    } else if (response) {
       const seconds = Math.round((Date.now() - started) / 100) / 10
       log.system(`The app answered with HTTP ${response.status} after ${seconds} s`)
       return waitForOwnCheck(ctx, log, containerName, image, started + timeoutMs)
     }
     await sleep(HEALTH_CHECK_INTERVAL_MS)
+  }
+  if (healthPath && last) {
+    throw new PipelineError(
+      'health_check_failed',
+      `${healthPath} answered with HTTP ${last}, not a success, for ${timeoutMs / 1000} seconds`,
+    )
   }
   throw new PipelineError(
     'health_check_failed',
@@ -474,12 +504,12 @@ async function waitForOwnCheck(
   const started = Date.now()
   let last = ''
   while (Date.now() < deadline) {
-    const state = await ctx.docker.containerState(containerName)
+    const state = await ctx.runtime.inspect(containerName)
     if (!state?.running || state.restarting || state.restartCount > 0) {
       throw new PipelineError('health_check_failed', 'The app stopped during its own health check')
     }
-    const result = await ctx.docker
-      .execOnce(containerName, cmd, OWN_CHECK_TIMEOUT_MS)
+    const result = await ctx.runtime
+      .exec(containerName, cmd, OWN_CHECK_TIMEOUT_MS)
       .catch((error: unknown) => ({ exitCode: -1, output: String(error) }))
     if (result.exitCode === 0) {
       const seconds = Math.round((Date.now() - started) / 100) / 10
@@ -549,13 +579,11 @@ async function switchTraffic(
       )
   if (!live) return false
 
-  for (const old of await ctx.docker.listManagedApps(project.id)) {
+  for (const old of await ctx.runtime.list({ kind: 'app', projectId: project.id })) {
     if (old.id === container.id) continue
-    await ctx.docker
-      .removeContainer(old.id, CONTAINER_STOP_GRACE_SECONDS)
-      .catch((error: unknown) => {
-        ctx.log.warn({ err: error, container: old.name }, 'Could not remove previous container')
-      })
+    await ctx.runtime.remove(old.id, CONTAINER_STOP_GRACE_SECONDS).catch((error: unknown) => {
+      ctx.log.warn({ err: error, container: old.name }, 'Could not remove previous container')
+    })
   }
   return true
 }

@@ -18,6 +18,7 @@ import HgPanel from '../components/HgPanel.vue'
 import StorageOverview from '../components/system/StorageOverview.vue'
 import BackupsPanel from '../components/system/BackupsPanel.vue'
 import MailServerPanel from '../components/system/MailServerPanel.vue'
+import ModulesPanel from '../components/system/ModulesPanel.vue'
 import OtherContainers from '../components/system/OtherContainers.vue'
 import LibrariesPanel from '../components/LibrariesPanel.vue'
 import PortsPanel from '../components/PortsPanel.vue'
@@ -408,10 +409,15 @@ const saveTunnel = (token: string | null) =>
           </dl>
           <BaseSkeleton v-else height="8rem" />
         </HgPanel>
+        <ModulesPanel />
         <MailServerPanel />
         <OtherContainers />
         <HgPanel title="On the command line" description="Run these on the server itself.">
           <dl class="hg-readout">
+            <dt>See your apps</dt>
+            <dd><code>sudo hangar status</code></dd>
+            <dt>Edit the whole setup</dt>
+            <dd><code>sudo hangar config edit</code></dd>
             <dt>Update Hangar</dt>
             <dd><code>sudo hangar-update</code></dd>
             <dt>Reset a password</dt>

@@ -5,6 +5,8 @@ import {
   demoAccount,
   demoDeployments,
   demoInsight,
+  demoInstruments,
+  demoModules,
   demoLog,
   demoProjects,
   demoProjectVisitors,
@@ -29,6 +31,12 @@ describe('the sample hangar', () => {
     expect(() => contract.getAccount.response.parse(demoAccount)).not.toThrow()
     expect(() => schemas.metricsSample.parse(demoSample())).not.toThrow()
     expect(() => contract.getVisitors.response.parse(demoVisitorsSettings())).not.toThrow()
+    expect(() => contract.listModules.response.parse(demoModules())).not.toThrow()
+    for (const range of ['1h', '24h', '7d'] as const) {
+      expect(() =>
+        contract.instrumentsOverview.response.parse(demoInstruments(range)),
+      ).not.toThrow()
+    }
     for (const project of demoProjects()) {
       const list = demoDeployments(project.id)
       expect(() => contract.listDeployments.response.parse(list)).not.toThrow()

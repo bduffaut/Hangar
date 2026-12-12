@@ -167,7 +167,7 @@ export async function recoverRuns(ctx: Ctx): Promise<void> {
     })
   }
   for (const container of await ctx.docker.listManagedRuns()) {
-    await ctx.docker.removeContainer(container.id)
+    await ctx.runtime.remove(container.id)
   }
 }
 

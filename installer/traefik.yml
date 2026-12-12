@@ -16,6 +16,13 @@ entryPoints:
     transport: *uploads
   traefik:
     address: ':8082' # API and ping; never published to the host in production
+  # Let's Encrypt (D80): public addresses on port 443, used only when hangar.yml says
+  # proxy.https.mode: acme. The port is published only by docker-compose.public.yml, which the
+  # installer adds for HANGAR_PUBLIC_HTTPS=1. Only routers core writes for public addresses listen
+  # here, so the Control Tower is never on it.
+  websecure:
+    address: ':443'
+    transport: *uploads
   # Private HTTPS for apps (D57): `tailscale serve` ends TLS on the Tailscale name at one of these
   # ports and passes the request here, on loopback only. One entrypoint per app, declared in advance
   # because entrypoints are static; they match HTTPS_PORT_SLOTS in packages/shared/src/apps.ts.
@@ -95,6 +102,20 @@ experimental:
   localPlugins:
     hangarvisits:
       moduleName: github.com/bduffaut/hangarvisits
+
+# The two resolvers routers on websecure name (D80). Nothing is asked of Let's Encrypt until such a
+# router exists. The TLS challenge needs port 443 only, so port 80 can stay private. No contact
+# address: Let's Encrypt stopped sending expiry mail in 2025.
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      storage: /letsencrypt/acme.json
+      tlsChallenge: {}
+  letsencrypt-staging:
+    acme:
+      caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+      storage: /letsencrypt/acme-staging.json
+      tlsChallenge: {}
 
 providers:
   file:

@@ -114,6 +114,7 @@ describe('containerView', () => {
       oomKilled: false,
       health: 'none' as const,
       failingStreak: 0,
+      fingerprint: null,
     }
     expect(containerView(base)).toEqual({
       state: 'running',

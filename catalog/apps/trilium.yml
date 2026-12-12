@@ -1,0 +1,25 @@
+# Trilium Notes: A notebook for everything you learn, organized as a tree of notes.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: trilium
+name: Trilium Notes
+category: home
+summary: A notebook for everything you learn, organized as a tree of notes.
+description: Trilium Notes keeps long notes in a tree you can arrange as you like, with links
+  between notes, code, tables, diagrams, and full-text search. It suits course notes and a personal
+  knowledge base, and its desktop app can sync with it.
+website: https://triliumnotes.org
+image: ghcr.io/triliumnext/trilium:v0.108.0@sha256:2d4031c311d6395efddd29a006f2c4fab6b785aea35773ad0357d74c5fe90c43
+port: 8080
+memoryLimitMb: 512
+volumes:
+  - name: data
+    mountPath: /home/node/trilium-data
+    purpose: Your notes and settings
+    backup: true
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app, choose a new document, and set its password.
+  - To sync with the desktop app, pick "I have a server" in it and enter this address.
+tier: standard

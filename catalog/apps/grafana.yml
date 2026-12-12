@@ -1,0 +1,30 @@
+# Grafana: Charts and dashboards for any numbers you collect.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: grafana
+name: Grafana
+category: monitoring
+summary: Charts and dashboards for any numbers you collect.
+description: 'Grafana draws dashboards from your data: a database, Prometheus, InfluxDB, Home
+  Assistant, or a spreadsheet online. Build charts by hand or import one of thousands of ready-made
+  dashboards. Its admin account is made while installing, with a password only you can see.'
+website: https://grafana.com/oss/grafana
+image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
+port: 3000
+memoryLimitMb: 512
+volumes:
+  - name: data
+    mountPath: /var/lib/grafana
+    purpose: Dashboards, data sources, and accounts
+    backup: true
+env:
+  GF_ANALYTICS_REPORTING_ENABLED: 'false'
+secrets:
+  - GF_SECURITY_ADMIN_PASSWORD
+firstVisitorIsAdmin: false
+firstSteps:
+  - Find the password under Environment (GF_SECURITY_ADMIN_PASSWORD), then open the app and sign in
+    as admin.
+  - Add a data source under Connections, then build a dashboard or import one from
+    grafana.com/dashboards.
+tier: standard

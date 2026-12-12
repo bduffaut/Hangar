@@ -24,11 +24,15 @@ import {
 import { pruneAlerts } from '../modules/alerts/repo.ts'
 import { executeRun, pruneRuns, recoverRuns, startDueJobs } from './runs.ts'
 import { executeBackupRun, startDueBackup } from '../modules/backups/service.ts'
+import { configSync } from '../core/config/sync.ts'
+import { moduleRegistry } from '../core/modules/index.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
 const RUN_CONCURRENCY = 3
 /** A deploy that a restart cut short this recently is tried again when Hangar starts. */
 const RETRY_INTERRUPTED_MS = 15 * 60_000
+/** How often the worker looks for an edit to hangar.yml (one read and a hash when nothing changed). */
+const CONFIG_CHECK_MS = 5_000
 
 /**
  * Tries again, once, each app's newest deployment that a restart cut short (an update of Hangar,
@@ -73,17 +77,17 @@ export async function recover(ctx: Ctx): Promise<void> {
   }
 
   const live = new Set((await listCurrentDeployments(ctx.db)).map((row) => row.deployment.id))
-  for (const container of await ctx.docker.listManagedApps()) {
+  for (const container of await ctx.runtime.list({ kind: 'app' })) {
     if (container.deploymentId && live.has(container.deploymentId)) continue
-    await ctx.docker.removeContainer(container.id)
+    await ctx.runtime.remove(container.id)
     ctx.log.info({ container: container.name }, 'Removed leftover app container')
   }
   // Stack services (D44) of apps that no longer exist.
   const projectIds = new Set((await listProjects(ctx.db)).map((p) => p.id))
-  for (const container of await ctx.docker.listManagedServices()) {
+  for (const container of await ctx.runtime.list({ kind: 'service' })) {
     if (container.projectId && projectIds.has(container.projectId)) continue
     if (container.projectId) await removeStack(ctx, container.projectId)
-    else await ctx.docker.removeContainer(container.id)
+    else await ctx.runtime.remove(container.id)
     ctx.log.info({ container: container.name }, 'Removed a leftover stack service')
   }
 
@@ -164,10 +168,33 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   await ctx.queue.schedule('poll', '* * * * *')
   await ctx.queue.schedule('addresses', '* * * * *')
   await ctx.queue.schedule('samples', '* * * * *')
+
+  // hangar.yml (D76): the first file is written now, and edits are applied within seconds. Module
+  // services (D77) follow right after, so turning a module on in the file starts it in seconds,
+  // whichever process made the change.
+  const sync = configSync(ctx)
+  const modules = moduleRegistry(ctx)
+  let checking: Promise<void> | null = null
+  const checkConfig = () => {
+    checking ??= sync
+      .check()
+      .catch((error: unknown) => ctx.log.warn({ err: error }, 'Could not check hangar.yml'))
+      .then(() => modules.reconcile())
+      .catch((error: unknown) => ctx.log.warn({ err: error }, 'Could not start or stop modules'))
+      .finally(() => {
+        checking = null
+      })
+    return checking
+  }
+  await checkConfig()
+  const configTimer = setInterval(checkConfig, CONFIG_CHECK_MS)
+  configTimer.unref()
   ctx.log.info('Worker started')
 
   return {
     async stop() {
+      clearInterval(configTimer)
+      await checking
       await ctx.queue.stopWorking()
       const inFlight = [...running.values()]
       for (const { controller } of inFlight) controller.abort(ABORT_SHUTDOWN)

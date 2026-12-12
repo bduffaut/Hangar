@@ -8,6 +8,7 @@
     "db:generate": "drizzle-kit generate",
     "route-demo": "tsx scripts/route-demo.ts",
     "hangar": "tsx scripts/hangar.ts",
+    "cli": "tsx src/hangar.ts",
     "hangar-admin": "tsx src/cli.ts",
     "build": "node scripts/build.mjs"
   },

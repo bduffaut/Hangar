@@ -33,6 +33,8 @@ import {
   type CatalogInstall,
   type UserRole,
   type CatalogService,
+  type AppAdvancedSettings,
+  cleanAdvanced,
 } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
 import { projectLockKey, withAdvisoryLock } from '../../db/lock.ts'
@@ -123,6 +125,8 @@ export type ProjectPatch = ProjectSettings &
     trackVisitors?: boolean
     /** A preview app for each pull request (D73). */
     previews?: boolean
+    /** Advanced overrides, as a whole set. */
+    advanced?: AppAdvancedSettings
   }
 
 const IMAGE_PROBLEM =
@@ -632,8 +636,12 @@ export async function updateProjectSettings(
     privateHttps,
     trackVisitors,
     previews,
+    advanced,
     ...settings
   } = patch
+  if ((advanced?.buildCommand || advanced?.startCommand) && project.kind !== 'source') {
+    throw new ProjectError('Build and start commands only apply to apps built from a repository.')
+  }
   if (previews && (project.kind !== 'source' || project.previewOf)) {
     throw new ProjectError('Only an app built from its repository can have previews.')
   }
@@ -707,6 +715,7 @@ export async function updateProjectSettings(
     ...(trackVisitors !== undefined ? { trackVisitors } : {}),
     ...(previews !== undefined ? { previews } : {}),
     ...(storage.gpu !== undefined ? { gpu: storage.gpu } : {}),
+    ...(advanced !== undefined ? { advanced: cleanAdvanced(advanced) } : {}),
   }
   // A change of storage or device alone leaves nothing to set on the project itself.
   if (Object.keys(row).length) await updateProject(ctx.db, project.id, row)
@@ -765,8 +774,8 @@ export async function deleteProject(
   await withAdvisoryLock(ctx.db, projectLockKey(project.id), async () => {
     // The project is going away, so its containers are removed at once rather than stopped
     // gracefully (which can take ten seconds each for an app that ignores SIGTERM).
-    for (const container of await ctx.docker.listManagedApps(project.id)) {
-      await ctx.docker.removeContainer(container.id)
+    for (const container of await ctx.runtime.list({ kind: 'app', projectId: project.id })) {
+      await ctx.runtime.remove(container.id)
     }
     // A stack's services stop gracefully: a database whose data is kept must shut down cleanly.
     await removeStack(ctx, project.id)
@@ -812,13 +821,13 @@ export async function setDesiredState(ctx: Ctx, project: Project, state: 'runnin
 
 export async function restartProject(ctx: Ctx, project: Project): Promise<void> {
   await withAdvisoryLock(ctx.db, projectLockKey(project.id), async () => {
-    const [running] = (await ctx.docker.listManagedApps(project.id)).filter(
+    const [running] = (await ctx.runtime.list({ kind: 'app', projectId: project.id })).filter(
       (c) => c.deploymentId === project.currentDeploymentId,
     )
     if (!running || project.desiredState !== 'running') {
       throw new UserError(409, 'not_running', 'This project is not running. Start it instead.')
     }
-    await ctx.docker.restartContainer(running.id, CONTAINER_STOP_GRACE_SECONDS)
+    await ctx.runtime.restart(running.id, CONTAINER_STOP_GRACE_SECONDS)
   })
 }
 
@@ -965,6 +974,7 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
       recent: recent
         .filter((d) => d.projectId === p.id)
         .map(({ id, number, status }) => ({ id, number, status })),
+      advanced: p.advanced ?? {},
       createdAt: p.createdAt.toISOString(),
     }
   })
@@ -998,11 +1008,11 @@ export async function followRuntimeLogs(
   // A stack's supporting part (D44).
   if (part) {
     const name = serviceContainerName(project.name, checkPart(ctx, project, part))
-    const state = await ctx.docker.serviceState(name)
-    return state?.running ? ctx.docker.followLogs(name, RUNTIME_LOG_TAIL, signal) : null
+    const state = await ctx.runtime.inspect(name)
+    return state?.running ? ctx.runtime.logs(name, { tail: RUNTIME_LOG_TAIL, signal }) : null
   }
-  const [container] = (await ctx.docker.listManagedApps(project.id)).filter(
+  const [container] = (await ctx.runtime.list({ kind: 'app', projectId: project.id })).filter(
     (c) => c.deploymentId === project.currentDeploymentId,
   )
-  return container ? ctx.docker.followLogs(container.id, RUNTIME_LOG_TAIL, signal) : null
+  return container ? ctx.runtime.logs(container.id, { tail: RUNTIME_LOG_TAIL, signal }) : null
 }

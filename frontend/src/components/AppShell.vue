@@ -9,6 +9,7 @@ import BrandMark from '../brand/BrandMark.vue'
 import { IS_SITE } from '../demo/mode.ts'
 import { useAlerts } from '../composables/useAlerts.ts'
 import { useLiveStore } from '../stores/live.ts'
+import { MODULE_ROUTES, useModulesStore } from '../stores/modules.ts'
 import { useProjectsStore } from '../stores/projects.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { type ThemePreference, useTheme } from '../theme/useTheme.ts'
@@ -18,6 +19,7 @@ import AlertsDialog from './alerts/AlertsDialog.vue'
 import TourOverlay from './TourOverlay.vue'
 
 const session = useSessionStore()
+const modules = useModulesStore()
 const live = useLiveStore()
 const projects = useProjectsStore()
 /** The first-steps checklist, until there is an app. */
@@ -32,7 +34,10 @@ const theme = useTheme()
 // Alerts (D66): a bell with the count of new ones, opening the list.
 const alertsState = useAlerts()
 const alertsOpen = ref(false)
-onMounted(() => alertsState.start())
+onMounted(() => {
+  alertsState.start()
+  void modules.load()
+})
 onBeforeUnmount(() => alertsState.stop())
 const alertsLabel = computed(() => alertsCopy.open(alertsState.unread.value))
 
@@ -69,6 +74,11 @@ const nav = computed<NavItem[]>(() =>
         icon: 'settings',
         section: route.name === 'settings',
       } as NavItem),
+    // Pages of the modules that are on (D77), when this dashboard has a view for them.
+    ...modules.pages.flatMap((page) => {
+      const name = MODULE_ROUTES[page.path]
+      return name ? [{ to: name, label: page.title, icon: page.icon as IconName } as NavItem] : []
+    }),
     { to: 'guide', label: navCopy.guide, icon: 'book', tour: 'guide' } as NavItem,
   ].filter((item): item is NavItem => Boolean(item)),
 )

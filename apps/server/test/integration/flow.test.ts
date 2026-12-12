@@ -289,7 +289,7 @@ describe('the full flow over HTTP', () => {
 
   it('deletes the project, its containers, and its images', async () => {
     expect((await api('DELETE', `/api/projects/${project.id}`)).status).toBe(200)
-    expect(await h.ctx.docker.listManagedApps(project.id)).toEqual([])
+    expect(await h.ctx.runtime.list({ kind: 'app', projectId: project.id })).toEqual([])
     await eventually(async () => {
       expect((await h.fetchApp(project.name)).body).toContain("This app isn't running")
     })

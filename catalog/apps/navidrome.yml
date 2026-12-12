@@ -1,0 +1,32 @@
+# Navidrome: Stream your music collection to your phone, like your own Spotify.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: navidrome
+name: Navidrome
+category: media
+summary: Stream your music collection to your phone, like your own Spotify.
+description: Navidrome reads the music in a folder on this computer and streams it to a web player
+  and to dozens of phone apps (any app that speaks Subsonic). It is light enough for the smallest
+  computer and handles very large collections.
+website: https://www.navidrome.org
+image: deluan/navidrome:0.64.2
+port: 4533
+memoryLimitMb: 512
+volumes:
+  - name: data
+    mountPath: /data
+    purpose: Accounts, playlists, and play counts
+    backup: true
+library:
+  label: Music
+  mountPath: /music
+  hint: The folder that holds your music. Navidrome only reads it.
+  writable: false
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app and create the admin account.
+  - Navidrome finds the music in your library by itself; large collections take a few minutes.
+  - On your phone, install a Subsonic app (such as Substreamer or play:Sub) and sign in with this
+    address.
+tier: elevated

@@ -1,0 +1,37 @@
+# The order apps appear in the catalog. Every file in catalog/apps/ is listed here once.
+
+- jellyfin
+- immich
+- paperless-ngx
+- navidrome
+- audiobookshelf
+- uptime-kuma
+- mealie
+- filebrowser
+- minecraft
+- home-assistant
+- mosquitto
+- zigbee2mqtt
+- adguard-home
+- ntfy
+- actual
+- forgejo
+- kavita
+- syncthing
+- code-server
+- vaultwarden
+- minecraft-bedrock
+- esphome
+- node-red
+- umami
+- nextcloud
+- stirling-pdf
+- it-tools
+- linkding
+- freshrss
+- memos
+- trilium
+- homebox
+- grafana
+- n8n
+- open-webui

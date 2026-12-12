@@ -1,4 +1,4 @@
-// Bundles the server and the hangar-admin CLI into dist/ for the production image. Workspace
+// Bundles the server and the hangar and hangar-admin CLIs into dist/ for the production image. Workspace
 // packages (@hangar/shared, TypeScript source) are bundled in; everything installed from npm stays
 // external and is loaded from node_modules at runtime (some, like argon2, are native).
 import { readFileSync } from 'node:fs'
@@ -8,7 +8,7 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 const external = Object.keys(pkg.dependencies).filter((name) => !name.startsWith('@hangar/'))
 
 await build({
-  entryPoints: { main: 'src/main.ts', cli: 'src/cli.ts' },
+  entryPoints: { main: 'src/main.ts', cli: 'src/cli.ts', hangar: 'src/hangar.ts' },
   outdir: 'dist',
   bundle: true,
   platform: 'node',

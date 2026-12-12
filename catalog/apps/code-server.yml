@@ -1,0 +1,27 @@
+# code-server: VS Code in your browser, on this computer.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: code-server
+name: code-server
+category: developer
+summary: VS Code in your browser, on this computer.
+description: code-server runs Visual Studio Code on this computer, so you can write code from any
+  browser, even on a tablet. Its files and extensions are kept between updates. It has its own
+  terminal, inside its own container only.
+website: https://coder.com/docs/code-server
+image: codercom/code-server:4.146.0@sha256:fc708b18f6c613b5a9d00f1d1801e58376d3df9c5b5de77f5c02d67b711f99c9
+port: 8080
+memoryLimitMb: 2048
+volumes:
+  - name: home
+    mountPath: /home/coder
+    purpose: Your projects, settings, and extensions
+    backup: true
+env: {}
+secrets:
+  - PASSWORD
+firstVisitorIsAdmin: false
+firstSteps:
+  - Find its password under Environment (PASSWORD), then open the app and sign in.
+  - Open a terminal (Terminal → New Terminal) and clone a repository into /home/coder.
+tier: standard

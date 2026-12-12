@@ -1,0 +1,26 @@
+# Mealie: Keep your recipes in one place, plan meals, and build shopping lists.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: mealie
+name: Mealie
+category: home
+summary: Keep your recipes in one place, plan meals, and build shopping lists.
+description: Mealie saves recipes from any website with one link, scales them, and turns a week of
+  meals into a shopping list. Everyone in the household can have an account.
+website: https://mealie.io
+image: ghcr.io/mealie-recipes/mealie:v3.31.0
+port: 9000
+memoryLimitMb: 1024
+volumes:
+  - name: data
+    mountPath: /app/data
+    purpose: Recipes, photos, and accounts
+    backup: true
+env:
+  ALLOW_SIGNUP: 'false'
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app and sign in with changeme@example.com and the password MyPassword.
+  - Follow its setup, then change that email and password under your profile right away.
+  - Add a recipe by pasting a link to any recipe page.
+tier: standard

@@ -46,11 +46,18 @@ if docker cp "$container:/app/installer/." "$staging" >/dev/null 2>&1; then
   . "$HANGAR_DIR/lib.sh"
   cmp -s "$staging/traefik.yml" "$HANGAR_DIR/traefik.yml" || proxy_config_changed=1
   install -m 0644 "$staging/docker-compose.yml" "$HANGAR_DIR/docker-compose.yml"
+  # Port 443 for Let's Encrypt (D80), new in 0.5; used only with HANGAR_PUBLIC_HTTPS=1 in .env.
+  [ -f "$staging/docker-compose.public.yml" ] \
+    && install -m 0644 "$staging/docker-compose.public.yml" "$HANGAR_DIR/docker-compose.public.yml"
+  # hangar.yml (D76), new in 0.5: root only, since it lists every app.
+  install -d -m 0700 "$HANGAR_DIR/config"
   install -m 0644 "$staging/traefik.yml" "$HANGAR_DIR/traefik.yml"
   # The proxy's own middleware (D59); Traefik reads it once, at start.
   install_proxy_plugins "$staging" && proxy_config_changed=1
   install -m 0755 "$staging/update.sh" /usr/local/bin/hangar-update
   install -m 0755 "$staging/uninstall.sh" /usr/local/bin/hangar-uninstall
+  # The everyday CLI (new in 0.5), passed through to hangar-core.
+  [ -f "$staging/hangar.sh" ] && install -m 0755 "$staging/hangar.sh" /usr/local/bin/hangar
   install_https_helper "$staging"
   if [ -f "$staging/tailscale.sh" ]; then
     install -m 0755 "$staging/tailscale.sh" "$HANGAR_DIR/tailscale.sh"

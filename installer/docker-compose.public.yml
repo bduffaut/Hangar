@@ -1,0 +1,8 @@
+# Added by the installer for HANGAR_PUBLIC_HTTPS=1 (D80): the proxy also takes HTTPS from the
+# internet on port 443, for hangar.yml's proxy.https.mode: acme. Port 80 stays where
+# HANGAR_BIND_IP puts it, so the Control Tower is never public. Forward port 443 on your router to
+# this server for Let's Encrypt to reach it.
+services:
+  hangar-proxy:
+    ports:
+      - ${HANGAR_PUBLIC_BIND_IP:-0.0.0.0}:443:443

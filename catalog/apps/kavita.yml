@@ -1,0 +1,30 @@
+# Kavita: Read your books, comics, and manga from any browser.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: kavita
+name: Kavita
+category: media
+summary: Read your books, comics, and manga from any browser.
+description: Kavita organizes the ebooks, comics, and manga in a folder on this computer and lets
+  you read them in any browser, keeping your place across devices. It also serves OPDS for reading
+  apps.
+website: https://www.kavitareader.com
+image: jvmilazz0/kavita:0.9.1@sha256:31181a32f0dda73cae68721867028a7253d57881b58bea5754cd9e578e75421a
+port: 5000
+memoryLimitMb: 768
+volumes:
+  - name: config
+    mountPath: /kavita/config
+    purpose: Accounts, progress, and covers
+    backup: true
+library:
+  label: Books
+  mountPath: /books
+  hint: The folder that holds your books, comics, or manga. Kavita only reads it.
+  writable: false
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app and create the admin account.
+  - Add a library and choose the folder /books.
+tier: elevated

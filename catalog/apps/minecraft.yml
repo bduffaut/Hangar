@@ -1,0 +1,45 @@
+# Minecraft: Your own Minecraft world, for friends and family to join from anywhere.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: minecraft
+name: Minecraft
+category: games
+summary: Your own Minecraft world, for friends and family to join from anywhere.
+description: 'A Minecraft: Java Edition server that runs all the time on this computer, so your
+  world keeps going when you log off. Players join with the address Hangar shows, from any device
+  with Tailscale: share this computer with friends in Tailscale and they can play too, with nothing
+  open to the internet.'
+website: https://www.minecraft.net
+image: itzg/minecraft-server:2026.11.1-java25@sha256:0634ff76eee896c7e9760a35117d24fad394857d10bc8c1d9bc7f7ff7deef3c2
+port: 25565
+web: false
+ports:
+  - port: 25565
+    protocol: tcp
+    purpose: Players join here
+questions:
+  - env: EULA
+    kind: accept
+    label: Accept the Minecraft EULA
+    hint: Mojang asks everyone who runs a server to accept its end user licence agreement.
+    link: https://www.minecraft.net/eula
+    value: 'TRUE'
+memoryLimitMb: 3072
+volumes:
+  - name: data
+    mountPath: /data
+    purpose: The world, players, and server settings
+    backup: true
+env:
+  TYPE: VANILLA
+  VERSION: '26.3'
+  MEMORY: 2G
+  MOTD: A Hangar world
+firstVisitorIsAdmin: false
+firstSteps:
+  - 'In Minecraft: Java Edition, open Multiplayer, then Add Server, and enter the address above.'
+  - To play with friends, share this computer with them from the Tailscale admin console (Machines,
+    then Share). They join with the same address.
+  - To be an operator, add an env var OPS with your Minecraft name under Environment, then press
+    Deploy now.
+tier: elevated

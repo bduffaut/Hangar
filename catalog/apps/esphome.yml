@@ -1,0 +1,37 @@
+# ESPHome: Build and update your own smart home sensors and switches.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: esphome
+name: ESPHome
+category: smart-home
+summary: Build and update your own smart home sensors and switches.
+description: 'ESPHome turns cheap ESP32 and ESP8266 boards into sensors, switches, and lights for
+  Home Assistant, from a short text file per device. This is its dashboard: write the file, press
+  Install, and the board is built and sent over Wi-Fi. Flashing a board over USB from the browser
+  needs the app’s own https:// address, which you can turn on under its Settings. It builds
+  firmware, so it uses a lot of processor and about 2 GB of memory while it does.'
+website: https://esphome.io
+image: ghcr.io/esphome/esphome:2026.11.1@sha256:eb1a5383cb1ce62df8683d7d728deaa5d8d78f0de0c6dccc9e3215cda53a1c6f
+port: 6052
+memoryLimitMb: 2048
+volumes:
+  - name: config
+    mountPath: /config
+    purpose: Your device files, secrets, and built firmware
+    backup: true
+env:
+  ESPHOME_DASHBOARD_USE_PING: 'true'
+hostNetwork:
+  hint:
+    Lets the dashboard find boards on your home network by name. ESPHome then answers on port 6052
+    on every network this computer is on, and has no sign-in.
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app and press New device. It has no sign-in of its own, and your Wi-Fi password is kept
+    in its secrets file, so keep it private (it is by default).
+  - Follow the wizard, then press Install. Choose Wirelessly once a board has been set up; the first
+    time needs a USB cable.
+  - 'To flash a board over USB from the browser, turn on this app’s private https:// address under
+    Settings: browsers only allow it on an https:// page. Without it, download the file and flash it
+    with ESPHome Web.'
+tier: standard

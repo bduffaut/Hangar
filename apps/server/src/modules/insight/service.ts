@@ -170,12 +170,12 @@ export async function projectInsight(ctx: Ctx, project: Project): Promise<Projec
   const now = Date.now()
   const since = new Date(now - KEEP_MS)
   const firstDay = new Date(now - INSIGHT_DAYS * DAY_MS)
-  const [container] = (await ctx.docker.listManagedApps(project.id)).filter(
+  const [container] = (await ctx.runtime.list({ kind: 'app', projectId: project.id })).filter(
     (c) => c.deploymentId === project.currentDeploymentId,
   )
   const firstUptimeDay = new Date(now - (UPTIME_DAYS - 1) * DAY_MS).toISOString().slice(0, 10)
   const [state, resources, addresses, rows, outcomes, uptime] = await Promise.all([
-    container ? ctx.docker.containerState(container.id) : Promise.resolve(null),
+    container ? ctx.runtime.inspect(container.id) : Promise.resolve(null),
     appSeries(ctx.db, project.id, since),
     addressRows(ctx.db, project.id, since),
     deployRows(ctx.db, project.id, firstDay),
@@ -204,13 +204,11 @@ export async function recordAppSamples(ctx: Ctx): Promise<Set<string>> {
   // Only apps the database still lists: a leftover container would break the foreign key.
   const projects = await listProjects(ctx.db)
   const known = new Set(projects.map((p) => p.id))
-  const running = (await ctx.docker.listManagedApps()).filter(
+  const running = (await ctx.runtime.list({ kind: 'app' })).filter(
     (app) => app.running && app.projectId && known.has(app.projectId),
   )
   const at = new Date()
-  const stats = await Promise.all(
-    running.map((app) => ctx.docker.containerStats(app.id).catch(() => null)),
-  )
+  const stats = await Promise.all(running.map((app) => ctx.runtime.stats(app.id).catch(() => null)))
   // One reading per app: during a rolling deploy two containers run for a moment; one is kept.
   const byProject = new Map<string, { cpuPercent: number; memoryBytes: number }>()
   running.forEach((app, i) => {

@@ -131,7 +131,7 @@ export async function storageOverview(ctx: Ctx) {
 export async function otherContainers(ctx: Ctx) {
   const others = await ctx.docker.listOtherContainers()
   const stats = await Promise.all(
-    others.map((c) => (c.running ? ctx.docker.containerStats(c.id).catch(() => null) : null)),
+    others.map((c) => (c.running ? ctx.runtime.stats(c.id).catch(() => null) : null)),
   )
   return others
     .map((c, i) => ({

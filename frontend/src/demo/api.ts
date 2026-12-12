@@ -11,6 +11,8 @@ import {
   demoDeployments,
   demoEnvKeys,
   demoInsight,
+  demoInstruments,
+  demoModules,
   demoJobs,
   demoLibraries,
   demoOtherContainers,
@@ -203,6 +205,10 @@ export async function demoCall(
       return demoAppWidget(id)
     case 'projectInsight':
       return demoInsight(id)
+    case 'listModules':
+      return demoModules()
+    case 'instrumentsOverview':
+      return demoInstruments((input.query?.range as '1h' | '24h' | '7d') ?? '1h')
     case 'flightStats':
       return demoStats()
     case 'systemInfo':

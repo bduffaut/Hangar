@@ -66,6 +66,27 @@ describe('an app from a published image', () => {
     expect((await h.fetchApp(project.name)).status).toBe(200)
   })
 
+  it('checks a health path of its own when advanced settings name one', async () => {
+    const project = await h.createProject('health', {
+      repoUrl: '',
+      branch: '',
+      kind: 'image',
+      image: 'nginx:1.27-alpine',
+      port: 80,
+      advanced: { healthPath: '/missing', healthTimeoutSeconds: 10 },
+    })
+    const failed = await h.waitForEnd(await queueBranchHead(h.ctx, project, 'manual'))
+    expect(failed.status).toBe('failed')
+    expect(failed.failureReason).toContain('/missing answered with HTTP 404')
+
+    await updateProject(h.ctx.db, project.id, { advanced: { healthPath: '/index.html' } })
+    const fixed = await h.waitForEnd(
+      await queueBranchHead(h.ctx, (await getProject(h.ctx.db, project.id))!, 'manual'),
+    )
+    expect(fixed.failureReason).toBeNull()
+    expect(fixed.status).toBe('ready')
+  })
+
   it('answers to its own name for the other apps of its account (D50)', async () => {
     const project = await h.createProject('named', {
       repoUrl: '',
@@ -442,7 +463,7 @@ describe('a stack (D44)', () => {
 
     // Deleting the app removes its services and network.
     await deleteProject(h.ctx, (await getProject(h.ctx.db, project.id))!, 'delete')
-    expect(await h.ctx.docker.listManagedServices(project.id)).toEqual([])
+    expect(await h.ctx.runtime.list({ kind: 'service', projectId: project.id })).toEqual([])
     expect(() => docker('network', 'inspect', network)).toThrow()
   })
 })

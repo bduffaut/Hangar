@@ -1,0 +1,30 @@
+# FreshRSS: Follow your favorite sites and blogs in one place, without an algorithm.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: freshrss
+name: FreshRSS
+category: home
+summary: Follow your favorite sites and blogs in one place, without an algorithm.
+description: FreshRSS collects the new articles of the sites, blogs, and podcasts you follow
+  (anything with an RSS feed) and shows them in one list, in order, marked as read once you have
+  seen them. It checks for new articles twice an hour, and phone apps can read from it.
+website: https://freshrss.org
+image: freshrss/freshrss:1.31.0@sha256:31b0acfcb8e11600aa6ce697ff8d9d7ea620c85d766e5e764f487b433d20d066
+port: 80
+memoryLimitMb: 256
+volumes:
+  - name: data
+    mountPath: /var/www/FreshRSS/data
+    purpose: Feeds, articles, and accounts
+    backup: true
+  - name: extensions
+    mountPath: /var/www/FreshRSS/extensions
+    purpose: Add-ons you install
+    backup: true
+env:
+  CRON_MIN: 3,33
+firstVisitorIsAdmin: true
+firstSteps:
+  - 'Open the app and follow its setup: keep SQLite as the database and create your account.'
+  - Add a feed with the + button, or import your list from another reader (OPML).
+tier: standard

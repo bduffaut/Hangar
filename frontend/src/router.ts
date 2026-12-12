@@ -106,6 +106,13 @@ const dashboard: RouteRecordRaw[] = [
     component: () => import('./views/GuideView.vue'),
     meta: { shell: true },
   },
+  {
+    // Module pages (D77) live under /m/<id>. Navigation shows each only while its module is on.
+    path: '/m/instruments',
+    name: 'instruments',
+    component: () => import('./views/InstrumentsView.vue'),
+    meta: { shell: true },
+  },
 ]
 
 /** Signing in on a person's own Hangar. */

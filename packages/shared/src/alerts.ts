@@ -13,6 +13,7 @@ export const ALERT_KINDS = [
   'disk_nearly_full',
   'temperature_high',
   'backup_failed',
+  'config_invalid',
 ] as const
 export type AlertKind = (typeof ALERT_KINDS)[number]
 
@@ -21,6 +22,7 @@ export const COMPUTER_ALERT_KINDS: readonly AlertKind[] = [
   'disk_nearly_full',
   'temperature_high',
   'backup_failed',
+  'config_invalid',
 ]
 
 /** Where alerts can go besides the dashboard. */

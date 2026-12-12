@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { backupSettingsShape } from './backups.ts'
+import { HTTPS_MODES } from './config/schema.ts'
 import { mailSettingsShape } from './mail.ts'
 import { DEFAULT_MEMBER_QUOTA, quotaShape } from './quotas.ts'
 
@@ -38,6 +39,13 @@ export const settingsSchema = {
   backups: backupSettingsShape,
   /** The mail server alert emails go through (D69); null until an admin sets it. */
   mail: mailSettingsShape,
+  /** How public addresses get HTTPS (hangar.yml's proxy.https). */
+  https: z.object({
+    mode: z.enum(HTTPS_MODES),
+    staging: z.boolean(),
+  }),
+  /** Each module's section of hangar.yml, as last applied: `enabled` and its own settings. */
+  modules: z.record(z.string(), z.looseObject({ enabled: z.boolean().optional() })),
 }
 
 export type SettingKey = keyof typeof settingsSchema
@@ -57,6 +65,8 @@ export const SETTING_DEFAULTS: Settings = {
   memberQuota: DEFAULT_MEMBER_QUOTA,
   backups: null,
   mail: null,
+  https: { mode: 'tailscale', staging: false },
+  modules: {},
 }
 
 export const SETTING_KEYS = Object.keys(settingsSchema) as SettingKey[]

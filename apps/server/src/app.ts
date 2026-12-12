@@ -1,4 +1,6 @@
 import type { Ctx } from './context.ts'
+import { configSync } from './core/config/sync.ts'
+import { moduleRoutes } from './core/modules/routes.ts'
 import { createHttpServer } from './http/server.ts'
 import { addSecurityHeaders, serveDashboard } from './http/web.ts'
 import { addonRoutes } from './modules/addons/routes.ts'
@@ -25,9 +27,18 @@ import { visitorRoutes } from './modules/visitors/routes.ts'
 import { widgetRoutes } from './modules/widgets/routes.ts'
 import { webhookRoutes } from './modules/webhooks/routes.ts'
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
 export function buildApp(ctx: Ctx) {
   const http = createHttpServer(ctx)
   addSecurityHeaders(http.app)
+  // A change through the API ends in hangar.yml (D76): written a moment later, once for a burst.
+  const sync = configSync(ctx)
+  http.app.addHook('onResponse', async (request, reply) => {
+    if (SAFE_METHODS.has(request.method) || reply.statusCode >= 300) return
+    if (!request.url.startsWith('/api/') || request.url.startsWith('/api/auth/')) return
+    sync.scheduleExport()
+  })
   // Routes go in a child scope so they register after the cookie and rate-limit plugins load.
   http.app.register(async (scope) => {
     const scoped = { ...http, app: scope }
@@ -54,6 +65,7 @@ export function buildApp(ctx: Ctx) {
     insightRoutes(scoped)
     metricsRoutes(scoped)
     webhookRoutes(scoped)
+    moduleRoutes(scoped)
     await serveDashboard(scoped)
   })
   return http.app

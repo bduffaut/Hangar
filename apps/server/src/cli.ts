@@ -18,6 +18,11 @@ import { queueBranchHead } from './modules/deployments/service.ts'
 import { installCatalogApp } from './modules/projects/service.ts'
 import { users } from './db/schema.ts'
 import { eq } from 'drizzle-orm'
+import { HTTPS_MODES } from '@hangar/shared/config'
+import { configCommand } from './core/config/command.ts'
+import { configSync } from './core/config/sync.ts'
+import { setSettings } from './modules/settings/repo.ts'
+import { syncRouting } from './worker/reconciler.ts'
 
 const USAGE = `Usage: hangar-admin <command>
 
@@ -25,9 +30,18 @@ const USAGE = `Usage: hangar-admin <command>
   reset-password <username>  Set a new password, read from standard input; signs out all sessions
   set-lan-ip <address>       Change the address devices use to reach Hangar (if the server's IP
                              changed and the Control Tower no longer opens)
+  set-https <mode> [--staging]
+                             How public addresses get HTTPS: tailscale, acme (Let's Encrypt on
+                             port 443), cloudflare or off. The same as proxy.https in hangar.yml
   install-app <catalog-id> <owner> [name]
                              Install an app from the catalog for an account and start it, as
-                             that account would from Apps (an admin account for admin-only apps)`
+                             that account would from Apps (an admin account for admin-only apps)
+
+  config validate [-]        Check hangar.yml (or the text on standard input) without applying it
+  config plan                What \`config apply\` would change, without changing anything
+  config apply               Make the server match hangar.yml in full
+  config show                hangar.yml as Hangar would write it now
+  config history             The latest changes to hangar.yml and where they came from`
 
 /** The first line of standard input, so a typed password ends with Enter (no Ctrl+D needed). */
 async function readLine(): Promise<string> {
@@ -93,6 +107,20 @@ async function main() {
         console.error(`Hangar now answers at http://${tower} and http://${parsed.data}`)
         break
       }
+      case 'set-https': {
+        const mode = HTTPS_MODES.find((m) => m === args[0])
+        if (!mode) throw new Error(`Choose one of ${HTTPS_MODES.join(', ')}.\n\n${USAGE}`)
+        const staging = mode === 'acme' && args.includes('--staging')
+        await setSettings(ctx.db, { https: { mode, staging } })
+        await syncRouting(ctx)
+        await configSync(ctx).exportNow()
+        console.error(
+          mode === 'acme'
+            ? `Public addresses now get ${staging ? "test certificates from Let's Encrypt's staging service" : "certificates from Let's Encrypt"} on port 443.`
+            : `HTTPS mode is now ${mode}.`,
+        )
+        break
+      }
       case 'install-app': {
         const [catalogId, username, chosenName] = args
         if (!catalogId || !username) throw new Error(USAGE)
@@ -110,6 +138,9 @@ async function main() {
         )
         break
       }
+      case 'config':
+        await configCommand(ctx, args, () => console.error(USAGE))
+        break
       default:
         console.error(USAGE)
         process.exitCode = command ? 1 : 0

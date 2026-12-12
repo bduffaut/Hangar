@@ -12,6 +12,11 @@
 #   HANGAR_BIND_IP     without Tailscale: the address Hangar listens on (default 0.0.0.0, every
 #                      network). With Tailscale it is always the Tailscale address.
 #   HANGAR_LAN_IP      without Tailscale: the address devices use to reach it (default: detected)
+#   HANGAR_PUBLIC_HTTPS=1  serve your apps' public addresses from this server with Let's Encrypt
+#                      certificates (D80): opens port 443 to the internet (forward it on your
+#                      router) and sets proxy.https.mode: acme. The Control Tower stays private.
+#                      HANGAR_PUBLIC_HTTPS=0 turns it back off.
+#   HANGAR_ACME_STAGING=1  with HANGAR_PUBLIC_HTTPS=1: Let's Encrypt's test service, for a first try
 #   HANGAR_ASSUME_YES=1  answer yes to questions (unattended installs)
 set -euo pipefail
 
@@ -26,6 +31,7 @@ GIVEN_VERSION="${HANGAR_VERSION:-}"
 GIVEN_IMAGE="${HANGAR_IMAGE:-}"
 GIVEN_BIND_IP="${HANGAR_BIND_IP:-}"
 GIVEN_LAN_IP="${HANGAR_LAN_IP:-}"
+GIVEN_PUBLIC_HTTPS="${HANGAR_PUBLIC_HTTPS:-}"
 HANGAR_VERSION="${HANGAR_VERSION:-0.4.0}"
 HANGAR_IMAGE="${HANGAR_IMAGE:-ghcr.io/bduffaut/hangar-core:$HANGAR_VERSION}"
 HANGAR_BIND_IP="${HANGAR_BIND_IP:-0.0.0.0}"
@@ -89,9 +95,17 @@ if ! docker ps --filter name='^hangar-proxy$' -q 2>/dev/null | grep -q .; then
   fi
   ok "Port 80 is free on ${HANGAR_BIND_IP}"
 fi
+if [ "$GIVEN_PUBLIC_HTTPS" = 1 ] && ! docker port hangar-proxy 443 >/dev/null 2>&1; then
+  if ss -ltnH "( sport = :443 )" | grep -q .; then
+    fail "Port 443 is already in use." "Public HTTPS needs it. Stop whatever uses it, then run this again."
+  fi
+  ok "Port 443 is free for public HTTPS"
+fi
 
 step "Rolling open the hangar doors..." "Writing Hangar's files to $HANGAR_DIR."
 install -d -m 0755 "$HANGAR_DIR"
+# hangar.yml lives here (D76); core writes the first one when it starts. Root only: it lists every app.
+install -d -m 0700 "$HANGAR_DIR/config"
 # A re-run moves a live install forward, migrations included, so keep a way back.
 if [ "$(docker inspect -f '{{.State.Running}}' hangar-db 2>/dev/null)" = true ]; then
   backups="$HANGAR_DIR/backups"
@@ -106,6 +120,7 @@ if [ -f "$HANGAR_DIR/traefik.yml" ] && ! cmp -s "$SCRIPT_DIR/traefik.yml" "$HANG
   proxy_config_changed=1
 fi
 install -m 0644 "$SCRIPT_DIR/docker-compose.yml" "$HANGAR_DIR/docker-compose.yml"
+install -m 0644 "$SCRIPT_DIR/docker-compose.public.yml" "$HANGAR_DIR/docker-compose.public.yml"
 install -m 0644 "$SCRIPT_DIR/traefik.yml" "$HANGAR_DIR/traefik.yml"
 install -m 0644 "$SCRIPT_DIR/lib.sh" "$HANGAR_DIR/lib.sh"
 # The proxy's own middleware for visitor tracking (D59).
@@ -166,6 +181,11 @@ elif [ -n "$(awk -F= '/^HANGAR_TAILSCALE_HOSTNAME=/ {print $2}' "$ENV_FILE")" ];
   fi
   ok "Moved the Control Tower from Tailscale to the local network"
 fi
+case "$GIVEN_PUBLIC_HTTPS" in
+  1 | 0) set_env HANGAR_PUBLIC_HTTPS "$GIVEN_PUBLIC_HTTPS" ;;
+  '') ;;
+  *) fail "HANGAR_PUBLIC_HTTPS must be 1 or 0." ;;
+esac
 # Use the saved values from here on (a re-run without arguments keeps the old bind address).
 HANGAR_IMAGE=$(awk -F= '/^HANGAR_IMAGE=/ {print $2}' "$ENV_FILE")
 HANGAR_BIND_IP=$(awk -F= '/^HANGAR_BIND_IP=/ {print $2}' "$ENV_FILE")
@@ -197,13 +217,14 @@ ok "All systems running"
 install -m 0755 "$SCRIPT_DIR/update.sh" /usr/local/bin/hangar-update
 install -m 0755 "$SCRIPT_DIR/uninstall.sh" /usr/local/bin/hangar-uninstall
 install -m 0755 "$SCRIPT_DIR/doctor.sh" /usr/local/bin/hangar-doctor
+install -m 0755 "$SCRIPT_DIR/hangar.sh" /usr/local/bin/hangar
 ln -sf "$HANGAR_DIR/tailscale.sh" /usr/local/bin/hangar-tailscale
 cat >/usr/local/bin/hangar-admin <<'ADMIN'
 #!/bin/sh
 exec docker exec -i hangar-core hangar-admin "$@"
 ADMIN
 chmod 0755 /usr/local/bin/hangar-admin
-ok "Installed hangar-update, hangar-uninstall, hangar-admin, hangar-tailscale, and hangar-doctor"
+ok "Installed hangar, hangar-update, hangar-uninstall, hangar-admin, hangar-tailscale, and hangar-doctor"
 
 # The database owns the address after the first start, so a changed .env alone would not reach
 # the running Hangar: apply an explicit or Tailscale address to it too.
@@ -211,6 +232,20 @@ if [ -n "$GIVEN_LAN_IP" ] || [ "$USE_TAILSCALE" = 1 ]; then
   docker exec hangar-core hangar-admin set-lan-ip "$lan_ip" >/dev/null 2>&1 \
     && ok "Server address set to $lan_ip" \
     || warn "Could not apply the address $lan_ip. Run: sudo hangar-admin set-lan-ip $lan_ip"
+fi
+
+# hangar.yml's proxy.https follows the install choice (D80); edits there are kept otherwise.
+if [ "$GIVEN_PUBLIC_HTTPS" = 1 ]; then
+  staging_flag=''
+  [ "${HANGAR_ACME_STAGING:-0}" = 1 ] && staging_flag=--staging
+  # shellcheck disable=SC2086 # an empty flag must vanish
+  docker exec hangar-core hangar-admin set-https acme $staging_flag >/dev/null 2>&1 \
+    && ok "Public addresses get HTTPS from Let's Encrypt on port 443" \
+    || warn "Could not turn on public HTTPS. Run: sudo hangar-admin set-https acme"
+elif [ "$GIVEN_PUBLIC_HTTPS" = 0 ]; then
+  docker exec hangar-core hangar-admin set-https tailscale >/dev/null 2>&1 \
+    && ok "Public HTTPS on port 443 is off" \
+    || warn "Could not turn off public HTTPS. Run: sudo hangar-admin set-https tailscale"
 fi
 
 domain="$(echo "$lan_ip" | tr . -).sslip.io"

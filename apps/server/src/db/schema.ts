@@ -15,6 +15,7 @@ import {
   RUN_TRIGGERS,
   ALERT_KINDS,
   type AlertSettings,
+  type AppAdvancedSettings,
   DEFAULT_BUILD_TIMEOUT_MINUTES,
   DEFAULT_MEMORY_LIMIT_MB,
   type Quota,
@@ -200,6 +201,8 @@ export const projects = pgTable(
     previewOf: uuid().references((): AnyPgColumn => projects.id, { onDelete: 'cascade' }),
     previewNumber: integer(),
     nextDeploymentNumber: integer().notNull().default(1),
+    /** Overrides of its defaults (CPU, restart policy, health check, build commands). */
+    advanced: jsonb().$type<AppAdvancedSettings>().notNull().default({}),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -583,4 +586,27 @@ export const backupSnapshots = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.projectId, t.createdAt), index().on(t.runId)],
+)
+
+/**
+ * Each version of hangar.yml Hangar applied or wrote (D76): what changed and what could not be
+ * applied, for `hangar config history` and the alert about a bad edit. `text` is the file as written;
+ * its env values are sealed, so it holds no secret in plain text.
+ */
+export const configRevisions = pgTable(
+  'config_revisions',
+  {
+    id: id(),
+    hash: text().notNull(),
+    text: text().notNull(),
+    /** file: an edit to the file. dashboard: written after a change in the dashboard or API. cli:
+     * `hangar config apply`. export: written by Hangar on its own, like the first file. */
+    source: text().$type<'file' | 'dashboard' | 'cli' | 'export'>().notNull(),
+    /** One line per change, as `hangar config plan` prints them. Never holds a value. */
+    changes: jsonb().$type<string[]>().notNull().default([]),
+    /** Why the file, or part of it, was not applied. Empty when all of it was. */
+    problems: jsonb().$type<string[]>().notNull().default([]),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.createdAt)],
 )

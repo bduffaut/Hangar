@@ -2,7 +2,10 @@
 // the dashboard derives its typed client from it, so the two cannot drift apart.
 import { z } from 'zod'
 import * as b from './backups.ts'
+import * as cat from './catalog-schema.ts'
+import * as ins from './instruments.ts'
 import * as m from './mail.ts'
+import * as mod from './modules.ts'
 import * as mv from './moves.ts'
 import * as st from './starters.ts'
 import * as w from './widgets.ts'
@@ -381,6 +384,14 @@ export const contract = {
     access: 'session',
     params: s.catalogParams,
     response: s.catalogVersionsView,
+  }),
+
+  /** This server's own catalog manifests (D79), from catalog.d beside hangar.yml. */
+  localCatalog: endpoint({
+    method: 'GET',
+    path: '/api/catalog/local',
+    access: 'session',
+    response: cat.localCatalogView,
   }),
 
   // Libraries: folders on the computer that apps may use. Admins only.
@@ -798,6 +809,27 @@ export const contract = {
     access: 'session',
     body: s.alertsRead,
     response: s.ok,
+  }),
+  listModules: endpoint({
+    method: 'GET',
+    path: '/api/modules',
+    access: 'session',
+    response: mod.moduleList,
+  }),
+  instrumentsOverview: endpoint({
+    method: 'GET',
+    path: '/api/m/instruments/overview',
+    access: 'session',
+    query: ins.instrumentsQuery,
+    response: ins.instrumentsOverview,
+  }),
+  setModuleEnabled: endpoint({
+    method: 'PUT',
+    path: '/api/modules/:id',
+    access: 'admin',
+    params: mod.moduleParams,
+    body: mod.moduleToggle,
+    response: mod.moduleView,
   }),
   getAlertSettings: endpoint({
     method: 'GET',

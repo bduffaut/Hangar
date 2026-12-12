@@ -1,0 +1,25 @@
+# Actual Budget: A budget for your household, by envelope, kept on your own computer.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: actual
+name: Actual Budget
+category: home
+summary: A budget for your household, by envelope, kept on your own computer.
+description: 'Actual Budget is a fast budgeting app built on envelope budgeting: give every dollar a
+  job, import your bank’s files, and see where the money went. It syncs between your devices through
+  this computer.'
+website: https://actualbudget.org
+image: actualbudget/actual-server:26.11.0@sha256:06cf186569cf58d93e12659ff1a517b65b5b0ebee7050a3991d4bd8a1d398da6
+port: 5006
+memoryLimitMb: 512
+volumes:
+  - name: data
+    mountPath: /data
+    purpose: Budgets and the server password
+    backup: true
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - 'Open the app and set the server password: anyone who knows it can open your budgets.'
+  - Create a budget, or import one from YNAB or a file from your bank.
+tier: standard

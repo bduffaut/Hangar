@@ -1,0 +1,52 @@
+# Umami: See who visits your sites: pages, visitors, and where they came from, without cookies.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: umami
+name: Umami
+category: monitoring
+summary: 'See who visits your sites: pages, visitors, and where they came from, without cookies.'
+description: 'Umami counts the visits to every app you put on the internet with Hangar: how many
+  people, which pages, and which sites sent them. Hangar adds its small script to your public pages
+  by itself, so there is nothing to change in your code, and shows the numbers on each app’s
+  Visitors tab. It sets no cookies and keeps everything on this computer. It runs as two parts (the
+  app and its database), and an admin installs it once for the whole computer.'
+website: https://umami.is
+image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+port: 3000
+memoryLimitMb: 768
+volumes: []
+env:
+  DATABASE_URL: postgresql://umami:${UMAMI_DBPASS}@database:5432/umami
+  CLIENT_IP_HEADER: cf-connecting-ip
+  DISABLE_TELEMETRY: '1'
+  DISABLE_UPDATES: '1'
+  PRIVATE_MODE: '1'
+secrets:
+  - UMAMI_DBPASS
+  - APP_SECRET
+  - UMAMI_PASSWORD
+services:
+  - name: database
+    image: postgres:18@sha256:f5cbc081c25690710f3fc6f4c61a7565382bae01ca0d0f2028a53d7926b85a20
+    memoryLimitMb: 512
+    env:
+      POSTGRES_PASSWORD: ${UMAMI_DBPASS}
+      POSTGRES_USER: umami
+      POSTGRES_DB: umami
+    volumes:
+      - name: database
+        mountPath: /var/lib/postgresql
+        purpose: Every visit counted, and the websites
+        backup: true
+    healthCommand: pg_isready -U umami -d umami
+visitorTracker: true
+firstVisitorIsAdmin: true
+firstSteps:
+  - 'Nothing to set up: Hangar replaces Umami’s starting password with its own and adds every app
+    that has a public address. Their numbers appear on each app’s Visitors tab within a minute of
+    the first visit.'
+  - To open Umami’s full console, sign in as admin with the password in UMAMI_PASSWORD, under this
+    app’s Environment tab.
+  - Settings → Visitors turns tracking off for the whole computer; each app’s Settings turns it off
+    for that app.
+tier: elevated

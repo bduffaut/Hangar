@@ -20,6 +20,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - name: Catalog is built from its manifests
+        run: pnpm catalog --check
       - run: pnpm typecheck
       - run: pnpm test
       # Traefik runs this from source (D59); the runner's own Go checks and tests it.
@@ -45,6 +47,10 @@ jobs:
           for i in $(seq 1 60); do curl -sf localhost:3000/api/health && exit 0; sleep 2; done
           exit 1
       - run: pnpm test:integration
+      - name: Runtime conformance on Docker
+        run: pnpm --filter @hangar/server exec vitest run src/core/runtime
+        env:
+          HANGAR_DOCKER_TESTS: '1'
       - name: Core logs
         if: failure()
         run: docker logs hangar-core

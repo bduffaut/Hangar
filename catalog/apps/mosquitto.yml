@@ -1,0 +1,41 @@
+# Mosquitto: The MQTT broker smart home apps and devices talk through.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: mosquitto
+name: Mosquitto
+category: smart-home
+summary: The MQTT broker smart home apps and devices talk through.
+description: 'Mosquitto passes messages between smart home apps, like Home Assistant and
+  Zigbee2MQTT. It has no web page: your other apps reach it by its name on port 1883, and nothing
+  else can.'
+website: https://mosquitto.org
+image: eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
+port: 1883
+web: false
+memoryLimitMb: 128
+volumes:
+  - name: config
+    mountPath: /mosquitto/config
+    purpose: Settings
+    backup: true
+  - name: data
+    mountPath: /mosquitto/data
+    purpose: Saved messages
+    backup: true
+files:
+  - volume: config
+    path: mosquitto.conf
+    content: |
+      # Written by Hangar when Mosquitto was installed. Edit it freely: Hangar never writes
+      # it again while it exists.
+      # Only apps of the same Hangar account can reach this port.
+      listener 1883
+      allow_anonymous true
+      persistence true
+      persistence_location /mosquitto/data/
+env: {}
+firstVisitorIsAdmin: false
+firstSteps:
+  - Your other apps reach it at mosquitto:1883 (its name, if you changed it). In Home Assistant, add
+    the MQTT integration with that broker and port, and no user name.
+tier: standard

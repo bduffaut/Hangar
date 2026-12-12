@@ -1,0 +1,20 @@
+# IT-Tools: Handy tools for developers in one page: converters, generators, and formatters.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: it-tools
+name: IT-Tools
+category: developer
+summary: 'Handy tools for developers in one page: converters, generators, and formatters.'
+description: 'IT-Tools gathers more than 80 small tools: format JSON, decode a JWT, make a UUID or a
+  strong password, convert dates and colors, build a cron line, and more. Everything runs in your
+  browser; it keeps nothing and needs no account.'
+website: https://it-tools.tech
+image: corentinth/it-tools:2024.10.22-7ca5933@sha256:8b8128748339583ca951af03dfe02a9a4d7363f61a216226fc28030731a5a61f
+port: 80
+memoryLimitMb: 128
+volumes: []
+env: {}
+firstVisitorIsAdmin: false
+firstSteps:
+  - Open the app and search for a tool, or star the ones you use most.
+tier: standard

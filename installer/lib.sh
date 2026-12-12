@@ -36,7 +36,13 @@ confirm() {
 }
 
 compose() {
-  docker compose --project-directory "$HANGAR_DIR" -f "$HANGAR_DIR/docker-compose.yml" "$@"
+  local files=(-f "$HANGAR_DIR/docker-compose.yml")
+  # Public HTTPS on port 443 (D80), when the install asked for it.
+  if [ -f "$HANGAR_DIR/.env" ] && grep -qx 'HANGAR_PUBLIC_HTTPS=1' "$HANGAR_DIR/.env" \
+    && [ -f "$HANGAR_DIR/docker-compose.public.yml" ]; then
+    files+=(-f "$HANGAR_DIR/docker-compose.public.yml")
+  fi
+  docker compose --project-directory "$HANGAR_DIR" "${files[@]}" "$@"
 }
 
 # Waits until core answers its health check (through Docker, so no hostname is needed).

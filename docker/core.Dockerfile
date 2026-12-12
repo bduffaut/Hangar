@@ -71,7 +71,8 @@ COPY --from=build /src/frontend/dist ./web
 # The stack files travel with each release so hangar-update can refresh them.
 COPY installer ./installer
 RUN printf '#!/bin/sh\nexec node /app/dist/cli.js "$@"\n' > /usr/local/bin/hangar-admin \
- && chmod 755 /usr/local/bin/hangar-admin
+ && printf '#!/bin/sh\nexec node /app/dist/hangar.js "$@"\n' > /usr/local/bin/hangar \
+ && chmod 755 /usr/local/bin/hangar-admin /usr/local/bin/hangar
 ARG HANGAR_VERSION=dev
 ENV HANGAR_VERSION=${HANGAR_VERSION}
 EXPOSE 3000

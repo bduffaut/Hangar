@@ -1,0 +1,28 @@
+# Homebox: Keep track of what you own, where it is, and when its warranty ends.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: homebox
+name: Homebox
+category: home
+summary: Keep track of what you own, where it is, and when its warranty ends.
+description: 'Homebox is an inventory for your home: list your things by room and box, with photos,
+  receipts, serial numbers, and warranty dates, and print labels with QR codes to find what is in
+  each box.'
+website: https://homebox.software
+image: ghcr.io/sysadminsmedia/homebox:0.27.1@sha256:9d0b64776c694f018c0ca06faf52105a33ca376024f46bb58e6ab0e2b728bb61
+port: 7745
+memoryLimitMb: 256
+volumes:
+  - name: data
+    mountPath: /data
+    purpose: Your items, photos, and accounts
+    backup: true
+env: {}
+secrets:
+  - HBOX_AUTH_API_KEY_PEPPER
+firstVisitorIsAdmin: true
+firstSteps:
+  - Open the app and register your account.
+  - 'Close sign-ups once your household has accounts: add HBOX_OPTIONS_ALLOW_REGISTRATION with the
+    value false under Environment, and press Update.'
+tier: standard

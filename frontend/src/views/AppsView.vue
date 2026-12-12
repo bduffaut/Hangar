@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CATALOG, type CatalogApp, type ProjectView } from '@hangar/shared'
+import { type CatalogApp, catalogApp, catalogApps, type ProjectView } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppPlate from '../components/apps/AppPlate.vue'
@@ -23,7 +23,7 @@ import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { IS_SITE } from '../demo/mode.ts'
 import { useProjectsStore } from '../stores/projects.ts'
 import { useSessionStore } from '../stores/session.ts'
-import { BaseButton, BaseIcon } from '../ui/index.ts'
+import { BaseButton, BaseIcon, BaseMessage } from '../ui/index.ts'
 
 // The catalog (D42, D43): browse by category, search, and filter by who can install an app and
 // what it needs. The choices live in the address (?q=&category=&only=), so Back returns to them.
@@ -108,7 +108,7 @@ function passes(app: CatalogApp): boolean {
   }
   return true
 }
-const passing = computed(() => CATALOG.filter(passes))
+const passing = computed(() => catalogApps().filter(passes))
 const countIn = (id: CategoryId) => passing.value.filter((a) => a.category === id).length
 const shown = computed(() =>
   category.value ? passing.value.filter((a) => a.category === category.value) : passing.value,
@@ -122,7 +122,7 @@ const sections = computed(() =>
     .filter((s) => s.apps.length),
 )
 const recommended = computed(() =>
-  RECOMMENDED.map((id) => CATALOG.find((a) => a.id === id))
+  RECOMMENDED.map((id) => catalogApp(id))
     .filter((a): a is CatalogApp => Boolean(a) && !installedOf.value.has(a!.id))
     .slice(0, 4),
 )
@@ -210,6 +210,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     </nav>
 
     <div class="hg-catalog-main">
+      <BaseMessage v-if="session.isAdmin && session.localCatalogProblems.length" tone="warn">
+        Some of this server’s own app manifests were left out:
+        <span v-for="p in session.localCatalogProblems" :key="p.file" class="hg-catalog-problem">
+          catalog.d/{{ p.file }} {{ p.message }}.
+        </span>
+      </BaseMessage>
       <div class="hg-catalog-tools">
         <label class="hg-search">
           <span class="hg-visually-hidden">Search apps</span>
@@ -373,6 +379,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </template>
 
 <style scoped>
+.hg-catalog-problem {
+  display: block;
+  font-family: var(--hg-mono);
+}
 .hg-catalog {
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr);

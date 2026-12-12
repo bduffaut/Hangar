@@ -1,0 +1,24 @@
+# Memos: Jot down notes and ideas as quickly as writing a tweet.
+# Checked by packages/shared/src/catalog-schema.ts. See catalog/README.md.
+
+id: memos
+name: Memos
+category: home
+summary: Jot down notes and ideas as quickly as writing a tweet.
+description: 'Memos is a light notebook: write a short note in Markdown, tag it, and find it later
+  on a timeline. It is quick to open on a phone, and notes stay private unless you share them.'
+website: https://usememos.com
+image: ghcr.io/usememos/memos:26.11.3@sha256:544d36b5f2a0747addb16e320bd601fddf626e29d71ddcbd371c3443c2636274
+port: 5230
+memoryLimitMb: 256
+volumes:
+  - name: data
+    mountPath: /var/opt/memos
+    purpose: Your notes, files, and accounts
+    backup: true
+env: {}
+firstVisitorIsAdmin: true
+firstSteps:
+  - 'Open the app and sign up: the first account becomes its admin.'
+  - Under Settings, turn off sign-ups if only you will use it.
+tier: standard

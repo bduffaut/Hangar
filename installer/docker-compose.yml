@@ -38,6 +38,8 @@ services:
       - traefik-dynamic:/etc/traefik/dynamic:ro
       # Hangar's visitor tracking middleware (D59), from the release.
       - ./plugins-local:/plugins-local:ro
+      # Let's Encrypt certificates and account (D80), kept across restarts and updates.
+      - traefik-acme:/letsencrypt
     networks: [hangar, hangar-apps]
 
   hangar-core:
@@ -61,6 +63,8 @@ services:
       - hangar-builds:/tmp/hangar-builds
       # The https ports apps want, for the helper that runs `tailscale serve` (D57).
       - ./state:/var/lib/hangar/state
+      # hangar.yml, the server's desired state (D76): edit it here, or with `hangar config edit`.
+      - ./config:/var/lib/hangar/config
     depends_on:
       hangar-db:
         condition: service_healthy
@@ -69,6 +73,7 @@ services:
 volumes:
   hangar-db-data:
   traefik-dynamic:
+  traefik-acme:
   hangar-builds:
 
 networks:

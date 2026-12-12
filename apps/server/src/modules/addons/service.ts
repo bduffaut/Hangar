@@ -94,11 +94,8 @@ export async function removeAddon(
   if (!addon || !project.addons.includes(kind)) throw notFound('Add-on')
   return withAdvisoryLock(ctx.db, projectLockKey(project.id), async () => {
     // Stopped gracefully: a database whose data is kept must shut down cleanly.
-    await ctx.docker
-      .removeContainer(
-        serviceContainerName(project.name, addon.service.name),
-        CONTAINER_STOP_GRACE_SECONDS,
-      )
+    await ctx.runtime
+      .remove(serviceContainerName(project.name, addon.service.name), CONTAINER_STOP_GRACE_SECONDS)
       .catch(() => {})
     const env = await getEnv(ctx, project.id)
     const drop = new Set(addonEnvToRemove(addon, env))
