@@ -92,6 +92,8 @@ fi
 
 step "Rolling open the hangar doors..." "Writing Hangar's files to $HANGAR_DIR."
 install -d -m 0755 "$HANGAR_DIR"
+# hangar.yml lives here (D76); core writes the first one when it starts. Root only: it lists every app.
+install -d -m 0700 "$HANGAR_DIR/config"
 # A re-run moves a live install forward, migrations included, so keep a way back.
 if [ "$(docker inspect -f '{{.State.Running}}' hangar-db 2>/dev/null)" = true ]; then
   backups="$HANGAR_DIR/backups"

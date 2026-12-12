@@ -63,6 +63,8 @@ services:
       - ..:/repo
       - /var/run/docker.sock:/var/run/docker.sock
       - traefik-dynamic:/var/lib/hangar/traefik
+      # hangar.yml (D76), as in production. `docker exec hangar-core cat /var/lib/hangar/config/hangar.yml`
+      - hangar-config:/var/lib/hangar/config
     ports:
       - 127.0.0.1:3000:3000
     depends_on:
@@ -73,6 +75,7 @@ services:
 volumes:
   db-data:
   traefik-dynamic:
+  hangar-config:
 
 networks:
   # Platform: database, core, and proxy. Apps are never attached to it.

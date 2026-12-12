@@ -4,10 +4,11 @@
 // default that already works.
 import { z } from 'zod'
 import { ADDON_KINDS } from '../addons.ts'
+import { RESTART_POLICIES } from '../advanced.ts'
 import { DEPLOY_STRATEGIES, isValidImageRef, PORT_PROTOCOLS, VOLUME_NAME_PATTERN } from '../apps.ts'
 import { ENV_KEY_PATTERN, MAX_PROJECT_HOSTNAMES, MAX_PUBLIC_DOMAINS } from '../constants.ts'
 import { DESIRED_STATES, TRIGGER_MODES } from '../enums.ts'
-import { checkProjectName } from '../hostnames.ts'
+import { checkProjectName, checkPublicHostname } from '../hostnames.ts'
 import {
   BUILD_TIMEOUT_MAX_MINUTES,
   BUILD_TIMEOUT_MIN_MINUTES,
@@ -32,8 +33,7 @@ export const isSealed = (value: string) => value.startsWith(SEALED_PREFIX)
 export const HTTPS_MODES = ['tailscale', 'acme', 'cloudflare', 'off'] as const
 export type HttpsMode = (typeof HTTPS_MODES)[number]
 
-export const RESTART_POLICIES = ['unless-stopped', 'always', 'on-failure', 'no'] as const
-export type RestartPolicy = (typeof RESTART_POLICIES)[number]
+export { RESTART_POLICIES, type RestartPolicy } from '../advanced.ts'
 
 /** Module ids: lowercase words, like `instruments` or `radar`. */
 export const MODULE_ID_PATTERN = /^[a-z][a-z0-9-]{1,31}$/
@@ -75,7 +75,10 @@ const source = z
       message: 'must be an https:// repository address, without a password in it',
     }),
     /** Defaults to the repository's default branch. */
-    branch: z.string().refine(isValidBranchName, { message: 'is not a valid branch name' }).optional(),
+    branch: z
+      .string()
+      .refine(isValidBranchName, { message: 'is not a valid branch name' })
+      .optional(),
     /** The folder inside the repository to build, for a repository with several apps. */
     root: z
       .string()
@@ -126,7 +129,12 @@ const advanced = z
     /** CPU limit in cores, like 1.5. No limit by default. */
     cpus: z.number().positive().max(256).optional(),
     /** Minutes a build or image download may take. Defaults to 15. */
-    buildTimeout: z.number().int().min(BUILD_TIMEOUT_MIN_MINUTES).max(BUILD_TIMEOUT_MAX_MINUTES).optional(),
+    buildTimeout: z
+      .number()
+      .int()
+      .min(BUILD_TIMEOUT_MIN_MINUTES)
+      .max(BUILD_TIMEOUT_MAX_MINUTES)
+      .optional(),
     /** rolling: start the new version before stopping the old. recreate: one at a time. */
     strategy: z.enum(DEPLOY_STRATEGIES).optional(),
     /** What Docker does when the app exits. Defaults to unless-stopped. */
@@ -149,6 +157,27 @@ const advanced = z
     web: z.boolean().optional(),
     /** Count visits to its public addresses with the computer's visitor tracking. */
     trackVisitors: z.boolean().optional(),
+    /** Pass the computer's graphics chip to the app, for video transcoding. Admins only. */
+    gpu: z.boolean().optional(),
+    /** A USB device by its /dev/serial/by-id path, for an app whose template takes one. */
+    device: z
+      .string()
+      .regex(/^\/dev\/serial\/by-id\/[^\s/]+$/, {
+        message: 'must be a /dev/serial/by-id/... path',
+      })
+      .optional(),
+    /** On the computer's own network, for apps that find devices there. Set when installed. */
+    hostNetwork: z.boolean().optional(),
+  })
+  .strict()
+
+const libraryMount = z
+  .object({
+    /** A folder an admin added under Settings, by its name there. */
+    library: z.string().min(1).max(64),
+    /** Where the app sees it. */
+    path: z.string().regex(/^\/[^\s]*$/, { message: 'must be an absolute path like /media' }),
+    writable: z.boolean().optional(),
   })
   .strict()
 
@@ -159,7 +188,10 @@ export const appConfigSchema = z
     /** Built from a repository. */
     source: source.optional(),
     /** A published image, like ghcr.io/me/app:1.2. */
-    image: z.string().refine(isValidImageRef, { message: 'must be an image like nginx:1.27' }).optional(),
+    image: z
+      .string()
+      .refine(isValidImageRef, { message: 'must be an image like nginx:1.27' })
+      .optional(),
     /** An app from the catalog, by id, optionally at another version. */
     catalog: catalog.optional(),
     state: z.enum(DESIRED_STATES).optional(),
@@ -181,12 +213,25 @@ export const appConfigSchema = z
         z
           .object({
             name: z.string().regex(VOLUME_NAME_PATTERN, { message: 'must be like data' }),
-            path: z.string().regex(/^\/[^\s]*$/, { message: 'must be an absolute path like /data' }),
+            path: z
+              .string()
+              .regex(/^\/[^\s]*$/, { message: 'must be an absolute path like /data' }),
+            /** A storage drive added under Settings, by name. Docker's own storage when left out. */
+            drive: z.string().min(1).max(64).optional(),
           })
           .strict(),
       )
       .max(8)
       .optional(),
+    /** Folders on the computer the app may read, like a media library. Admins only. */
+    libraries: z.array(libraryMount).max(8).optional(),
+    /**
+     * For a catalog app that asks you to accept something before it is installed, like a licence:
+     * the variable of each question you accept, as the catalog lists them.
+     */
+    accept: z.array(z.string().regex(ENV_KEY_PATTERN)).max(8).optional(),
+    /** Imported from a compose file: its other services are managed in the dashboard for now. */
+    compose: z.literal(true).optional(),
     /** Databases and caches beside it, with their address put into its env vars. */
     addons: z.array(z.enum(ADDON_KINDS)).max(ADDON_KINDS.length).optional(),
     /** HTTPS on the computer's private Tailscale name. */
@@ -211,6 +256,9 @@ export const appConfigSchema = z
         path: ['advanced', 'build'],
         message: 'only applies to apps built from a repository',
       })
+    }
+    if (app.accept && app.catalog === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['accept'], message: 'only applies to catalog apps' })
     }
     if (app.catalog !== undefined && app.storage) {
       ctx.addIssue({
@@ -297,16 +345,21 @@ export const hangarConfigSchema = z
           ctx.addIssue({ code: 'custom', path, message: `is already ${owner}'s address` })
         }
         seen.set(hostname, name)
-        const onDomain = config.proxy.domains.some(
-          (d) => hostname === d || (hostname.endsWith(`.${d}`) && !hostname.slice(0, -d.length - 1).includes('.')),
-        )
-        if (!onDomain) {
+        const problem = checkPublicHostname(hostname, config.proxy.domains)
+        if (problem) {
+          const domains = config.proxy.domains.join(', ')
           ctx.addIssue({
             code: 'custom',
             path,
-            message: config.proxy.domains.length
-              ? `must be one of proxy.domains (${config.proxy.domains.join(', ')}) or one name under it`
-              : 'needs a domain in proxy.domains first',
+            message: {
+              invalid: 'must be an address like blog.example.com',
+              not_your_domain: domains
+                ? `must be on one of proxy.domains (${domains})`
+                : 'needs its domain in proxy.domains first',
+              too_deep: 'can be at most one name under the domain, like blog.example.com',
+              reserved: 'is reserved for Hangar itself',
+              admin_only: 'is reserved for Hangar itself',
+            }[problem],
           })
         }
       }

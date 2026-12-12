@@ -14,19 +14,22 @@ export interface ConfigProblem {
 }
 
 export type ParseResult<T> =
-  | { ok: true; config: T; doc: Document }
-  | { ok: false; problems: ConfigProblem[] }
+  { ok: true; config: T; doc: Document } | { ok: false; problems: ConfigProblem[] }
 
 const MAX_CONFIG_BYTES = 1024 * 1024
 
 function pathLabel(path: PropertyKey[]): string {
-  return path.map((part) => (typeof part === 'number' ? `[${part}]` : String(part))).join('.').replace(/\.\[/g, '[')
+  return path
+    .map((part) => (typeof part === 'number' ? `[${part}]` : String(part)))
+    .join('.')
+    .replace(/\.\[/g, '[')
 }
 
 /** Where a value sits in the file, or its nearest parent that is there. */
 function lineOf(doc: Document, counter: LineCounter, path: PropertyKey[]): number | null {
   for (let depth = path.length; depth >= 0; depth--) {
-    const node = doc.getIn(path.slice(0, depth) as unknown[], true) as { range?: number[] } | undefined
+    const node = doc.getIn(path.slice(0, depth) as unknown[], true) as
+      { range?: number[] } | undefined
     const offset = node?.range?.[0]
     if (offset !== undefined) return counter.linePos(offset).line
   }
@@ -37,7 +40,9 @@ function lineOf(doc: Document, counter: LineCounter, path: PropertyKey[]): numbe
 export function formatProblems(problems: ConfigProblem[]): string {
   return problems
     .map((p) => {
-      const where = [p.path || 'hangar.yml', p.line ? `(line ${p.line})` : ''].filter(Boolean).join(' ')
+      const where = [p.path || 'hangar.yml', p.line ? `(line ${p.line})` : '']
+        .filter(Boolean)
+        .join(' ')
       return `${where}: ${p.message}`
     })
     .join('\n')

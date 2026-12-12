@@ -24,11 +24,14 @@ import {
 import { pruneAlerts } from '../modules/alerts/repo.ts'
 import { executeRun, pruneRuns, recoverRuns, startDueJobs } from './runs.ts'
 import { executeBackupRun, startDueBackup } from '../modules/backups/service.ts'
+import { configSync } from '../core/config/sync.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
 const RUN_CONCURRENCY = 3
 /** A deploy that a restart cut short this recently is tried again when Hangar starts. */
 const RETRY_INTERRUPTED_MS = 15 * 60_000
+/** How often the worker looks for an edit to hangar.yml (one read and a hash when nothing changed). */
+const CONFIG_CHECK_MS = 5_000
 
 /**
  * Tries again, once, each app's newest deployment that a restart cut short (an update of Hangar,
@@ -164,10 +167,28 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   await ctx.queue.schedule('poll', '* * * * *')
   await ctx.queue.schedule('addresses', '* * * * *')
   await ctx.queue.schedule('samples', '* * * * *')
+
+  // hangar.yml (D76): the first file is written now, and edits are applied within seconds.
+  const sync = configSync(ctx)
+  let checking: Promise<void> | null = null
+  const checkConfig = () => {
+    checking ??= sync
+      .check()
+      .catch((error: unknown) => ctx.log.warn({ err: error }, 'Could not check hangar.yml'))
+      .finally(() => {
+        checking = null
+      })
+    return checking
+  }
+  await checkConfig()
+  const configTimer = setInterval(checkConfig, CONFIG_CHECK_MS)
+  configTimer.unref()
   ctx.log.info('Worker started')
 
   return {
     async stop() {
+      clearInterval(configTimer)
+      await checking
       await ctx.queue.stopWorking()
       const inFlight = [...running.values()]
       for (const { controller } of inFlight) controller.abort(ABORT_SHUTDOWN)

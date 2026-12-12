@@ -1,4 +1,5 @@
 export * from './addons.ts'
+export * from './advanced.ts'
 export * from './alerts.ts'
 export * from './apps.ts'
 export * from './backups.ts'

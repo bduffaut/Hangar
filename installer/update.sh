@@ -46,6 +46,8 @@ if docker cp "$container:/app/installer/." "$staging" >/dev/null 2>&1; then
   . "$HANGAR_DIR/lib.sh"
   cmp -s "$staging/traefik.yml" "$HANGAR_DIR/traefik.yml" || proxy_config_changed=1
   install -m 0644 "$staging/docker-compose.yml" "$HANGAR_DIR/docker-compose.yml"
+  # hangar.yml (D76), new in 0.5: root only, since it lists every app.
+  install -d -m 0700 "$HANGAR_DIR/config"
   install -m 0644 "$staging/traefik.yml" "$HANGAR_DIR/traefik.yml"
   # The proxy's own middleware (D59); Traefik reads it once, at start.
   install_proxy_plugins "$staging" && proxy_config_changed=1

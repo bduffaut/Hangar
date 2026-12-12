@@ -109,20 +109,22 @@ apps:
 
   it('refuses repositories with a password in them', () => {
     expect(
-      problems('version: 1\napps:\n  a:\n    source: { repo: "https://me:pw@github.com/a/b" }\n')[0],
+      problems(
+        'version: 1\napps:\n  a:\n    source: { repo: "https://me:pw@github.com/a/b" }\n',
+      )[0],
     ).toMatch(/without a password/)
   })
 
   it('checks addresses against the domains', () => {
-    expect(problems('version: 1\napps:\n  a: { image: nginx, domains: [a.example.com] }\n')).toEqual([
-      'apps.a.domains[0]@3: needs a domain in proxy.domains first',
-    ])
+    expect(
+      problems('version: 1\napps:\n  a: { image: nginx, domains: [a.example.com] }\n'),
+    ).toEqual(['apps.a.domains[0]@3: needs its domain in proxy.domains first'])
     const text = (hostname: string) =>
       `version: 1\nproxy: { domains: [example.com] }\napps:\n  a: { image: nginx, domains: [${hostname}] }\n`
     expect(parse(text('a.example.com')).ok).toBe(true)
     expect(parse(text('example.com')).ok).toBe(true)
-    expect(problems(text('a.b.example.com'))[0]).toMatch(/one name under it/)
-    expect(problems(text('a.other.com'))[0]).toMatch(/one name under it/)
+    expect(problems(text('a.b.example.com'))[0]).toMatch(/at most one name under/)
+    expect(problems(text('a.other.com'))[0]).toMatch(/must be on one of proxy.domains/)
   })
 
   it('gives each address to one app', () => {
@@ -143,7 +145,9 @@ apps:
 
   it('keeps build overrides to apps built from a repository', () => {
     expect(
-      problems('version: 1\napps:\n  a: { image: nginx, advanced: { build: { command: make } } }\n'),
+      problems(
+        'version: 1\napps:\n  a: { image: nginx, advanced: { build: { command: make } } }\n',
+      ),
     ).toEqual(['apps.a.advanced.build@3: only applies to apps built from a repository'])
   })
 
@@ -200,7 +204,10 @@ apps:
     image: busybox
 `
     const text = renderConfigText(
-      { version: 1, apps: { blog: { image: 'nginx:1.28', state: 'running' }, new: { image: 'x' } } },
+      {
+        version: 1,
+        apps: { blog: { image: 'nginx:1.28', state: 'running' }, new: { image: 'x' } },
+      },
       previous,
     )
     expect(text).toBe(`# my server

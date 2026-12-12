@@ -61,6 +61,8 @@ services:
       - hangar-builds:/tmp/hangar-builds
       # The https ports apps want, for the helper that runs `tailscale serve` (D57).
       - ./state:/var/lib/hangar/state
+      # hangar.yml, the server's desired state (D76): edit it here, or with `hangar config edit`.
+      - ./config:/var/lib/hangar/config
     depends_on:
       hangar-db:
         condition: service_healthy

@@ -218,6 +218,13 @@
       "when": 1796989229195,
       "tag": "0030_app_widgets",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797038425648,
+      "tag": "0031_config_as_code",
+      "breakpoints": true
     }
   ]
 }
