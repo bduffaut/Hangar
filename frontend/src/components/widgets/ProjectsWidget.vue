@@ -24,6 +24,11 @@ const memoryOf = (project: ProjectView) =>
 const isLive = (project: ProjectView) =>
   !!project.url && !!project.current && project.desiredState === 'running'
 const address = (url: string) => url.replace(/^https?:\/\//, '')
+/** An app that is not a web page (D51) still has an address to connect to, like host:25565. */
+const portAddress = (project: ProjectView) =>
+  !project.web && project.current && project.desiredState === 'running'
+    ? (project.ports.find((p) => p.address)?.address ?? null)
+    : null
 const edge = (project: ProjectView) =>
   project.desiredState === 'stopped' ? 'stopped' : (project.latest?.status ?? 'none')
 </script>
@@ -38,13 +43,16 @@ const edge = (project: ProjectView) =>
       :title="emptyCopy.projects.title"
       :body="emptyCopy.projects.body"
     >
-      <RouterLink v-slot="{ navigate }" :to="{ name: 'new-project' }" custom>
+      <RouterLink v-slot="{ navigate }" :to="{ name: 'apps' }" custom>
         <BaseButton
           variant="primary"
-          icon="plus"
+          icon="grid"
           :label="emptyCopy.projects.action"
           @click="navigate"
         />
+      </RouterLink>
+      <RouterLink v-slot="{ navigate }" :to="{ name: 'publish' }" custom>
+        <BaseButton icon="upload" :label="emptyCopy.projects.secondary" @click="navigate" />
       </RouterLink>
     </EmptyState>
     <ul v-else class="hg-strip-rack">
@@ -82,6 +90,9 @@ const edge = (project: ProjectView) =>
               >{{ address(project.url!) }}<BaseIcon name="external" :size="12"
             /></a>
           </template>
+          <span v-else-if="portAddress(project)" class="hg-strip-port">
+            <code>{{ portAddress(project) }}</code>
+          </span>
           <span v-else class="hg-muted">{{
             project.desiredState === 'stopped' ? 'Stopped' : 'Not live yet'
           }}</span>
@@ -100,14 +111,15 @@ const edge = (project: ProjectView) =>
         </span>
         <span class="hg-strip-lights"><RunwayLights :recent="project.recent" :slots="8" /></span>
         <span class="hg-strip-memory">
-          <template v-if="isLive(project) && memoryOf(project) !== null">
+          <template v-if="(isLive(project) || portAddress(project)) && memoryOf(project) !== null">
             <span class="hg-data">{{ formatBytes(memoryOf(project)!) }}</span>
             <span class="hg-muted"> / {{ project.memoryLimitMb }} MB</span>
           </template>
           <span v-else class="hg-muted" aria-label="Not running">–</span>
         </span>
         <span class="hg-strip-status">
-          <StatusBadge v-if="project.latest" :status="project.latest.status" />
+          <StatusBadge v-if="project.desiredState === 'stopped'" status="parked" />
+          <StatusBadge v-else-if="project.latest" :status="project.latest.status" />
         </span>
       </li>
     </ul>
@@ -135,7 +147,7 @@ const edge = (project: ProjectView) =>
   position: relative;
   display: grid;
   grid-template-columns:
-    minmax(7rem, 1.1fr) minmax(9rem, 1.5fr) minmax(10rem, 2fr)
+    minmax(7rem, 1fr) minmax(12rem, 1.7fr) minmax(10rem, 1.8fr)
     7.5rem 8rem 7.5rem;
   align-items: center;
   gap: 0;
@@ -228,6 +240,11 @@ const edge = (project: ProjectView) =>
 .hg-strip-address a.hg-strip-lan {
   font-size: var(--hg-size-xs);
   color: var(--hg-ink-muted);
+}
+.hg-strip-port code {
+  font-size: var(--hg-size-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .hg-strip-more {
   font-size: var(--hg-size-xs);

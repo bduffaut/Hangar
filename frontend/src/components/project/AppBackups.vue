@@ -71,7 +71,7 @@ async function restore(runId: string, at: string) {
           <div>
             <strong :title="absoluteTime(point.at)">{{ absoluteTime(point.at) }}</strong>
             <span class="hg-muted"
-              >{{ relativeTime(point.at) }} · {{ formatBytes(point.bytes) }} ·
+              >{{ relativeTime(point.at) }}, {{ formatBytes(point.bytes) }} of
               {{ point.volumes.join(', ') }}</span
             >
           </div>

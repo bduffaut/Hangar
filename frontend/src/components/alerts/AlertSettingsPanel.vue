@@ -13,7 +13,6 @@ import { useSessionStore } from '../../stores/session.ts'
 import {
   BaseButton,
   BaseField,
-  BaseIcon,
   BaseInput,
   BaseMessage,
   BaseSkeleton,
@@ -117,10 +116,10 @@ async function save() {
       <BaseButton
         v-if="settings.channels.length < MAX_ALERT_CHANNELS"
         variant="ghost"
+        icon="plus"
+        :label="alertsCopy.add"
         @click="addChannel"
-      >
-        <BaseIcon name="plus" :size="16" /> {{ alertsCopy.add }}
-      </BaseButton>
+      />
 
       <div class="hg-quiet">
         <label class="hg-channel-on" for="alerts-quiet">
@@ -140,7 +139,7 @@ async function save() {
       </div>
 
       <div class="hg-alert-settings-save">
-        <BaseButton :loading="saving" @click="save">{{ alertsCopy.save }}</BaseButton>
+        <BaseButton :loading="saving" :label="alertsCopy.save" @click="save" />
       </div>
     </div>
   </HgPanel>

@@ -22,7 +22,7 @@ const dashboard: RouteRecordRaw[] = [
     meta: { shell: true },
   },
   {
-    // First steps, in order: your other devices, GitHub, the internet, a first app.
+    // First steps, in order: your other devices, a first app, the internet, then GitHub.
     path: '/start',
     name: 'start',
     component: () => import('./views/StartView.vue'),

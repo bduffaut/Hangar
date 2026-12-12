@@ -8,7 +8,7 @@ import {
 } from '@hangar/shared'
 import { ref } from 'vue'
 import { api, messageOf } from '../../api/client.ts'
-import { BaseButton, BaseField, BaseIcon, BaseInput, BaseSwitch } from '../../ui/index.ts'
+import { BaseButton, BaseField, BaseInput, BaseSwitch } from '../../ui/index.ts'
 
 // One place alerts go (D66): its link (the kind follows from it), a name, what it gets, and a test.
 const props = defineProps<{ channel: AlertChannel; kinds: readonly AlertKind[] }>()
@@ -54,11 +54,10 @@ async function test() {
       </label>
       <BaseButton
         variant="ghost"
+        icon="trash"
         :aria-label="`${alertsCopy.remove} ${label()}`"
         @click="emit('remove')"
-      >
-        <BaseIcon name="trash" :size="16" />
-      </BaseButton>
+      />
     </div>
     <BaseField :label="alertsCopy.link" :for="`ch-url-${channel.id}`" :help="alertsCopy.linkHelp">
       <BaseInput
@@ -92,9 +91,13 @@ async function test() {
       </label>
     </div>
     <div class="hg-channel-test">
-      <BaseButton variant="secondary" :disabled="!channel.url" :loading="testing" @click="test">
-        {{ alertsCopy.test }}
-      </BaseButton>
+      <BaseButton
+        variant="secondary"
+        :disabled="!channel.url"
+        :loading="testing"
+        :label="alertsCopy.test"
+        @click="test"
+      />
       <span v-if="testResult" role="status">{{ testResult }}</span>
     </div>
   </fieldset>

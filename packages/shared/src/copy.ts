@@ -32,6 +32,12 @@ export const statusCopy: Record<DeploymentStatus, StatusCopy> = {
   cancelled: { label: 'Scrubbed', meaning: 'Stopped before it finished' },
 }
 
+/** An app someone stopped by hand: not a deployment status, but what a row should say instead. */
+export const parkedCopy: StatusCopy = {
+  label: 'Parked',
+  meaning: 'Stopped by hand. Start it again from its page.',
+}
+
 export interface FailureCopy {
   /** What went wrong, in plain words. */
   explanation: string
@@ -141,6 +147,7 @@ export const navCopy = {
   guide: 'Guide',
   signOut: 'Sign out',
   newProject: 'New project',
+  addApp: 'Add an app',
   thisServer: 'This server',
   getStarted: 'Get started',
   switchServer: 'Switch server',
@@ -276,8 +283,9 @@ export const flightRecorderCopy = {
 export const emptyCopy = {
   projects: {
     title: "Your hangar is empty. Let's roll something in.",
-    body: 'Connect a repository and Hangar builds and runs it, then redeploys on every new commit.',
-    action: 'New project',
+    body: 'Install a ready-made app like Jellyfin or Immich in a couple of clicks, or publish your own code from GitHub.',
+    action: 'Browse apps',
+    secondary: 'Publish your own code',
   },
   deployments: { title: 'No deployments yet', body: 'Press Deploy to build the latest commit.' },
   env: {
@@ -598,7 +606,7 @@ export const quotaCopy = {
   classMeaning:
     'Paste one name per line. Each person gets their own invite link, made with the limits below. Links work once, for 7 days.',
   classNames: 'Names, one per line',
-  classMake: (n: number) => `Make ${n} ${n === 1 ? 'link' : 'links'}`,
+  classMake: (n: number) => (n === 0 ? 'Make links' : `Make ${n} ${n === 1 ? 'link' : 'links'}`),
   classReady: 'Send each person their own link. They are shown only once.',
   copyAll: 'Copy all',
   everyone: 'Everyone’s apps',
@@ -754,8 +762,8 @@ export const guideCopy = {
     },
     {
       target: 'new-project',
-      title: 'Publish a repository',
-      body: 'Pick any of your GitHub repositories and Hangar builds it on this server and gives it an address.',
+      title: 'Add an app',
+      body: 'Install a ready-made app like Jellyfin, or publish one of your GitHub repositories. Hangar runs it on this server and gives it an address.',
     },
     {
       target: 'customize',
@@ -1086,20 +1094,14 @@ export const privateCopy = {
 /** First steps after signing in. */
 export const startCopy = {
   title: 'Get set up',
-  subtitle: 'Five steps to your first app on this server. Each one checks itself off.',
+  subtitle: 'A few short steps to your first app. Each one checks itself off as you go.',
   done: 'Done',
   next: 'Up next',
   optional: 'Optional',
   allDone: 'All set. Your hangar is ready.',
-  publishNext: 'Publish another app',
+  publishNext: 'Add another app',
+  progress: (total: number) => `of ${total} steps done`,
   steps: {
-    github: {
-      title: 'Connect GitHub',
-      body: 'Hangar uses your GitHub connection to list repositories and to download the ones you publish.',
-      action: 'Connect with GitHub',
-      tokenInstead: 'GitHub sign-in is not set up here. Add a token under Account instead.',
-      toAccount: 'Open Account',
-    },
     devices: {
       title: 'Open Hangar on your other devices',
       body: 'This dashboard is private: it answers only on your own Tailscale network, from anywhere. Nobody else can reach it, not even the sign-in page.',
@@ -1112,12 +1114,12 @@ export const startCopy = {
       noTailscale:
         'Hangar was installed without Tailscale, so this dashboard answers only on your local network. Run sudo hangar-tailscale on the server to reach it from anywhere.',
     },
-    repos: {
-      title: 'Choose repositories',
-      body: 'Pick which of your repositories Hangar may see. You can change this at any time on GitHub.',
-      action: 'Choose on GitHub',
-      check: 'Check again',
-      found: (n: number) => `${n} ${n === 1 ? 'repository' : 'repositories'} ready to publish.`,
+    firstApp: {
+      title: 'Install your first app',
+      body: 'Pick a ready-made app, like Jellyfin for films or Immich for photos. Hangar downloads it, sets it up, and gives it an address on your network.',
+      action: 'Browse apps',
+      orPublish: 'Or publish your own code',
+      ok: 'Your first app is on this server.',
     },
     internet: {
       title: 'Put apps on the internet',
@@ -1125,10 +1127,20 @@ export const startCopy = {
       action: 'Open Public access',
       skip: 'Apps still answer on your network without it.',
     },
-    publish: {
-      title: 'Publish your first app',
-      body: 'Choose a repository and press Publish. Hangar detects the framework, builds it on your server, and gives it an address.',
-      action: 'Choose a repository',
+    github: {
+      title: 'Connect GitHub',
+      body: 'Only needed to publish your own code. Hangar uses the connection to list your repositories and download the ones you publish.',
+      action: 'Connect with GitHub',
+      tokenInstead: 'GitHub sign-in is not set up here. Add a token under Account instead.',
+      toAccount: 'Open Account',
+    },
+    repos: {
+      title: 'Choose repositories',
+      body: 'Pick which of your repositories Hangar may see. You can change this at any time on GitHub.',
+      action: 'Choose on GitHub',
+      check: 'Check again',
+      needsGithub: 'Connect GitHub first, then come back here.',
+      found: (n: number) => `${n} ${n === 1 ? 'repository' : 'repositories'} ready to publish.`,
     },
   },
 } as const

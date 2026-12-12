@@ -78,7 +78,7 @@ async function stop() {
       <code class="hg-run-command">{{ run.command }}</code>
       <span class="hg-muted hg-run-meta">
         <template v-if="run.exitCode !== null">{{ jobsCopy.exit(run.exitCode) }}</template>
-        <template v-if="took"> · {{ took }}</template>
+        <template v-if="took">{{ run.exitCode !== null ? ', ' : '' }}took {{ took }}</template>
       </span>
       <BaseButton
         v-if="run.status === 'running'"

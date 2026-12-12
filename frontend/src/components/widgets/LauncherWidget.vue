@@ -195,12 +195,18 @@ const iconOf = (href: string | null, id: string) =>
   height: 1.9rem;
   object-fit: contain;
 }
+/* A long name wraps to a second line rather than losing its end. */
 .hg-launcher-name {
   max-width: 100%;
   font-size: var(--hg-size-sm);
+  line-height: 1.2;
+  text-align: center;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
 }
 .hg-launcher-dot {
   position: absolute;

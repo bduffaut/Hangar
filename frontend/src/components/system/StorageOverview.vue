@@ -42,7 +42,7 @@ const pct = (n: number) => `${(n * 100).toFixed(2)}%`
       <div v-if="disk" class="hg-disk" :class="{ 'is-full': disk.nearlyFull }">
         <div class="hg-disk-head">
           <strong>{{ computerCopy.disk }}</strong>
-          <span>{{ disk.label }} · {{ computerCopy.free(disk.free) }}</span>
+          <span>{{ disk.label }}, {{ computerCopy.free(disk.free) }}</span>
         </div>
         <div
           class="hg-disk-bar"
@@ -54,7 +54,7 @@ const pct = (n: number) => `${(n * 100).toFixed(2)}%`
           <span class="is-other" :style="{ width: pct(disk.other) }" />
         </div>
         <ul class="hg-disk-key">
-          <li class="is-images">{{ computerCopy.images }} · {{ formatBytes(view.imagesBytes) }}</li>
+          <li class="is-images">{{ computerCopy.images }}, {{ formatBytes(view.imagesBytes) }}</li>
           <li class="is-data">{{ computerCopy.apps }}</li>
           <li class="is-other">Everything else</li>
         </ul>

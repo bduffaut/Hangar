@@ -16,7 +16,7 @@ test('create, deploy, configure, roll back, and delete a project', async ({ page
     'The flight deck',
     'Departures',
     'Your apps',
-    'Publish a repository',
+    'Add an app',
     'Make it yours',
     'Guide',
   ]) {
@@ -41,8 +41,7 @@ test('create, deploy, configure, roll back, and delete a project', async ({ page
   await page.getByRole('button', { name: 'Done' }).click()
 
   // Create a project from the fixtures repository.
-  await page.getByRole('button', { name: 'New project' }).click()
-  await expect(page).toHaveURL(/\/projects\/new$/)
+  await page.goto('/projects/new')
   await page.getByLabel('Repository address').fill(FIXTURES_REPO)
   await page.getByLabel('Project name').fill(name)
   await expect(page.getByText(`http://${name}.127-0-0-1.sslip.io`)).toBeVisible()

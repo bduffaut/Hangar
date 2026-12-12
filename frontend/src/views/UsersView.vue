@@ -174,8 +174,6 @@ async function remove(user: UserView) {
       <CopyField :value="created.url" label="link" />
     </div>
 
-    <AccessPanel class="hg-people-access" />
-
     <HgPanel
       class="hg-people-accounts"
       :title="usersCopy.accounts"
@@ -196,8 +194,8 @@ async function remove(user: UserView) {
             <strong>{{ user.username }}</strong>
             <span class="hg-muted">
               {{ usersCopy.projects(user.projectCount) }}
-              <template v-if="user.role === 'member'">
-                · {{ limitsLine(user.quota ?? memberQuota) }}</template
+              <template v-if="user.role === 'member'"
+                >, {{ limitsLine(user.quota ?? memberQuota) }}</template
               >
             </span>
           </div>
@@ -229,7 +227,7 @@ async function remove(user: UserView) {
               <BaseButton
                 size="sm"
                 variant="ghost"
-                icon="x"
+                icon="trash"
                 :aria-label="`Delete ${user.username}`"
                 :disabled="busy !== null"
                 @click="remove(user)"
@@ -285,6 +283,8 @@ async function remove(user: UserView) {
         </form>
       </div>
     </HgPanel>
+
+    <AccessPanel class="hg-people-access" />
 
     <HgPanel
       v-if="memberQuota"
@@ -364,42 +364,25 @@ async function remove(user: UserView) {
   gap: var(--hg-space-5);
   align-items: start;
 }
-/* Wide screens: the accounts on the left, who can get in and invites on the right. */
+/*
+ * Wide screens: two balanced columns of panels, filled top to bottom (accounts and invites
+ * first), so no column ends in a long gap. Teams and everyone's apps span both.
+ */
 @media (min-width: 64rem) {
   .hg-people {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    grid-template-areas:
-      'message message'
-      'accounts access'
-      'accounts invites'
-      'limits class'
-      'teams teams'
-      'everyone everyone';
+    display: block;
+    columns: 2;
+    column-gap: var(--hg-space-5);
   }
-  .hg-people-limits {
-    grid-area: limits;
-  }
-  .hg-people-class {
-    grid-area: class;
-  }
-  .hg-people-everyone {
-    grid-area: everyone;
-  }
-  .hg-people-teams {
-    grid-area: teams;
+  .hg-people > * {
+    break-inside: avoid;
+    margin-bottom: var(--hg-space-5);
   }
   .hg-people > .hg-message,
-  .hg-people-link {
-    grid-area: message;
-  }
-  .hg-people-accounts {
-    grid-area: accounts;
-  }
-  .hg-people-access {
-    grid-area: access;
-  }
-  .hg-people-invite-panel {
-    grid-area: invites;
+  .hg-people-link,
+  .hg-people-teams,
+  .hg-people-everyone {
+    column-span: all;
   }
 }
 .hg-people-link,

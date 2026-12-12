@@ -68,6 +68,15 @@ const lastLook = computed(() => {
 })
 
 const severityWords: Record<RadarSeverity, string> = { high: 'High', medium: 'Medium', low: 'Low' }
+/** What kind of finding it is, in words, for the line under its title. */
+const sweepWords = {
+  posture: 'A weak spot',
+  anomaly: 'Unusual behaviour',
+  threat: 'Activity from outside',
+}
+/** Findings write commands and paths between backticks; those parts show as code. */
+const pieces = (text: string) =>
+  text.split('`').map((part, i) => ({ part, code: i % 2 === 1 && part.length > 0 }))
 
 async function act(key: string, run: () => Promise<RadarOverview>, done?: string) {
   busy.value = key
@@ -138,7 +147,7 @@ async function explain(f: RadarFinding) {
     "
   >
     <template v-if="session.isAdmin && !off" #actions>
-      <BaseButton icon="radar" :loading="busy === 'sweep'" @click="sweep">Look now</BaseButton>
+      <BaseButton icon="radar" label="Look now" :loading="busy === 'sweep'" @click="sweep" />
     </template>
   </PageHeader>
 
@@ -179,25 +188,36 @@ async function explain(f: RadarFinding) {
           class="hg-radar-item"
           :class="{ 'is-ignored': f.ignoredAt }"
         >
-          <span class="hg-radar-severity" :class="`is-${f.severity}`">{{
-            severityWords[f.severity]
-          }}</span>
-          <div class="hg-radar-body">
+          <div class="hg-radar-head">
+            <span class="hg-radar-severity" :class="`is-${f.severity}`">{{
+              severityWords[f.severity]
+            }}</span>
             <h3>{{ f.title }}</h3>
+          </div>
+          <div class="hg-radar-body">
             <p class="hg-radar-meta hg-muted">
-              {{ RADAR_CHECKS[f.check].name }}
+              {{ sweepWords[RADAR_CHECKS[f.check].sweep] }}
               <template v-if="f.appName">
-                ·
+                in
                 <RouterLink :to="{ name: 'project', params: { name: f.appName } }">{{
                   f.appName
-                }}</RouterLink>
-              </template>
-              · first seen {{ relativeTime(f.firstSeenAt) }}
-              <template v-if="f.ignoredAt"> · ignored</template>
+                }}</RouterLink></template
+              ><template v-else> on this computer</template>, first seen
+              {{ relativeTime(f.firstSeenAt) }}<template v-if="f.ignoredAt">. Ignored</template>.
             </p>
-            <p>{{ f.detail }}</p>
+            <p>
+              <template v-for="(p, i) in pieces(f.detail)" :key="i"
+                ><code v-if="p.code">{{ p.part }}</code
+                ><template v-else>{{ p.part }}</template></template
+              >
+            </p>
             <ol v-if="f.steps.length" class="hg-radar-steps">
-              <li v-for="step in f.steps" :key="step">{{ step }}</li>
+              <li v-for="step in f.steps" :key="step">
+                <template v-for="(p, i) in pieces(step)" :key="i"
+                  ><code v-if="p.code">{{ p.part }}</code
+                  ><template v-else>{{ p.part }}</template></template
+                >
+              </li>
             </ol>
             <p v-if="explanations[f.key]" class="hg-radar-explanation">{{ explanations[f.key] }}</p>
             <div class="hg-radar-actions">
@@ -205,27 +225,25 @@ async function explain(f: RadarFinding) {
                 v-if="f.fix"
                 variant="primary"
                 size="sm"
+                :label="f.fix.label"
                 :loading="busy === f.key"
                 @click="fix(f)"
-              >
-                {{ f.fix.label }}
-              </BaseButton>
+              />
               <BaseButton
                 v-if="data.explainer && !explanations[f.key]"
                 size="sm"
                 variant="ghost"
+                label="Explain"
                 :disabled="busy === f.key"
                 @click="explain(f)"
-                >Explain</BaseButton
-              >
+              />
               <BaseButton
                 size="sm"
                 variant="ghost"
+                :label="f.ignoredAt ? 'Watch again' : 'Ignore'"
                 :disabled="busy === f.key"
                 @click="ignore(f, !f.ignoredAt)"
-              >
-                {{ f.ignoredAt ? 'Watch again' : 'Ignore' }}
-              </BaseButton>
+              />
             </div>
           </div>
         </li>
@@ -249,16 +267,19 @@ async function explain(f: RadarFinding) {
             <BasePassword id="radar-key" v-model="apiKey" autocomplete="off" />
           </BaseField>
           <div class="hg-radar-actions">
-            <BaseButton type="submit" :disabled="!apiKey.trim()" :loading="busy === 'key'"
-              >Save key</BaseButton
-            >
+            <BaseButton
+              type="submit"
+              label="Save key"
+              :disabled="!apiKey.trim()"
+              :loading="busy === 'key'"
+            />
             <BaseButton
               v-if="needsKey.keySet"
               variant="ghost"
+              label="Remove key"
               :disabled="busy === 'key'"
               @click="saveKey(true)"
-              >Remove key</BaseButton
-            >
+            />
           </div>
         </form>
       </HgPanel>
@@ -288,8 +309,7 @@ async function explain(f: RadarFinding) {
 }
 .hg-radar-item {
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  gap: var(--hg-space-4);
+  gap: var(--hg-space-2);
   padding: var(--hg-space-4);
   border: 1px solid var(--hg-line);
   border-radius: var(--hg-radius-md);
@@ -297,9 +317,22 @@ async function explain(f: RadarFinding) {
 .hg-radar-item.is-ignored {
   opacity: 0.65;
 }
+/* The severity sits on the title's line, so the two read together. */
+.hg-radar-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--hg-space-2) var(--hg-space-3);
+}
+.hg-radar-body code {
+  font-size: 0.92em;
+  padding: 0.05rem 0.3rem;
+  border-radius: var(--hg-radius-sm);
+  background: var(--hg-raised);
+  overflow-wrap: anywhere;
+}
 .hg-radar-severity {
-  align-self: start;
-  justify-self: start;
+  flex: none;
   font-size: var(--hg-size-xs);
   font-weight: var(--hg-weight-bold);
   padding: 0.15rem 0.5rem;
@@ -315,12 +348,15 @@ async function explain(f: RadarFinding) {
 .hg-radar-severity.is-low {
   color: var(--hg-ink-muted);
 }
-.hg-radar-body h3 {
+.hg-radar-head h3 {
   margin: 0;
   font-size: var(--hg-size-md);
 }
 .hg-radar-body p {
   margin: var(--hg-space-2) 0 0;
+}
+.hg-radar-body > .hg-radar-meta {
+  margin-top: 0;
 }
 .hg-radar-meta {
   font-size: var(--hg-size-xs);

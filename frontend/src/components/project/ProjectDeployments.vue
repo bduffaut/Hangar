@@ -141,7 +141,7 @@ const groups = computed(() => {
   return out
 })
 const time = (iso: string) =>
-  new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 </script>
 
 <template>

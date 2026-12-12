@@ -75,19 +75,19 @@ onBeforeUnmount(() => {
         <BaseButton
           variant="ghost"
           icon="layout"
+          class="hg-home-customize"
           :label="dashboardCopy.customize"
+          :aria-label="dashboardCopy.customize"
           data-tour="customize"
           :disabled="!layout.loaded.value"
           @click="editing = true"
         />
-        <RouterLink v-slot="{ navigate }" :to="{ name: 'new-project' }" custom>
-          <BaseButton icon="plus" :label="navCopy.newProject" @click="navigate" />
-        </RouterLink>
-        <RouterLink v-slot="{ navigate }" :to="{ name: 'publish' }" custom>
+        <!-- One clear way to add something; Publish and New project stay in the menu and on Apps. -->
+        <RouterLink v-slot="{ navigate }" :to="{ name: 'apps' }" custom>
           <BaseButton
             variant="primary"
-            icon="upload"
-            :label="navCopy.publish"
+            icon="plus"
+            :label="navCopy.addApp"
             data-tour="new-project"
             @click="navigate"
           />
@@ -151,6 +151,15 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--hg-space-2);
+}
+/* On a phone the two buttons stay on one line: Customize shows only its icon. */
+@media (max-width: 40rem) {
+  .hg-home-actions {
+    flex-wrap: nowrap;
+  }
+  .hg-home-customize :deep(.p-button-label) {
+    display: none;
+  }
 }
 .hg-home-loading {
   display: grid;
