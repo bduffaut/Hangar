@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { appHostname, hooksHostname, httpsEntrypoint, towerHostname } from '@hangar/shared'
+import type { HttpsMode } from '@hangar/shared/config'
 
 /** Public path that answers a reachability check; core decides whether the token is real. */
 export const ADDRESS_CHECK_PATH = '/.well-known/hangar-check/'
@@ -44,6 +45,11 @@ export interface RoutingInput {
    * Sites are only tracked when both are there, so a broken plugin never takes a site down.
    */
   visitors?: { target: { host: string; port: number } | null; pluginReady: boolean }
+  /**
+   * hangar.yml's proxy.https. With acme, every public address is also served on port 443 with a
+   * Let's Encrypt certificate, and plain HTTP for it is sent there (D80).
+   */
+  https?: { mode: HttpsMode; staging: boolean }
 }
 
 interface Router {
@@ -52,6 +58,7 @@ interface Router {
   service: string
   priority?: number
   middlewares?: string[]
+  tls?: { certResolver: string }
 }
 
 interface Service {
@@ -64,6 +71,7 @@ interface HeaderMiddleware {
 
 type Middleware =
   | HeaderMiddleware
+  | { redirectScheme: { scheme: 'https'; permanent: boolean } }
   | { stripPrefix: { prefixes: string[] } }
   | { plugin: { [VISITS_PLUGIN]: { websiteId: string; scriptPath: string } } }
 
@@ -104,6 +112,13 @@ const FROM_WEB = 'from-web'
 const FROM_PUBLIC = 'from-public'
 const FROM_PRIVATE = 'from-private'
 const HTTPS_PROTO = 'https-proto'
+const TO_HTTPS = 'to-https'
+
+/** Traefik's entrypoint on port 443 for acme (D80), in `installer/traefik.yml`. */
+export const SECURE_ENTRYPOINT = 'websecure'
+/** The certificate resolvers declared in `installer/traefik.yml`: Let's Encrypt and its test service. */
+export const ACME_RESOLVER = 'letsencrypt'
+export const ACME_STAGING_RESOLVER = 'letsencrypt-staging'
 
 const host = (hostname: string) => `Host(\`${hostname}\`)`
 const loadBalancer = (url: string): Service => ({ loadBalancer: { servers: [{ url }] } })
@@ -184,6 +199,19 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
     }
   }
 
+  // acme (D80): the internet reaches port 443 directly, so every public router gets a twin there
+  // with a certificate. Names use `_`, which no project name has, so they never collide.
+  const tls =
+    input.https?.mode === 'acme'
+      ? { certResolver: input.https.staging ? ACME_STAGING_RESOLVER : ACME_RESOLVER }
+      : null
+  const secureTwin = (name: string, router: Router) => {
+    if (tls) routers[`secure_${name}`] = { ...router, entryPoints: [SECURE_ENTRYPOINT], tls }
+  }
+  secureTwin('address-check', routers['address-check'])
+  if (routers.hooks) secureTwin('hooks', routers.hooks)
+  if (tls) middlewares[TO_HTTPS] = { redirectScheme: { scheme: 'https', permanent: true } }
+
   middlewares[VISITS_CHECK_ROUTER] = {
     plugin: { [VISITS_PLUGIN]: { websiteId: VISITS_CHECK_SITE, scriptPath: VISITS_SCRIPT } },
   }
@@ -224,6 +252,15 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
         service,
       }
       routers[`public-${app.name}`] = publicRouter
+      if (tls) {
+        // Plain HTTP for a public address goes to https; Let's Encrypt itself uses port 443.
+        routers[`tohttps_${app.name}`] = {
+          entryPoints: ['web'],
+          rule: app.hostnames.map(host).join(' || '),
+          service: 'noop@internal',
+          middlewares: [TO_HTTPS],
+        }
+      }
       if (collector && app.visitorsSiteId) {
         // The page gets Umami's script; the script and its visits go to Umami, nothing else does.
         services[VISITS_SERVICE] = loadBalancer(appUpstreamUrl(collector))
@@ -235,14 +272,18 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
           },
         }
         publicRouter.middlewares = [`visits-page-${app.name}`]
-        routers[`visits-${app.name}`] = {
+        const visitsRouter: Router = {
           entryPoints: ['public'],
           rule: `(${app.hostnames.map(host).join(' || ')}) && (Path(\`${VISITS_SCRIPT}\`) || Path(\`${VISITS_COLLECT}\`))`,
           priority: 10_000,
           service: VISITS_SERVICE,
           middlewares: [VISITS_STRIP],
         }
+        routers[`visits-${app.name}`] = visitsRouter
+        secureTwin(`visits_${app.name}`, visitsRouter)
       }
+      // After the visitor middleware is set, so the twin counts visits too.
+      secureTwin(`public_${app.name}`, publicRouter)
     }
   }
 

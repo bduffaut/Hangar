@@ -128,7 +128,7 @@ server:
 proxy:
   https:
     mode: tailscale # tailscale | acme | cloudflare | off
-    email: ben@example.com # acme only
+    staging: false # acme only: Let's Encrypt's test service
   domains: [example.com]
 modules:
   instruments:

@@ -23,7 +23,7 @@ ok "Stopped"
 
 kept_database=0
 if confirm "Delete the database (projects, deployments, settings, encrypted environment variables)?"; then
-  docker volume rm hangar_hangar-db-data hangar_traefik-dynamic hangar_hangar-builds >/dev/null 2>&1 || true
+  docker volume rm hangar_hangar-db-data hangar_traefik-dynamic hangar_traefik-acme hangar_hangar-builds >/dev/null 2>&1 || true
   ok "Database deleted"
 else
   kept_database=1

@@ -106,6 +106,7 @@ async function writeRouting(ctx: Ctx, overrides: Record<string, RouteTarget> = {
       proxyApiKey: ctx.config.proxyApiKey,
       apps,
       visitors,
+      https: settings.https,
     }),
   )
   if (changed) ctx.log.info({ apps: apps.length }, 'Routing updated')

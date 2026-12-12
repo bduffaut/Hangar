@@ -18,7 +18,11 @@ import { queueBranchHead } from './modules/deployments/service.ts'
 import { installCatalogApp } from './modules/projects/service.ts'
 import { users } from './db/schema.ts'
 import { eq } from 'drizzle-orm'
+import { HTTPS_MODES } from '@hangar/shared/config'
 import { configCommand } from './core/config/command.ts'
+import { configSync } from './core/config/sync.ts'
+import { setSettings } from './modules/settings/repo.ts'
+import { syncRouting } from './worker/reconciler.ts'
 
 const USAGE = `Usage: hangar-admin <command>
 
@@ -26,6 +30,9 @@ const USAGE = `Usage: hangar-admin <command>
   reset-password <username>  Set a new password, read from standard input; signs out all sessions
   set-lan-ip <address>       Change the address devices use to reach Hangar (if the server's IP
                              changed and the Control Tower no longer opens)
+  set-https <mode> [--staging]
+                             How public addresses get HTTPS: tailscale, acme (Let's Encrypt on
+                             port 443), cloudflare or off. The same as proxy.https in hangar.yml
   install-app <catalog-id> <owner> [name]
                              Install an app from the catalog for an account and start it, as
                              that account would from Apps (an admin account for admin-only apps)
@@ -46,7 +53,6 @@ async function readLine(): Promise<string> {
     lines.close()
   }
 }
-
 
 async function main() {
   const [command, ...args] = process.argv.slice(2)
@@ -99,6 +105,20 @@ async function main() {
         await updateSettings(ctx, { lanIp: parsed.data })
         const tower = towerHostname(sslipDomain(parsed.data))
         console.error(`Hangar now answers at http://${tower} and http://${parsed.data}`)
+        break
+      }
+      case 'set-https': {
+        const mode = HTTPS_MODES.find((m) => m === args[0])
+        if (!mode) throw new Error(`Choose one of ${HTTPS_MODES.join(', ')}.\n\n${USAGE}`)
+        const staging = mode === 'acme' && args.includes('--staging')
+        await setSettings(ctx.db, { https: { mode, staging } })
+        await syncRouting(ctx)
+        await configSync(ctx).exportNow()
+        console.error(
+          mode === 'acme'
+            ? `Public addresses now get ${staging ? "test certificates from Let's Encrypt's staging service" : "certificates from Let's Encrypt"} on port 443.`
+            : `HTTPS mode is now ${mode}.`,
+        )
         break
       }
       case 'install-app': {

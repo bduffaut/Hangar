@@ -34,7 +34,7 @@ version: 1
 server:
   visitors: false
 proxy:
-  https: { mode: acme, email: ben@example.com }
+  https: { mode: acme, staging: true }
   domains: [Example.com]
 modules:
   instruments: { enabled: true, retention: 15d }
@@ -139,9 +139,10 @@ apps:
     expect(problems(text)).toEqual(["apps.b.domains[0]@5: is already a's address"])
   })
 
-  it('needs an email for acme', () => {
-    expect(problems('version: 1\nproxy: { https: { mode: acme } }\n')[0]).toMatch(
-      /proxy\.https\.email@2: is needed for acme/,
+  it('takes acme without a contact address, and refuses the old email field', () => {
+    expect(parse('version: 1\nproxy: { https: { mode: acme } }\n').ok).toBe(true)
+    expect(problems('version: 1\nproxy: { https: { mode: acme, email: a@b.co } }\n')[0]).toMatch(
+      /email/,
     )
   })
 

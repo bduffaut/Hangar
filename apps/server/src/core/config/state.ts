@@ -84,7 +84,7 @@ export interface ModuleState {
 export interface ServerState {
   domains: string[]
   visitors: boolean
-  https: { mode: HttpsMode; email: string | null; staging: boolean }
+  https: { mode: HttpsMode; staging: boolean }
   modules: Record<string, ModuleState>
 }
 
@@ -195,7 +195,6 @@ export function resolveServer(config: HangarConfig): ServerState {
     visitors: config.server.visitors ?? true,
     https: {
       mode: config.proxy.https.mode,
-      email: config.proxy.https.email ?? null,
       staging: config.proxy.https.staging ?? false,
     },
     modules: Object.fromEntries(
@@ -302,7 +301,6 @@ export function toFileServer(
     proxy: {
       https: {
         mode: server.https.mode,
-        ...(server.https.email ? { email: server.https.email } : {}),
         ...(server.https.staging ? { staging: true } : {}),
       },
       domains: server.domains,

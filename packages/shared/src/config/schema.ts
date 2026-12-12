@@ -285,26 +285,17 @@ const proxy = z
       .object({
         /**
          * tailscale: HTTPS on the private Tailscale name (default). acme: Let's Encrypt on port 443,
-         * for a server with a public address. cloudflare: public sites through a Cloudflare Tunnel.
-         * off: plain HTTP on the local network.
+         * for a server the internet can reach: each app's public address gets its own certificate.
+         * cloudflare: public sites through a Cloudflare Tunnel. off: plain HTTP on the local network.
+         * Let's Encrypt needs no contact address (it stopped sending expiry mail in 2025), so none
+         * is asked for.
          */
         mode: z.enum(HTTPS_MODES).default('tailscale'),
-        /** Let's Encrypt's contact address, required for acme. */
-        email: z.email({ message: 'must be an email address' }).optional(),
         /** Use Let's Encrypt's test service, for trying acme without its rate limits. */
         staging: z.boolean().optional(),
       })
       .strict()
-      .default({ mode: 'tailscale' })
-      .superRefine((https, ctx) => {
-        if (https.mode === 'acme' && !https.email) {
-          ctx.addIssue({
-            code: 'custom',
-            path: ['email'],
-            message: "is needed for acme: Let's Encrypt writes there before a certificate expires",
-          })
-        }
-      }),
+      .default({ mode: 'tailscale' }),
     /** Your domains. The first is the default for new apps' addresses. */
     domains: z.array(domain).max(MAX_PUBLIC_DOMAINS).default([]),
   })

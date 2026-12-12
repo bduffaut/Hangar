@@ -42,7 +42,6 @@ export const settingsSchema = {
   /** How public addresses get HTTPS (hangar.yml's proxy.https). */
   https: z.object({
     mode: z.enum(HTTPS_MODES),
-    email: z.string().nullable(),
     staging: z.boolean(),
   }),
   /** Each module's section of hangar.yml, as last applied: `enabled` and its own settings. */
@@ -66,7 +65,7 @@ export const SETTING_DEFAULTS: Settings = {
   memberQuota: DEFAULT_MEMBER_QUOTA,
   backups: null,
   mail: null,
-  https: { mode: 'tailscale', email: null, staging: false },
+  https: { mode: 'tailscale', staging: false },
   modules: {},
 }
 
