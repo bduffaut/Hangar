@@ -17,6 +17,7 @@ import PageHeader from '../components/PageHeader.vue'
 import ClassInvites from '../components/people/ClassInvites.vue'
 import EveryonesApps from '../components/people/EveryonesApps.vue'
 import QuotaFields from '../components/people/QuotaFields.vue'
+import TeamsPanel from '../components/people/TeamsPanel.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { useSessionStore } from '../stores/session.ts'
 import {
@@ -317,6 +318,8 @@ async function remove(user: UserView) {
       @created="load"
     />
 
+    <TeamsPanel class="hg-people-teams" :users="users" />
+
     <EveryonesApps ref="everyone" class="hg-people-everyone" />
 
     <BaseDialog
@@ -370,6 +373,7 @@ async function remove(user: UserView) {
       'accounts access'
       'accounts invites'
       'limits class'
+      'teams teams'
       'everyone everyone';
   }
   .hg-people-limits {
@@ -380,6 +384,9 @@ async function remove(user: UserView) {
   }
   .hg-people-everyone {
     grid-area: everyone;
+  }
+  .hg-people-teams {
+    grid-area: teams;
   }
   .hg-people > .hg-message,
   .hg-people-link {

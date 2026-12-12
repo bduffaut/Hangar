@@ -425,7 +425,7 @@ The integration tests include a small test stack (`stack-test` in `apps/server/s
 
 ### Sharing Hangar with other people
 
-There is no public sign-up. Open **People**, create an invite link, and send it to the person; it works once, for 7 days. They choose a username and password. Everyone sees only their own projects, logs, and settings, and connects their own GitHub token under **Account**. Admins also manage accounts and server settings, but they do not see other people's projects either. Forgotten password? An admin creates a reset link on **People**.
+There is no public sign-up. Open **People**, create an invite link, and send it to the person; it works once, for 7 days. They choose a username and password. Everyone sees their own projects, logs, and settings, plus any project shared with a team they are on, and connects their own GitHub token under **Account**. Admins also manage accounts, teams and server settings, but they do not see other people's projects either. To share an app, an admin makes a team under **People** and the app's owner picks it under the app's **Settings → Team**. Forgotten password? An admin creates a reset link on **People**.
 
 Each account can run code on your server, so invite only people you trust. SECURITY.md lists what the separation does and does not cover.
 

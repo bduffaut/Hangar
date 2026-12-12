@@ -1,7 +1,7 @@
 import type { DeploymentStatus, DeploymentTrigger, LogStream } from '@hangar/shared'
-import { and, desc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNotNull, lt, or, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client.ts'
-import { deploymentLogs, deployments, projects } from '../../db/schema.ts'
+import { deploymentLogs, deployments, projects, teamMembers } from '../../db/schema.ts'
 
 export type Deployment = typeof deployments.$inferSelect
 export type DeploymentPatch = Partial<Omit<typeof deployments.$inferInsert, 'id' | 'status'>>
@@ -36,16 +36,26 @@ export async function listDeploymentsByStatus(db: Db, statuses: DeploymentStatus
   return db.select().from(deployments).where(inArray(deployments.status, statuses))
 }
 
+/** Deployments of the apps someone can use (D85): their own and their teams'. */
 export async function listOwnerDeploymentsByStatus(
   db: Db,
-  ownerId: string,
+  userId: string,
   statuses: DeploymentStatus[],
 ): Promise<Deployment[]> {
+  const teamsOfUser = db
+    .select({ teamId: teamMembers.teamId })
+    .from(teamMembers)
+    .where(eq(teamMembers.userId, userId))
   const rows = await db
     .select({ deployment: deployments })
     .from(deployments)
     .innerJoin(projects, eq(deployments.projectId, projects.id))
-    .where(and(eq(projects.ownerId, ownerId), inArray(deployments.status, statuses)))
+    .where(
+      and(
+        or(eq(projects.ownerId, userId), inArray(projects.teamId, teamsOfUser)),
+        inArray(deployments.status, statuses),
+      ),
+    )
   return rows.map((row) => row.deployment)
 }
 

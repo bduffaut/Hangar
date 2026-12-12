@@ -29,6 +29,8 @@ import {
 import { getSettings, setSettings } from '../../modules/settings/repo.ts'
 import { listLibraries } from '../../modules/storage/repo.ts'
 import { reconcileOne, syncRouting } from '../../worker/reconciler.ts'
+import { setProjectTeam } from '../../modules/teams/repo.ts'
+import { teamForConfig } from '../../modules/teams/service.ts'
 import type { Account } from './current.ts'
 import type { ConfigChange, ConfigPlan } from './plan.ts'
 import type { AppState } from './state.ts'
@@ -182,7 +184,17 @@ async function finishCreate(ctx: Ctx, project: Project, app: AppState, find: Loo
     })
   }
   if (app.privateHttps) await setPrivateHttps(ctx, (await getProject(ctx.db, project.id))!, true)
+  if (app.team) await shareFromFile(ctx, project, app.team)
   if (app.state === 'stopped') await updateProject(ctx.db, project.id, { desiredState: 'stopped' })
+}
+
+/** Shares an app with the team the file names (D85); the owner has to be on it. */
+async function shareFromFile(ctx: Ctx, project: Project, name: string | null) {
+  const team = await teamForConfig(ctx, project.ownerId, name ?? undefined)
+  if (team && 'problem' in team) {
+    throw new UserError(400, 'no_team', `${project.name}: ${team.problem}`)
+  }
+  await setProjectTeam(ctx.db, project.id, team?.id ?? null)
 }
 
 async function updateApp(
@@ -236,6 +248,7 @@ async function updateApp(
   }
   // Copies (D84) start or stop without a new deployment.
   if (has('replicas')) await reconcileOne(ctx, project.id)
+  if (has('team')) await shareFromFile(ctx, project, to.team)
   if (has('env')) await setEnv(ctx, project.id, to.env)
   if (has('addons')) {
     for (const kind of to.addons.filter((k) => !project!.addons.includes(k))) {

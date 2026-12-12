@@ -36,6 +36,7 @@ import {
 import CopyField from '../CopyField.vue'
 import AddressEditor from './AddressEditor.vue'
 import AppMove from './AppMove.vue'
+import AppTeam from './AppTeam.vue'
 import AddressStatus from './AddressStatus.vue'
 import HgPanel from '../HgPanel.vue'
 import DeviceEditor from './DeviceEditor.vue'
@@ -50,6 +51,8 @@ import AppBackups from './AppBackups.vue'
 
 const props = defineProps<{ project: ProjectView }>()
 const session = useSessionStore()
+/** Only the owner deletes or moves an app (D85); a teammate's settings stop before that. */
+const isOwner = computed(() => props.project.owner.id === session.session?.user.id)
 const isImage = computed(() => props.project.kind === 'image')
 const image = ref(props.project.image ?? '')
 // Admins may change the image; a member may change the version of a standard catalog app (D43).
@@ -495,22 +498,27 @@ function goTo(id: string) {
       <section id="ps-advanced" class="hg-settings-section" data-section="Advanced">
         <AdvancedSettings :project="project" />
       </section>
-      <section id="ps-move" class="hg-settings-section" data-section="Move">
-        <AppMove :project="project" />
+      <section id="ps-team" class="hg-settings-section" data-section="Team">
+        <AppTeam :project="project" />
       </section>
-      <section id="ps-delete" class="hg-settings-section" data-section="Delete">
-        <HgPanel title="Delete project" class="hg-danger">
-          <p class="hg-muted hg-danger-body">{{ confirmCopy.deleteProject.body }}</p>
-          <div class="hg-danger-action">
-            <BaseButton
-              variant="danger"
-              icon="trash"
-              :label="confirmCopy.deleteProject.action"
-              @click="deleting = true"
-            />
-          </div>
-        </HgPanel>
-      </section>
+      <template v-if="isOwner">
+        <section id="ps-move" class="hg-settings-section" data-section="Move">
+          <AppMove :project="project" />
+        </section>
+        <section id="ps-delete" class="hg-settings-section" data-section="Delete">
+          <HgPanel title="Delete project" class="hg-danger">
+            <p class="hg-muted hg-danger-body">{{ confirmCopy.deleteProject.body }}</p>
+            <div class="hg-danger-action">
+              <BaseButton
+                variant="danger"
+                icon="trash"
+                :label="confirmCopy.deleteProject.action"
+                @click="deleting = true"
+              />
+            </div>
+          </HgPanel>
+        </section>
+      </template>
     </div>
 
     <BaseDialog v-model:visible="deleting" :title="confirmCopy.deleteProject.title">

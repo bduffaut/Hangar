@@ -1,6 +1,6 @@
 import { contract } from '@hangar/shared'
 import { type Http, route } from '../../http/server.ts'
-import { ownedProject } from '../projects/service.ts'
+import { usableProject } from '../projects/service.ts'
 import { appWidgetView, clearAppWidget, setAppWidget } from './service.ts'
 
 export function widgetRoutes(http: Http) {
@@ -11,7 +11,7 @@ export function widgetRoutes(http: Http) {
     http,
     contract.appWidget,
     async ({ auth, params }) =>
-      appWidgetView(ctx, await ownedProject(ctx, auth.user.id, params.id)),
+      appWidgetView(ctx, await usableProject(ctx, auth.user.id, params.id)),
     { rateLimit: 60 },
   )
 
@@ -19,7 +19,7 @@ export function widgetRoutes(http: Http) {
     http,
     contract.setAppWidget,
     async ({ auth, params, body }) =>
-      setAppWidget(ctx, await ownedProject(ctx, auth.user.id, params.id), {
+      setAppWidget(ctx, await usableProject(ctx, auth.user.id, params.id), {
         token: body.token,
         entities: body.entities ?? [],
       }),
@@ -27,6 +27,6 @@ export function widgetRoutes(http: Http) {
   )
 
   route(http, contract.clearAppWidget, async ({ auth, params }) =>
-    clearAppWidget(ctx, await ownedProject(ctx, auth.user.id, params.id)),
+    clearAppWidget(ctx, await usableProject(ctx, auth.user.id, params.id)),
   )
 }

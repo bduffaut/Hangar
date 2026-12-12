@@ -190,6 +190,8 @@ export const appConfigSchema = z
   .object({
     /** The account it belongs to, by username. Defaults to the first admin. */
     owner: z.string().regex(USERNAME_PATTERN, { message: 'must be a username' }).optional(),
+    /** The team it is shared with (D85), by name. Teams themselves are made in the dashboard. */
+    team: z.string().trim().min(1).max(40).optional(),
     /** Built from a repository. */
     source: source.optional(),
     /** A published image, like ghcr.io/me/app:1.2. */

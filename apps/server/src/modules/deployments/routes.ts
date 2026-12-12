@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { eventStream, type Http, OK, parseInput, route } from '../../http/server.ts'
 import { addressEvent } from '../addresses/service.ts'
 import { getProject } from '../projects/repo.ts'
-import { ownedProject } from '../projects/service.ts'
+import { canUse } from '../teams/service.ts'
+import { usableProject } from '../projects/service.ts'
 import {
   deploymentViewOf as viewOf,
   findDeployment,
@@ -25,7 +26,7 @@ export function deploymentRoutes(http: Http) {
   const { ctx } = http
 
   route(http, contract.listDeployments, async ({ auth, params, query }) => {
-    const project = await ownedProject(ctx, auth.user.id, params.id)
+    const project = await usableProject(ctx, auth.user.id, params.id)
     const rows = await listProjectDeployments(ctx, project.id, query.limit)
     return rows.map((d) => deploymentView(d, project.currentDeploymentId))
   })
@@ -59,8 +60,10 @@ export function deploymentRoutes(http: Http) {
     z.object({}),
     async (_params, request) => request.auth!.user.id,
     async (stream, userId) => {
-      const isMine = async (projectId: string) =>
-        (await getProject(ctx.db, projectId))?.ownerId === userId
+      const isMine = async (projectId: string) => {
+        const project = await getProject(ctx.db, projectId)
+        return project !== null && (await canUse(ctx, userId, project))
+      }
       // Subscribe before taking the snapshot, and hold events until it is sent, so a change in
       // between is neither lost nor delivered ahead of the snapshot.
       let pending: string[] | null = []

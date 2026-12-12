@@ -17,6 +17,8 @@ import { UserError } from '../../errors.ts'
 import { OK, route } from '../../http/server.ts'
 import { queueBranchHead } from '../deployments/service.ts'
 import { getProject, listProjects } from '../projects/repo.ts'
+import { listUsableProjects } from '../teams/repo.ts'
+import { canUse } from '../teams/service.ts'
 import { updateProjectSettings } from '../projects/service.ts'
 import { appVersion } from '../projects/versions.ts'
 import { createExplainer, ExplainerError } from './explainer.ts'
@@ -50,11 +52,11 @@ interface Viewer {
   role: 'admin' | 'member'
 }
 
-/** Admins see everything; members see their own apps' findings only. */
+/** Admins see everything; members see the findings of the apps they can use (D85). */
 async function visible(ctx: Ctx, viewer: Viewer) {
   const projects = await listProjects(ctx.db)
   const names = new Map(projects.map((p) => [p.id, p.name]))
-  const mine = new Set(projects.filter((p) => p.ownerId === viewer.id).map((p) => p.id))
+  const mine = new Set((await listUsableProjects(ctx.db, viewer.id)).map((p) => p.id))
   const canSee = (row: Pick<FindingRow, 'projectId'>) =>
     viewer.role === 'admin' || (row.projectId !== null && mine.has(row.projectId))
   return { names, canSee }
@@ -169,7 +171,7 @@ export const radarModule = defineModule({
       }
       const project = await getProject(ctx.db, row.projectId)
       if (!project) throw new UserError(404, 'not_found', 'That app is gone.')
-      if (project.ownerId !== viewer.id) {
+      if (!(await canUse(ctx, viewer.id, project))) {
         throw new UserError(403, 'not_owner', `Only ${project.name}'s owner can update it.`)
       }
       const version = await appVersion(ctx, project)

@@ -1,6 +1,6 @@
 import { contract } from '@hangar/shared'
 import { type Http, OK, route } from '../../http/server.ts'
-import { ownedProject } from '../projects/service.ts'
+import { usableProject } from '../projects/service.ts'
 import { listRuns } from './repo.ts'
 import {
   createJob,
@@ -17,7 +17,7 @@ import {
 
 export function jobRoutes(http: Http) {
   const { ctx } = http
-  const owned = (userId: string, id: string) => ownedProject(ctx, userId, id)
+  const owned = (userId: string, id: string) => usableProject(ctx, userId, id)
 
   route(http, contract.listJobs, async ({ auth, params }) =>
     listJobViews(ctx, await owned(auth.user.id, params.id)),

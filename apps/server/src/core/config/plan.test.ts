@@ -65,6 +65,15 @@ describe('planConfig', () => {
     expect(toFileApp(current.apps.blog!, {}, context).advanced).toBeUndefined()
   })
 
+  it('shares an app with a team without a new deployment, and writes it back (D85)', () => {
+    const edited = stateOf(file(`${BLOG}    team: Family\n`), current)
+    const plan = planConfig(current, edited)
+    expect(plan.changes).toMatchObject([{ kind: 'update', fields: ['team'], redeploy: false }])
+    expect(describePlan(plan).join('\n')).toMatch(/team/)
+    expect(toFileApp(edited.apps.blog!, {}, context).team).toBe('Family')
+    expect(toFileApp(current.apps.blog!, {}, context).team).toBeUndefined()
+  })
+
   it('removes an app that is no longer in the file', () => {
     const plan = planConfig(current, stateOf(file(''), current))
     expect(plan.changes).toEqual([{ kind: 'remove', app: 'blog' }])

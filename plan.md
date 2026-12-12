@@ -123,6 +123,13 @@ Each one is easy to find again here if you want it changed.
     with storage of their own rather than allowed with a warning, because two copies writing one
     database file corrupt it quietly.
 
+16. **Teams are made in the dashboard, and only apps name them in `hangar.yml` (D85).** The file
+    describes the server and its apps, and accounts already live outside it, so teams do too: an
+    app can say `team: Family`, and applying it fails plainly if there is no such team or the
+    owner is not on it. Teammates get everything but delete, move and the team choice, including
+    env vars, because anyone who can deploy or run a command in an app can read its env anyway.
+    Quotas stay on the owner, so sharing an app never gives anyone more room.
+
 ## Where the spec and the repo disagreed
 
 - **Single source of truth:** the spec puts all state in `hangar.yml`, the repo's principle 1 puts
@@ -389,6 +396,17 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
       rolling deploy); logs and exec use the first copy
 - [x] Unit tests for names, routing, readings and the file; a Docker test with whoami
 
+### Phase 8: teams that share apps (D85)
+
+- [x] `teams` and `team_members` tables; `projects.team_id`, set to null when a team goes
+- [x] Admins make, rename, fill and delete teams (API and **People → Teams**)
+- [x] An owner shares an app with a team they are on (app **Settings → Team**, `team:` in the file)
+- [x] Teammates use the app like its owner; delete, move and the team choice stay the owner's
+- [x] The dashboard list, live events, metrics and Radar include team apps; previews follow
+      their app's team
+- [x] Leaving a team unshares the leaver's apps that were shared with it
+- [x] Unit test for the file; an API test for sharing, refusals and leaving; the tour has a team
+
 ### Later phases (room is left for each)
 
 - **Multi-node on k3s:** a `cluster` module and a Kubernetes runtime behind the same interface;
@@ -398,7 +416,6 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
   workloads that tolerate it, starts accepting after a configurable idle time, evicts them within
   seconds of keyboard or mouse input, has `hangar charter hold|release|status`, and can be woken
   from the main server with Wake-on-LAN.
-- **Teams:** several people sharing apps, on top of today's accounts and roles.
 
 ### Clean-ups
 

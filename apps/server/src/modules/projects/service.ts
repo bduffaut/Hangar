@@ -48,6 +48,8 @@ import { checkPorts, portAddress, portHost } from '../ports/service.ts'
 import { addressViews, listAddressChecks, pruneAddressChecks } from '../addresses/service.ts'
 import { reconcileOne, syncRouting } from '../../worker/reconciler.ts'
 import { replicaFacts } from '../../worker/copies.ts'
+import { canUse } from '../teams/service.ts'
+import { listUsableProjects, namesFor } from '../teams/repo.ts'
 import {
   HTTPS_OFF,
   httpsAvailable,
@@ -255,12 +257,25 @@ function isAllowedRepoUrl(ctx: Ctx, repoUrl: string, role: UserRole): boolean {
 export const findProject = (ctx: Ctx, id: string) => getProject(ctx.db, id)
 
 /**
- * The project, if `userId` owns it. Everyone else gets the same answer as for a project that does
- * not exist, so ids cannot be probed. Every request about a project goes through here.
+ * The project, if `userId` can use it: they own it, or it is shared with a team they are on
+ * (D85). Everyone else gets the same answer as for a project that does not exist, so ids cannot
+ * be probed. Every request about a project goes through here or through `ownedProject`.
+ */
+export async function usableProject(ctx: Ctx, userId: string, id: string): Promise<Project> {
+  const project = await getProject(ctx.db, id)
+  if (!project || !(await canUse(ctx, userId, project))) throw notFound('Project')
+  return project
+}
+
+/**
+ * The project, if `userId` owns it. For what only the owner may do: delete the app, move it to
+ * another computer and choose its team. A teammate gets a plain answer saying so.
  */
 export async function ownedProject(ctx: Ctx, userId: string, id: string): Promise<Project> {
-  const project = await getProject(ctx.db, id)
-  if (!project || project.ownerId !== userId) throw notFound('Project')
+  const project = await usableProject(ctx, userId, id)
+  if (project.ownerId !== userId) {
+    throw new UserError(403, 'not_owner', 'Only the owner of this app can do that.')
+  }
   return project
 }
 
@@ -913,6 +928,11 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
       readHttpsStatus(ctx),
     ])
   const host = ports.length ? await portHost(ctx) : { ip: null, name: null }
+  const names = await namesFor(
+    ctx.db,
+    [...new Set(projects.map((p) => p.ownerId))],
+    [...new Set(projects.flatMap((p) => (p.teamId ? [p.teamId] : [])))],
+  )
   // The apps previews belong to (D73), for their names; usually already in `projects`.
   const parents = new Map(projects.map((p) => [p.id, p.name]))
   const missing = [
@@ -997,6 +1017,11 @@ export async function projectViews(ctx: Ctx, projects: Project[]): Promise<Proje
         .filter((d) => d.projectId === p.id)
         .map(({ id, number, status }) => ({ id, number, status })),
       advanced: p.advanced ?? {},
+      owner: { id: p.ownerId, username: names.users.get(p.ownerId) ?? '' },
+      team:
+        p.teamId && names.teams.has(p.teamId)
+          ? { id: p.teamId, name: names.teams.get(p.teamId)! }
+          : null,
       createdAt: p.createdAt.toISOString(),
     }
   })
@@ -1006,8 +1031,9 @@ export async function projectView(ctx: Ctx, project: Project): Promise<ProjectVi
   return (await projectViews(ctx, [project]))[0]!
 }
 
-export async function projectViewsOf(ctx: Ctx, ownerId: string): Promise<ProjectView[]> {
-  return projectViews(ctx, await listProjectsOf(ctx.db, ownerId))
+/** The apps someone sees on their dashboard: their own and their teams' (D85). */
+export async function projectViewsOf(ctx: Ctx, userId: string): Promise<ProjectView[]> {
+  return projectViews(ctx, await listUsableProjects(ctx.db, userId))
 }
 
 const RUNTIME_LOG_TAIL = 500
