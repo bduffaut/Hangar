@@ -16,6 +16,13 @@ import { listAppPorts } from '../modules/ports/repo.ts'
 import { listSerialDevices } from '../platform/host.ts'
 import { serialDeviceName } from '@hangar/shared'
 import { portHost, portInUseMessage } from '../modules/ports/service.ts'
+import { moduleRegistry } from '../core/modules/index.ts'
+import {
+  ensureInstrumentsNetwork,
+  INSTRUMENTS_NETWORK,
+  joinsInstruments,
+} from '../modules/instruments/networks.ts'
+import { getUser } from '../modules/users/repo.ts'
 
 /**
  * Where Traefik and core reach a deployment's container: its name on the account's network, or,
@@ -84,6 +91,20 @@ export async function startAppContainer(
     }
   }
   const stackNetwork = await ensureStack(ctx, project, log)
+  // A module's private network (D83), for an app like Grafana that reads what Instruments keeps.
+  const moduleNetworks: string[] = []
+  if (template?.moduleNetworks?.length) {
+    const owner = await getUser(ctx.db, project.ownerId)
+    const instrumentsOn = (await moduleRegistry(ctx).state('instruments')).enabled
+    const app = { ownerRole: owner?.role ?? 'member', hostNetwork: project.hostNetwork, template }
+    if (joinsInstruments(app, instrumentsOn)) {
+      await ensureInstrumentsNetwork(ctx)
+      moduleNetworks.push(INSTRUMENTS_NETWORK)
+    }
+  }
+  const extraNetworks = project.hostNetwork
+    ? []
+    : [...(stackNetwork ? [stackNetwork] : []), ...moduleNetworks]
   // USB sticks (D55): each must be plugged in now; Docker follows the stable link at start.
   const devices = await listAppDevices(ctx.db, [project.id])
   if (devices.length) {
@@ -131,7 +152,7 @@ export async function startAppContainer(
     network: project.hostNetwork ? 'host' : network,
     mounts,
     gpu: project.gpu,
-    ...(stackNetwork && !project.hostNetwork ? { extraNetworks: [stackNetwork] } : {}),
+    ...(extraNetworks.length ? { extraNetworks } : {}),
   }
   const id = await ctx.runtime.deploy(spec).catch((error: unknown) => {
     const inUse = portInUseMessage(error, ports)

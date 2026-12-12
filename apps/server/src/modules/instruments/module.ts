@@ -5,9 +5,16 @@ import { defineModule } from '../../core/modules/types.ts'
 import { route } from '../../http/server.ts'
 import { listProjectRoutes, listProjectsOf } from '../projects/repo.ts'
 import { isScrapeToken, readApps, renderExposition, SCRAPE_PATH, scrapeToken } from './exporter.ts'
+import { joinRunningApps } from './networks.ts'
 import { buildOverview } from './overview.ts'
 import { createPrometheusSource } from './readings.ts'
-import { MODULE_ID, nodeExporterService, prometheusService, prometheusUrl } from './services.ts'
+import {
+  MODULE_ID,
+  nodeExporterService,
+  PROMETHEUS,
+  prometheusService,
+  prometheusUrl,
+} from './services.ts'
 import { instrumentsSettings } from './settings.ts'
 
 export const instrumentsModule = defineModule({
@@ -19,6 +26,10 @@ export const instrumentsModule = defineModule({
   // Two more containers and up to 512 MB for Prometheus: an admin turns it on.
   defaultEnabled: false,
   services: [prometheusService, nodeExporterService],
+  // Grafana and the like (D83), when they were running before Instruments was turned on.
+  tasks: [
+    { name: 'join-apps', everyMinutes: 2, run: (ctx) => joinRunningApps(ctx).then(() => {}) },
+  ],
   pages: [{ path: '/m/instruments', title: 'Instruments', icon: 'gauge' }],
   routes(http) {
     const { ctx } = http
@@ -26,6 +37,7 @@ export const instrumentsModule = defineModule({
     const token = scrapeToken(ctx.config.instanceKey)
 
     // Prometheus, over the module network only. Anything else gets the same 404 as a wrong path.
+    http.allowInternal(SCRAPE_PATH, PROMETHEUS)
     http.app.get(SCRAPE_PATH, async (request, reply) => {
       if (!isScrapeToken(request.headers.authorization, token)) {
         return reply.code(404).send({ error: 'not_found' })

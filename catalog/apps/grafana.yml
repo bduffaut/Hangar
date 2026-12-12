@@ -17,6 +17,335 @@ volumes:
     mountPath: /var/lib/grafana
     purpose: Dashboards, data sources, and accounts
     backup: true
+  - name: provisioning
+    mountPath: /etc/grafana/provisioning
+    purpose: The data source and dashboard Hangar sets up
+    backup: false
+# Instruments' Prometheus (D83): Grafana joins Instruments' private network while it is on and an
+# admin owns this app, and these files point Grafana at it.
+moduleNetworks: [instruments]
+files:
+  - volume: provisioning
+    path: datasources/hangar.yaml
+    content: |
+      # Written by Hangar when Grafana was installed. Hangar never writes it again while it exists.
+      apiVersion: 1
+      datasources:
+        - name: Instruments
+          uid: hangar-instruments
+          type: prometheus
+          access: proxy
+          url: http://hangar-instruments-prometheus:9090
+          isDefault: true
+          editable: false
+          jsonData:
+            timeInterval: 15s
+  - volume: provisioning
+    path: dashboards/hangar.yaml
+    content: |
+      apiVersion: 1
+      providers:
+        - name: Hangar
+          folder: Hangar
+          type: file
+          disableDeletion: true
+          allowUiUpdates: false
+          options:
+            path: /etc/grafana/provisioning/dashboards/hangar
+  - volume: provisioning
+    path: dashboards/hangar/computer.json
+    content: |
+      {
+        "uid": "hangar-computer",
+        "title": "This computer",
+        "tags": [
+          "hangar"
+        ],
+        "timezone": "browser",
+        "schemaVersion": 41,
+        "version": 1,
+        "editable": false,
+        "refresh": "1m",
+        "time": {
+          "from": "now-24h",
+          "to": "now"
+        },
+        "panels": [
+          {
+            "id": 1,
+            "type": "timeseries",
+            "title": "CPU",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "hangar-instruments"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent",
+                "min": 0,
+                "max": 100
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "hangar-instruments"
+                },
+                "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval])))",
+                "legendFormat": "CPU"
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "type": "timeseries",
+            "title": "Memory",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "hangar-instruments"
+            },
+            "gridPos": {
+              "x": 12,
+              "y": 0,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent",
+                "min": 0,
+                "max": 100
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "hangar-instruments"
+                },
+                "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+                "legendFormat": "Memory"
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "type": "timeseries",
+            "title": "Disk",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "hangar-instruments"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 8,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent",
+                "min": 0,
+                "max": 100
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "hangar-instruments"
+                },
+                "expr": "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})",
+                "legendFormat": "System disk"
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "type": "timeseries",
+            "title": "Temperature",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "hangar-instruments"
+            },
+            "gridPos": {
+              "x": 12,
+              "y": 8,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "celsius",
+                "min": 0
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "hangar-instruments"
+                },
+                "expr": "max(node_hwmon_temp_celsius) or max(node_thermal_zone_temp)",
+                "legendFormat": "Hottest sensor"
+              }
+            ]
+          },
+          {
+            "id": 5,
+            "type": "timeseries",
+            "title": "CPU by app",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "hangar-instruments"
+            },
+            "gridPos": {
+              "x": 0,
+              "y": 16,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent",
+                "min": 0
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "hangar-instruments"
+                },
+                "expr": "avg by (app) (avg_over_time(hangar_app_cpu_percent[$__rate_interval]))",
+                "legendFormat": "{{app}}"
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "type": "timeseries",
+            "title": "Memory by app",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "hangar-instruments"
+            },
+            "gridPos": {
+              "x": 12,
+              "y": 16,
+              "w": 12,
+              "h": 8
+            },
+            "fieldConfig": {
+              "defaults": {
+                "unit": "bytes",
+                "min": 0
+              },
+              "overrides": []
+            },
+            "options": {
+              "legend": {
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "mode": "multi",
+                "sort": "desc"
+              }
+            },
+            "targets": [
+              {
+                "refId": "A",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "hangar-instruments"
+                },
+                "expr": "avg by (app) (avg_over_time(hangar_app_memory_bytes[$__rate_interval]))",
+                "legendFormat": "{{app}}"
+              }
+            ]
+          }
+        ]
+      }
+  - volume: provisioning
+    path: plugins/README.txt
+    content: Plugins Grafana should install go here, as YAML files.
+  - volume: provisioning
+    path: alerting/README.txt
+    content: Alert rules Grafana should load go here, as YAML files.
 env:
   GF_ANALYTICS_REPORTING_ENABLED: 'false'
 secrets:
@@ -25,6 +354,6 @@ firstVisitorIsAdmin: false
 firstSteps:
   - Find the password under Environment (GF_SECURITY_ADMIN_PASSWORD), then open the app and sign in
     as admin.
-  - Add a data source under Connections, then build a dashboard or import one from
-    grafana.com/dashboards.
+  - With Instruments on, open Dashboards, then Hangar, then This computer. Add other data sources
+    under Connections, or import a dashboard from grafana.com/dashboards.
 tier: standard

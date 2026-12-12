@@ -108,6 +108,13 @@ Each one is easy to find again here if you want it changed.
       and choosing what may read your findings is the owner's call. It talks plain HTTP rather than
       a provider's SDK, so it adds no dependency and works with any OpenAI-compatible server too.
       Only the finding's title, detail and steps are sent, never logs or env vars.
+14. **Grafana reads Prometheus directly, on Instruments' network, rather than through core
+    (D83).** A proxy in core could filter what Grafana asks, but PromQL can't be cut down per
+    person, so the real line is who may connect at all: only an app an admin owns joins, since the
+    readings cover the whole computer. Prometheus runs without its admin and lifecycle APIs, so a
+    joined app can only read. Grafana installed before this change keeps working; it gets the
+    network but not the provisioned files (they live in a new volume), and the guide says how to
+    add the data source by hand.
 
 ## Where the spec and the repo disagreed
 
@@ -354,12 +361,18 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 - [x] Radar page with fix, ignore and explain; alerts; `hangar radar sweep`; tour data
 - [x] Integration test for sweeping, ignoring and Explain
 
+### Phase 6: Grafana in one click (D83)
+
+- [x] `moduleNetworks` in catalog manifests: the app joins a module's network while it is on, for
+      admin-owned apps only; at container start, and every 2 minutes for apps already running
+- [x] Grafana's manifest: a provisioned Instruments data source and a "This computer" dashboard
+- [x] Fix: Prometheus can reach core's scrape route (core turned away everything not from Traefik)
+- [x] Instruments page links to Grafana; tests for the network rule and the provisioned files
+
 ### Later phases (room is left for each)
 
 - **Replicas and load balancing on one node:** `advanced.replicas` in the file, `runtime.scale`,
   several servers per Traefik service with its health check. The file provider already supports it.
-- **Grafana in one click:** a catalog manifest with a provisioned data source pointing at
-  Instruments' Prometheus over the module network.
 - **Multi-node on k3s:** a `cluster` module and a Kubernetes runtime behind the same interface;
   `hangar.yml` gains `nodes:` and per-app placement.
 - **Charter nodes:** a small agent (`hangar-charter`) for a spare machine such as a gaming PC under
@@ -395,3 +408,6 @@ Docker integration run only:
   cover the parsers with real samples; CI runs the sweeps but its machine has no SSH server.
 - The explainer against real Ollama, Anthropic and OpenAI servers (unit tests check the requests
   it sends and the answers it reads).
+- Grafana reading Prometheus on a real install with Instruments on, and Prometheus scraping core
+  through the new internal allowance. CI's template boot starts Grafana with its files; CI does
+  not turn Instruments on.

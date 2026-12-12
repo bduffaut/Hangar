@@ -155,6 +155,13 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
   </BaseMessage>
   <BaseMessage v-else-if="error" tone="error">{{ error }}</BaseMessage>
   <BaseMessage v-else-if="data && !data.ready" tone="info">{{ data.problem }}</BaseMessage>
+  <p v-if="!off && session.isAdmin" class="hg-instruments-grafana hg-muted">
+    Want dashboards of your own?
+    <RouterLink :to="{ name: 'app-install', params: { id: 'grafana' } }"
+      >Install Grafana</RouterLink
+    >
+    and it comes connected to these readings, with a dashboard of this computer.
+  </p>
 
   <template v-if="!off">
     <HgPanel v-if="session.isAdmin" title="This computer">
@@ -233,6 +240,10 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
 </template>
 
 <style scoped>
+.hg-instruments-grafana {
+  margin: 0 0 var(--hg-space-4);
+  font-size: var(--hg-size-sm);
+}
 .hg-instruments-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));

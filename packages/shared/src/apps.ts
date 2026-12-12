@@ -334,6 +334,10 @@ export interface CatalogQuestion {
   value: string
 }
 
+/** Modules a catalog app can join the network of (D83). */
+export const CATALOG_MODULE_NETWORKS = ['instruments'] as const
+export type CatalogModuleNetwork = (typeof CATALOG_MODULE_NETWORKS)[number]
+
 export interface CatalogApp {
   id: string
   name: string
@@ -367,6 +371,12 @@ export interface CatalogApp {
    * owner's own edits are never overwritten (D53): a config file the app cannot start well without.
    */
   files?: { volume: string; path: string; content: string }[]
+  /**
+   * Modules whose private network the app also joins while the module is on, so it can read what
+   * the module keeps (D83): Grafana reading Instruments' Prometheus. Only for apps an admin owns,
+   * because a module's data covers the whole computer.
+   */
+  moduleNetworks?: CatalogModuleNetwork[]
   memoryLimitMb: number
   /** A longer download time limit than the default, for large apps (minutes). */
   buildTimeoutMinutes?: number

@@ -1263,6 +1263,36 @@ export const BUILT_IN_CATALOG: CatalogApp[] = [
     "website": "https://grafana.com/oss/grafana",
     "image": "grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64",
     "port": 3000,
+    "files": [
+      {
+        "volume": "provisioning",
+        "path": "datasources/hangar.yaml",
+        "content": "# Written by Hangar when Grafana was installed. Hangar never writes it again while it exists.\napiVersion: 1\ndatasources:\n  - name: Instruments\n    uid: hangar-instruments\n    type: prometheus\n    access: proxy\n    url: http://hangar-instruments-prometheus:9090\n    isDefault: true\n    editable: false\n    jsonData:\n      timeInterval: 15s\n"
+      },
+      {
+        "volume": "provisioning",
+        "path": "dashboards/hangar.yaml",
+        "content": "apiVersion: 1\nproviders:\n  - name: Hangar\n    folder: Hangar\n    type: file\n    disableDeletion: true\n    allowUiUpdates: false\n    options:\n      path: /etc/grafana/provisioning/dashboards/hangar\n"
+      },
+      {
+        "volume": "provisioning",
+        "path": "dashboards/hangar/computer.json",
+        "content": "{\n  \"uid\": \"hangar-computer\",\n  \"title\": \"This computer\",\n  \"tags\": [\n    \"hangar\"\n  ],\n  \"timezone\": \"browser\",\n  \"schemaVersion\": 41,\n  \"version\": 1,\n  \"editable\": false,\n  \"refresh\": \"1m\",\n  \"time\": {\n    \"from\": \"now-24h\",\n    \"to\": \"now\"\n  },\n  \"panels\": [\n    {\n      \"id\": 1,\n      \"type\": \"timeseries\",\n      \"title\": \"CPU\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"hangar-instruments\"\n      },\n      \"gridPos\": {\n        \"x\": 0,\n        \"y\": 0,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"percent\",\n          \"min\": 0,\n          \"max\": 100\n        },\n        \"overrides\": []\n      },\n      \"options\": {\n        \"legend\": {\n          \"displayMode\": \"list\",\n          \"placement\": \"bottom\",\n          \"showLegend\": true\n        },\n        \"tooltip\": {\n          \"mode\": \"multi\",\n          \"sort\": \"desc\"\n        }\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"hangar-instruments\"\n          },\n          \"expr\": \"100 * (1 - avg(rate(node_cpu_seconds_total{mode=\\\"idle\\\"}[$__rate_interval])))\",\n          \"legendFormat\": \"CPU\"\n        }\n      ]\n    },\n    {\n      \"id\": 2,\n      \"type\": \"timeseries\",\n      \"title\": \"Memory\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"hangar-instruments\"\n      },\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 0,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"percent\",\n          \"min\": 0,\n          \"max\": 100\n        },\n        \"overrides\": []\n      },\n      \"options\": {\n        \"legend\": {\n          \"displayMode\": \"list\",\n          \"placement\": \"bottom\",\n          \"showLegend\": true\n        },\n        \"tooltip\": {\n          \"mode\": \"multi\",\n          \"sort\": \"desc\"\n        }\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"hangar-instruments\"\n          },\n          \"expr\": \"100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)\",\n          \"legendFormat\": \"Memory\"\n        }\n      ]\n    },\n    {\n      \"id\": 3,\n      \"type\": \"timeseries\",\n      \"title\": \"Disk\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"hangar-instruments\"\n      },\n      \"gridPos\": {\n        \"x\": 0,\n        \"y\": 8,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"percent\",\n          \"min\": 0,\n          \"max\": 100\n        },\n        \"overrides\": []\n      },\n      \"options\": {\n        \"legend\": {\n          \"displayMode\": \"list\",\n          \"placement\": \"bottom\",\n          \"showLegend\": true\n        },\n        \"tooltip\": {\n          \"mode\": \"multi\",\n          \"sort\": \"desc\"\n        }\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"hangar-instruments\"\n          },\n          \"expr\": \"100 * (1 - node_filesystem_avail_bytes{mountpoint=\\\"/\\\"} / node_filesystem_size_bytes{mountpoint=\\\"/\\\"})\",\n          \"legendFormat\": \"System disk\"\n        }\n      ]\n    },\n    {\n      \"id\": 4,\n      \"type\": \"timeseries\",\n      \"title\": \"Temperature\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"hangar-instruments\"\n      },\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 8,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"celsius\",\n          \"min\": 0\n        },\n        \"overrides\": []\n      },\n      \"options\": {\n        \"legend\": {\n          \"displayMode\": \"list\",\n          \"placement\": \"bottom\",\n          \"showLegend\": true\n        },\n        \"tooltip\": {\n          \"mode\": \"multi\",\n          \"sort\": \"desc\"\n        }\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"hangar-instruments\"\n          },\n          \"expr\": \"max(node_hwmon_temp_celsius) or max(node_thermal_zone_temp)\",\n          \"legendFormat\": \"Hottest sensor\"\n        }\n      ]\n    },\n    {\n      \"id\": 5,\n      \"type\": \"timeseries\",\n      \"title\": \"CPU by app\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"hangar-instruments\"\n      },\n      \"gridPos\": {\n        \"x\": 0,\n        \"y\": 16,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"percent\",\n          \"min\": 0\n        },\n        \"overrides\": []\n      },\n      \"options\": {\n        \"legend\": {\n          \"displayMode\": \"list\",\n          \"placement\": \"bottom\",\n          \"showLegend\": true\n        },\n        \"tooltip\": {\n          \"mode\": \"multi\",\n          \"sort\": \"desc\"\n        }\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"hangar-instruments\"\n          },\n          \"expr\": \"avg by (app) (avg_over_time(hangar_app_cpu_percent[$__rate_interval]))\",\n          \"legendFormat\": \"{{app}}\"\n        }\n      ]\n    },\n    {\n      \"id\": 6,\n      \"type\": \"timeseries\",\n      \"title\": \"Memory by app\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"hangar-instruments\"\n      },\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 16,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"bytes\",\n          \"min\": 0\n        },\n        \"overrides\": []\n      },\n      \"options\": {\n        \"legend\": {\n          \"displayMode\": \"list\",\n          \"placement\": \"bottom\",\n          \"showLegend\": true\n        },\n        \"tooltip\": {\n          \"mode\": \"multi\",\n          \"sort\": \"desc\"\n        }\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n            \"type\": \"prometheus\",\n            \"uid\": \"hangar-instruments\"\n          },\n          \"expr\": \"avg by (app) (avg_over_time(hangar_app_memory_bytes[$__rate_interval]))\",\n          \"legendFormat\": \"{{app}}\"\n        }\n      ]\n    }\n  ]\n}\n"
+      },
+      {
+        "volume": "provisioning",
+        "path": "plugins/README.txt",
+        "content": "Plugins Grafana should install go here, as YAML files."
+      },
+      {
+        "volume": "provisioning",
+        "path": "alerting/README.txt",
+        "content": "Alert rules Grafana should load go here, as YAML files."
+      }
+    ],
+    "moduleNetworks": [
+      "instruments"
+    ],
     "memoryLimitMb": 512,
     "volumes": [
       {
@@ -1270,6 +1300,12 @@ export const BUILT_IN_CATALOG: CatalogApp[] = [
         "mountPath": "/var/lib/grafana",
         "purpose": "Dashboards, data sources, and accounts",
         "backup": true
+      },
+      {
+        "name": "provisioning",
+        "mountPath": "/etc/grafana/provisioning",
+        "purpose": "The data source and dashboard Hangar sets up",
+        "backup": false
       }
     ],
     "env": {
@@ -1281,7 +1317,7 @@ export const BUILT_IN_CATALOG: CatalogApp[] = [
     "firstVisitorIsAdmin": false,
     "firstSteps": [
       "Find the password under Environment (GF_SECURITY_ADMIN_PASSWORD), then open the app and sign in as admin.",
-      "Add a data source under Connections, then build a dashboard or import one from grafana.com/dashboards."
+      "With Instruments on, open Dashboards, then Hangar, then This computer. Add other data sources under Connections, or import a dashboard from grafana.com/dashboards."
     ],
     "tier": "standard"
   },
