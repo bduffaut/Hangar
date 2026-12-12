@@ -28,8 +28,8 @@ Each one is easy to find again here if you want it changed.
    same lock, and any outside edit to the file (CLI, an editor, git) is validated and applied on
    the next tick. A file that fails validation is never applied: the last good one keeps running
    and an alert says what is wrong. So the file always knows everything the dashboard shows.
-   Moving each route to edit the document first, instead of Postgres first, is a later clean-up
-   listed under Clean-ups; the visible behaviour is the same either way.
+   Routes stay Postgres first; decision 21 says why moving them to edit the document first was
+   dropped.
 4. **Traefik stays, and stays on the file provider, not Docker labels.** You leaned toward Traefik
    for label discovery and load balancing. Traefik is the right proxy (I would not switch to
    Caddy: Traefik is already wired in, does ACME, has weighted and health-checked load balancing,
@@ -149,10 +149,17 @@ Each one is easy to find again here if you want it changed.
     stopped by hand showed its last deploy's Airborne, which read as running. It now shows Parked,
     in the quiet Scrubbed tone, on Home and on its page. On the app's page the charts moved inside
     the Overview tab, so the tabs sit near the top instead of below a screen of charts.
-20. **The clean-ups wait (design pass).** Moving each route to edit the document first changes no
-    visible behaviour and touches every write path, so it comes after the design pass in its own
-    change. Shrinking the Docker import allow-list depends on where the `cluster` module draws its
-    adapters, so it waits for that module rather than being redrawn twice.
+20. **Shrinking the Docker import allow-list waits for the `cluster` module (design pass).** It
+    depends on where that module draws its adapters, so it waits rather than being redrawn twice.
+21. **Routes stay Postgres first; the document-first move is dropped.** Checked after the design
+    pass: every successful API write already ends in `hangar.yml` through the response hook, under
+    the file lock, with an unapplied file edit applied first. The one change to desired state made
+    outside a request was a deploy or rollback by hand marking a stopped app as running when it
+    went live in the worker; the file kept `state: stopped`, so a full `hangar config apply` would
+    have stopped the app again. The worker now writes the file at that moment too, with a test.
+    So decision 3's promise holds. Moving each route to build and apply a document would rewrite
+    every write path for no visible difference. Any new write outside the API should call
+    `scheduleExport` the same way.
 
 ## Where the spec and the repo disagreed
 
@@ -441,7 +448,7 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 
 ### Phase 10: design pass
 
-- [x] Look at every page on a desktop and a phone, and fix what reads badly (decisions 18 to 19)
+- [x] Look at every page on a desktop and a phone, and fix what reads badly (decisions 18, 19)
 - [x] A first app from the catalog in Get set up; one Add an app button on Home
 - [x] Parked for stopped apps; the app's cockpit under Overview; Radar findings as sentences
 - [x] Charts show every label, clock times follow the reader's locale, no dotted meta strings
@@ -460,8 +467,8 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 
 ### Clean-ups
 
-- [ ] Move each dashboard route to edit the config document first (decision 3); next, in its own
-      change, with no visible difference (decision 20)
+- [x] Move each dashboard route to edit the config document first: checked and dropped, the
+      file already follows every write (decision 21)
 - [ ] Shrink the Docker import allow-list to the runtime and the build, volume and helper adapters:
       waits for the `cluster` module's adapters (decision 20)
 

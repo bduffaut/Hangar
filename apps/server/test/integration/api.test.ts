@@ -16,7 +16,9 @@ import { runMigrations } from '../../src/db/migrate.ts'
 import { createLogger } from '../../src/logger.ts'
 import { refreshAddresses } from '../../src/modules/addresses/service.ts'
 import { issueSetupCode } from '../../src/modules/auth/service.ts'
+import { configSync } from '../../src/core/config/sync.ts'
 import { insertQueuedDeployment } from '../../src/modules/deployments/repo.ts'
+import { goLive } from '../../src/modules/deployments/service.ts'
 import { getEnv } from '../../src/modules/env-vars/service.ts'
 import { getProject } from '../../src/modules/projects/repo.ts'
 import { recordSweep } from '../../src/modules/radar/store.ts'
@@ -674,6 +676,40 @@ describe('projects and env vars', () => {
       (await call({ method: 'DELETE', url: `/api/projects/${projectId}`, cookie, csrf })).status,
     ).toBe(200)
     expect((await call({ url: `/api/projects/${projectId}`, cookie })).status).toBe(404)
+  })
+})
+
+describe('hangar.yml follows the worker (D76)', () => {
+  it('is written again when a deploy by hand starts a stopped app', async () => {
+    const created = await call({
+      method: 'POST',
+      url: '/api/projects',
+      body: { name: 'parked-app', repoUrl, deploy: false, hostnames: [] },
+      cookie,
+      csrf,
+    })
+    const id: string = created.json().id
+    await ctx.db.execute(`update projects set desired_state = 'stopped' where id = '${id}'`)
+    const { deployment } = await insertQueuedDeployment(ctx.db, {
+      projectId: id,
+      commitSha: 'b'.repeat(40),
+      branch: 'main',
+      trigger: 'manual',
+    })
+    await ctx.db.execute(
+      `update deployments set status = 'deploying' where id = '${deployment.id}'`,
+    )
+
+    const sync = configSync(ctx)
+    const scheduled = vi.spyOn(sync, 'scheduleExport').mockImplementation(() => {})
+    try {
+      expect(await goLive(ctx, { ...deployment, status: 'deploying' })).toBe('live')
+      expect((await getProject(ctx.db, id))?.desiredState).toBe('running')
+      expect(scheduled).toHaveBeenCalled()
+    } finally {
+      scheduled.mockRestore()
+    }
+    await call({ method: 'DELETE', url: `/api/projects/${id}`, cookie, csrf })
   })
 })
 
