@@ -193,10 +193,11 @@ async function remove(user: UserView) {
           <div class="hg-people-who">
             <strong>{{ user.username }}</strong>
             <span class="hg-muted">
-              {{ usersCopy.projects(user.projectCount) }}
-              <template v-if="user.role === 'member'"
-                >, {{ limitsLine(user.quota ?? memberQuota) }}</template
-              >
+              {{
+                user.role === 'member'
+                  ? `${usersCopy.projects(user.projectCount)}. ${limitsLine(user.quota ?? memberQuota)}`
+                  : usersCopy.projects(user.projectCount)
+              }}
             </span>
           </div>
           <div class="hg-people-actions">

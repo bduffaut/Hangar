@@ -62,6 +62,14 @@ const counts = computed(() => {
   for (const f of open.value) c[f.severity]++
   return c
 })
+/** "1 medium and 2 low": only the levels that have findings, as a sentence. */
+const breakdown = computed(() => {
+  const parts = (['high', 'medium', 'low'] as const)
+    .filter((k) => counts.value[k] > 0)
+    .map((k) => `${counts.value[k]} ${k}`)
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]
+  return text ? `${text[0]!.toUpperCase()}${text.slice(1)}.` : ''
+})
 const lastLook = computed(() => {
   const times = Object.values(data.value?.sweeps ?? {}).filter((t): t is string => !!t)
   return times.length ? times.sort().at(-1)! : null
@@ -172,7 +180,7 @@ async function explain(f: RadarFinding) {
         <p v-else class="hg-radar-clear">
           <strong>{{ open.length }} {{ open.length === 1 ? 'thing' : 'things' }} to look at</strong>
           <span class="hg-muted">
-            ({{ counts.high }} high, {{ counts.medium }} medium, {{ counts.low }} low).
+            {{ breakdown }}
             <template v-if="lastLook">Radar last looked {{ relativeTime(lastLook) }}.</template>
           </span>
         </p>

@@ -145,7 +145,7 @@ const pct = (n: number) => `${(n * 100).toFixed(2)}%`
   --swatch: var(--hg-series-2, var(--hg-data));
 }
 .is-data {
-  --swatch: var(--hg-accent);
+  --swatch: var(--hg-series-1);
 }
 .is-other {
   --swatch: color-mix(in srgb, var(--hg-ink) 30%, transparent);
@@ -209,7 +209,7 @@ const pct = (n: number) => `${(n * 100).toFixed(2)}%`
   background:
     linear-gradient(
       to right,
-      var(--hg-accent) calc(var(--fill) * 100%),
+      var(--hg-series-1) calc(var(--fill) * 100%),
       transparent calc(var(--fill) * 100%)
     ),
     color-mix(in srgb, var(--hg-ink) 8%, transparent);

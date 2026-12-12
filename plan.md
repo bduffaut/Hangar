@@ -139,6 +139,21 @@ Each one is easy to find again here if you want it changed.
     REST API with Node alone rather than `@kubernetes/client-node`, so Hangar gains no dependency
     for a runtime most installs never turn on.
 
+18. **A beginner's first app comes from the catalog, and GitHub is optional (design pass).** Most
+    people setting up a first home server want Jellyfin or Immich, not to publish their own code.
+    So Get set up now runs: open Hangar on your other devices, install your first app (Browse
+    apps, with "Or publish your own code" beside it), then the optional steps for the internet and
+    GitHub. Home has one **Add an app** button that opens the catalog, and the catalog lists
+    "Publish your own code" for everyone, so both roads start from one place.
+19. **A stopped app says Parked, and its cockpit sits under Overview (design pass).** An app
+    stopped by hand showed its last deploy's Airborne, which read as running. It now shows Parked,
+    in the quiet Scrubbed tone, on Home and on its page. On the app's page the charts moved inside
+    the Overview tab, so the tabs sit near the top instead of below a screen of charts.
+20. **The clean-ups wait (design pass).** Moving each route to edit the document first changes no
+    visible behaviour and touches every write path, so it comes after the design pass in its own
+    change. Shrinking the Docker import allow-list depends on where the `cluster` module draws its
+    adapters, so it waits for that module rather than being redrawn twice.
+
 ## Where the spec and the repo disagreed
 
 - **Single source of truth:** the spec puts all state in `hangar.yml`, the repo's principle 1 puts
@@ -424,6 +439,13 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 - [ ] Registry, volume data, Jobs for helpers, `nodes:` and placement: blocked until there is a
       cluster to build against (Ben's hardware), then the `cluster` module switches it on
 
+### Phase 10: design pass
+
+- [x] Look at every page on a desktop and a phone, and fix what reads badly (decisions 18 to 19)
+- [x] A first app from the catalog in Get set up; one Add an app button on Home
+- [x] Parked for stopped apps; the app's cockpit under Overview; Radar findings as sentences
+- [x] Charts show every label, clock times follow the reader's locale, no dotted meta strings
+
 ### Later phases (room is left for each)
 
 - **Multi-node on k3s:** a `cluster` module that switches `ctx.runtime` to the Kubernetes runtime
@@ -438,8 +460,10 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 
 ### Clean-ups
 
-- [ ] Move each dashboard route to edit the config document first (decision 3)
-- [ ] Shrink the Docker import allow-list to the runtime and the build, volume and helper adapters
+- [ ] Move each dashboard route to edit the config document first (decision 3); next, in its own
+      change, with no visible difference (decision 20)
+- [ ] Shrink the Docker import allow-list to the runtime and the build, volume and helper adapters:
+      waits for the `cluster` module's adapters (decision 20)
 
 ## What could not be tested here
 

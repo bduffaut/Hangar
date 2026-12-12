@@ -30,7 +30,9 @@ active route (primary actions, selection, a deploy under way). Never decorative.
 | caution | `#F5B841` | `#9A6200` | Runway-light amber: warnings                   |
 
 Status colors follow glass-cockpit convention (cyan setting up, magenta active leg, green
-engaged, red warning) and are unchanged.
+engaged, red warning) and are unchanged. An app stopped by hand reads **Parked**, in the same
+quiet tone as Scrubbed. Bars that measure storage or use are data, not the course line, so they
+take a chart series color, never the accent.
 
 ## Type
 
