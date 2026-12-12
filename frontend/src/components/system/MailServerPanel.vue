@@ -116,12 +116,18 @@ async function remove() {
         </p>
         <p v-else class="hg-muted hg-mail-line">{{ mailCopy.none }}</p>
         <div class="hg-mail-actions">
-          <BaseButton variant="secondary" @click="editing = true">
-            {{ saved ? 'Change' : mailCopy.add }}
-          </BaseButton>
-          <BaseButton v-if="saved" variant="ghost" :loading="busy === 'remove'" @click="remove">
-            {{ mailCopy.remove }}
-          </BaseButton>
+          <BaseButton
+            variant="secondary"
+            :label="saved ? 'Change' : mailCopy.add"
+            @click="editing = true"
+          />
+          <BaseButton
+            v-if="saved"
+            variant="ghost"
+            :loading="busy === 'remove'"
+            :label="mailCopy.remove"
+            @click="remove"
+          />
         </div>
         <p v-if="saved" class="hg-muted hg-mail-hint">{{ mailCopy.testHint }}</p>
       </div>
@@ -160,8 +166,8 @@ async function remove() {
           <BaseInput id="mail-from" v-model="from" placeholder="Hangar <hangar@example.com>" />
         </BaseField>
         <div class="hg-mail-actions">
-          <BaseButton type="submit" :loading="busy === 'save'">{{ mailCopy.save }}</BaseButton>
-          <BaseButton variant="ghost" @click="apply(view)">Cancel</BaseButton>
+          <BaseButton type="submit" :loading="busy === 'save'" :label="mailCopy.save" />
+          <BaseButton variant="ghost" label="Cancel" @click="apply(view)" />
         </div>
       </form>
     </template>

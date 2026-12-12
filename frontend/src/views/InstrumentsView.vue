@@ -165,15 +165,18 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
 
   <template v-if="!off">
     <HgPanel v-if="session.isAdmin" title="This computer">
-      <div v-if="data?.ready" class="hg-instruments-grid">
+      <div
+        v-if="data?.ready"
+        class="hg-instruments-grid"
+        :class="{ 'is-pairs': hostCharts.length % 2 === 0 }"
+      >
         <figure v-for="c in hostCharts" :key="c.key" class="hg-figure">
           <figcaption>
             <span class="hg-figure-title">{{ c.title }}</span>
             <span v-if="c.stats" class="hg-figure-stats"
               >Now <strong>{{ c.format(c.stats.now) }}</strong
-              >, peak
-              <strong>{{ c.format(c.stats.peak) }}</strong>
-              <span class="hg-muted"> {{ c.note }}</span></span
+              >, peak <strong>{{ c.format(c.stats.peak) }}</strong
+              >{{ ' ' }}<span class="hg-muted">{{ c.note }}</span></span
             >
           </figcaption>
           <SeriesChart
@@ -248,6 +251,15 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   gap: var(--hg-space-6);
+}
+/* Four charts sit two by two, so none is left alone on a row. */
+.hg-instruments-grid.is-pairs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 44rem) {
+  .hg-instruments-grid.is-pairs {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .hg-instruments-apps {
   list-style: none;

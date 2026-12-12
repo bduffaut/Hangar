@@ -93,6 +93,9 @@ export const IMAGE_SYMBOL = 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M
 export const IMAGE_HUE = 220
 /** Drawn for "Import a compose file": stacked containers, as a compose file runs. */
 /** A box arriving from elsewhere: an app brought in from another Hangar (D71). */
+/** A branch with an arrow up: your own code, published from a repository. */
+export const CODE_SYMBOL =
+  'M6 3v12 M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 9c0 5-12 3-12 6'
 export const MOVE_SYMBOL = 'M3 12h9m0 0-3-3m3 3-3 3 M13 6h8v12h-8 M17 6v12'
 
 export const COMPOSE_SYMBOL =

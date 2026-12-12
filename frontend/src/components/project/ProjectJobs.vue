@@ -185,7 +185,7 @@ async function remove(job: JobView) {
 const when = (iso: string) =>
   new Date(iso).toLocaleString([], {
     weekday: 'short',
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
   })
 const dialogRun = computed(() => (shown.value && !shown.value.inline ? shown.value : null))
@@ -245,12 +245,12 @@ const inlineRun = computed(() => (shown.value?.inline ? shown.value : null))
             <code class="hg-job-command">{{ job.command }}</code>
             <span class="hg-muted hg-job-when">
               {{ describeCron(job.schedule) }}
-              <template v-if="job.enabled && job.nextRunAt">
-                · {{ jobsCopy.next }} {{ when(job.nextRunAt) }}</template
+              <template v-if="job.enabled && job.nextRunAt"
+                >, {{ jobsCopy.next.toLowerCase() }} {{ when(job.nextRunAt) }}</template
               >
-              <template v-else-if="!job.enabled"> · {{ jobsCopy.paused }}</template>
-              <template v-if="job.lastRun">
-                · {{ jobsCopy.statuses[job.lastRun.status].toLowerCase() }}
+              <template v-else-if="!job.enabled">, {{ jobsCopy.paused.toLowerCase() }}</template>
+              <template v-if="job.lastRun"
+                >. Last run {{ jobsCopy.statuses[job.lastRun.status].toLowerCase() }}
                 {{ relativeTime(job.lastRun.startedAt) }}</template
               >
             </span>
@@ -314,7 +314,7 @@ const inlineRun = computed(() => (shown.value?.inline ? shown.value : null))
               <code>{{ run.command }}</code>
             </span>
             <span class="hg-muted hg-run-when">
-              {{ jobsCopy.triggers[run.trigger] }} · {{ relativeTime(run.startedAt) }}
+              {{ jobsCopy.triggers[run.trigger] }}, {{ relativeTime(run.startedAt) }}
             </span>
           </button>
         </li>

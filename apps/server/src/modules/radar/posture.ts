@@ -56,7 +56,7 @@ function portFinding(
       title: `Docker's control port ${port} is open`,
       detail: `${owner} answers on port ${port} on ${reach}. Anyone who reaches it can run any container, which is the same as being root on this computer.`,
       steps: [
-        'Remove the `-H tcp://` option (or the "hosts" entry for tcp) from Docker\'s settings in /etc/docker/daemon.json or its service file, then restart Docker.',
+        'Remove the `-H tcp://` option (or the "hosts" entry for tcp) from Docker\'s settings in `/etc/docker/daemon.json` or its service file, then restart Docker.',
         'If another computer needs it, use SSH (`docker -H ssh://...`) instead.',
       ],
       projectId: null,
@@ -112,7 +112,7 @@ function sshFindings(ssh: SshSettings, facesInternet: boolean): Draft[] {
       detail:
         'Root can sign in over SSH with a password, and root is the account every password-guessing script tries first.',
       steps: [
-        'In /etc/ssh/sshd_config, set `PermitRootLogin no` (or `prohibit-password` if you sign in as root with a key).',
+        'In `/etc/ssh/sshd_config`, set `PermitRootLogin no` (or `prohibit-password` if you sign in as root with a key).',
         restart,
       ],
       projectId: null,
@@ -130,7 +130,7 @@ function sshFindings(ssh: SshSettings, facesInternet: boolean): Draft[] {
         : 'SSH accepts passwords. Keys are much harder to guess, and Tailscale SSH needs neither.',
       steps: [
         'Add your key first: `ssh-copy-id you@this-computer` from the computer you sign in from, and check it works.',
-        'In /etc/ssh/sshd_config, set `PasswordAuthentication no` and `KbdInteractiveAuthentication no`.',
+        'In `/etc/ssh/sshd_config`, set `PasswordAuthentication no` and `KbdInteractiveAuthentication no`.',
         restart,
       ],
       projectId: null,

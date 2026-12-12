@@ -12,6 +12,7 @@ import { api, messageOf } from '../api/client.ts'
 import CopyField from '../components/CopyField.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
+import StatusBadge from '../components/StatusBadge.vue'
 import EnvEditor from '../components/project/EnvEditor.vue'
 import ProjectDeployments from '../components/project/ProjectDeployments.vue'
 import ProjectInstruments from '../components/project/ProjectInstruments.vue'
@@ -220,6 +221,11 @@ const context = computed(() => {
 <template>
   <template v-if="project">
     <PageHeader :title="project.name" :subtitle="context">
+      <!-- The state stays in view on every tab; the full cockpit is on Overview. -->
+      <template v-if="project.latest || project.desiredState === 'stopped'" #meta>
+        <StatusBadge v-if="project.desiredState === 'stopped'" status="parked" />
+        <StatusBadge v-else-if="project.latest" :status="project.latest.status" />
+      </template>
       <template #actions>
         <a
           v-if="project.url && running"
@@ -233,7 +239,9 @@ const context = computed(() => {
         <BaseButton
           v-if="running"
           icon="restart"
+          class="hg-project-quiet"
           label="Restart"
+          aria-label="Restart"
           :loading="busy === 'restart'"
           :disabled="busy !== null"
           @click="restart"
@@ -241,7 +249,9 @@ const context = computed(() => {
         <BaseButton
           v-if="project.current"
           :icon="project.desiredState === 'running' ? 'stop' : 'play'"
+          class="hg-project-quiet"
           :label="project.desiredState === 'running' ? 'Stop' : 'Start'"
+          :aria-label="project.desiredState === 'running' ? 'Stop' : 'Start'"
           :loading="busy === 'stop' || busy === 'start'"
           :disabled="busy !== null"
           @click="toggleRunning"
@@ -256,8 +266,6 @@ const context = computed(() => {
         />
       </template>
     </PageHeader>
-
-    <ProjectInstruments :key="`instruments-${project.id}`" :project="project" :insight="insight" />
 
     <UpdateNotice
       v-if="project.kind === 'image'"
@@ -287,7 +295,14 @@ const context = computed(() => {
     </section>
 
     <BaseTabs :key="project.id" v-model="tab" :tabs="TABS">
-      <template #overview><ProjectOverview :project="project" :insight="insight" /></template>
+      <template #overview>
+        <ProjectInstruments
+          :key="`instruments-${project.id}`"
+          :project="project"
+          :insight="insight"
+        />
+        <ProjectOverview :project="project" :insight="insight" />
+      </template>
       <template #deployments><ProjectDeployments :project="project" /></template>
       <template #radio><ProjectRadio :project="project" /></template>
       <template #environment>
@@ -345,6 +360,12 @@ const context = computed(() => {
   align-self: center;
   padding: 0 var(--hg-space-2);
   min-height: 2.5rem;
+}
+/* On a phone the header's buttons stay on one row: Restart and Stop show only their icons. */
+@media (max-width: 40rem) {
+  .hg-project-quiet :deep(.p-button-label) {
+    display: none;
+  }
 }
 .hg-first-steps {
   display: grid;

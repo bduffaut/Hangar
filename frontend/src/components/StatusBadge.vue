@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { type DeploymentStatus, statusCopy } from '@hangar/shared'
+import { type DeploymentStatus, parkedCopy, statusCopy } from '@hangar/shared'
 import { computed } from 'vue'
 
 // A deployment status: a colored waypoint mark and its themed label, with the plain meaning on hover and
-// for screen readers.
-const props = defineProps<{ status: DeploymentStatus; size?: 'sm' | 'md' }>()
-const copy = computed(() => statusCopy[props.status])
+// for screen readers. `parked` is an app stopped by hand, whatever its last deployment did.
+const props = defineProps<{ status: DeploymentStatus | 'parked'; size?: 'sm' | 'md' }>()
+const copy = computed(() => (props.status === 'parked' ? parkedCopy : statusCopy[props.status]))
 const inProgress = computed(() => ['queued', 'building', 'deploying'].includes(props.status))
 </script>
 
@@ -53,7 +53,8 @@ const inProgress = computed(() => ['queued', 'building', 'deploying'].includes(p
 .is-failed {
   --tone: var(--hg-status-failed);
 }
-.is-cancelled {
+.is-cancelled,
+.is-parked {
   --tone: var(--hg-status-cancelled);
 }
 /* A waypoint diamond in the status color. */

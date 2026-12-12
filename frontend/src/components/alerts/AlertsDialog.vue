@@ -66,7 +66,7 @@ const look: Record<AlertKind, { icon: IconName; tone: 'bad' | 'warn' | 'good' }>
       <RouterLink class="hg-alerts-settings" :to="{ name: 'account' }" @click="visible = false">
         {{ alertsCopy.settingsTitle }}
       </RouterLink>
-      <BaseButton variant="secondary" @click="visible = false">Close</BaseButton>
+      <BaseButton variant="secondary" label="Close" @click="visible = false" />
     </template>
   </BaseDialog>
 </template>

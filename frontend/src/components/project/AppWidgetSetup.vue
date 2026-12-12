@@ -104,17 +104,18 @@ async function remove() {
         </template>
         <p v-else class="hg-muted hg-widget-line">{{ copy.where }}</p>
         <div class="hg-widget-actions">
-          <BaseButton variant="secondary" @click="editing = true">
-            {{ view.configured ? 'Change token' : `Add ${copy.tokenLabel.toLowerCase()}` }}
-          </BaseButton>
+          <BaseButton
+            variant="secondary"
+            :label="view.configured ? 'Change token' : `Add ${copy.tokenLabel.toLowerCase()}`"
+            @click="editing = true"
+          />
           <BaseButton
             v-if="view.configured"
             variant="ghost"
             :loading="busy === 'remove'"
+            label="Remove"
             @click="remove"
-          >
-            Remove
-          </BaseButton>
+          />
         </div>
       </div>
       <form v-else class="hg-widget-setup" @submit.prevent="save">
@@ -135,10 +136,13 @@ async function remove() {
           />
         </BaseField>
         <div class="hg-widget-actions">
-          <BaseButton type="submit" :loading="busy === 'save'" :disabled="!token.trim()">
-            Check and save
-          </BaseButton>
-          <BaseButton variant="ghost" @click="apply(view)">Cancel</BaseButton>
+          <BaseButton
+            type="submit"
+            :loading="busy === 'save'"
+            :disabled="!token.trim()"
+            label="Check and save"
+          />
+          <BaseButton variant="ghost" label="Cancel" @click="apply(view)" />
         </div>
       </form>
     </template>

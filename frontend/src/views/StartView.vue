@@ -42,14 +42,17 @@ async function check() {
 }
 onMounted(check)
 
-type Key = 'devices' | 'github' | 'repos' | 'internet' | 'publish'
+// A beginner's order (decision in plan.md): the first app can come from the catalog, so GitHub and
+// repositories are only for people who publish their own code, and come last as optional steps.
+type Key = 'devices' | 'firstApp' | 'internet' | 'github' | 'repos'
 const rows = computed(() => {
+  const github = account.value?.github.connected ?? false
   const list: { key: Key; done: boolean; optional?: boolean }[] = [
     { key: 'devices', done: onPrivateAddress, optional: !settings.value?.privateUrl },
-    { key: 'github', done: account.value?.github.connected ?? false },
-    { key: 'repos', done: (repoCount.value ?? 0) > 0 },
+    { key: 'firstApp', done: (projectCount.value ?? 0) > 0 },
     { key: 'internet', done: internetReady.value === true, optional: true },
-    { key: 'publish', done: (projectCount.value ?? 0) > 0 },
+    { key: 'github', done: github, optional: true },
+    { key: 'repos', done: github && (repoCount.value ?? 0) > 0, optional: true },
   ]
   return list
 })
@@ -80,7 +83,7 @@ const chooseRepos = () =>
     <aside class="hg-start-progress" aria-label="Progress">
       <p class="hg-start-count">
         <span class="hg-display">{{ doneCount }}</span>
-        <span class="hg-muted">of {{ rows.length }} steps done</span>
+        <span class="hg-muted">{{ startCopy.progress(rows.length) }}</span>
       </p>
       <ol class="hg-start-course" aria-hidden="true">
         <li
@@ -94,7 +97,7 @@ const chooseRepos = () =>
       </p>
       <template v-else>
         <p class="hg-start-next">{{ startCopy.allDone }}</p>
-        <RouterLink :to="{ name: 'publish' }">{{ startCopy.publishNext }}</RouterLink>
+        <RouterLink :to="{ name: 'apps' }">{{ startCopy.publishNext }}</RouterLink>
       </template>
     </aside>
     <ol class="hg-start">
@@ -159,7 +162,10 @@ const chooseRepos = () =>
             <p v-else class="hg-muted">{{ steps.devices.noTailscale }}</p>
           </template>
 
-          <div v-if="row.key === 'repos'" class="hg-step-actions">
+          <p v-if="row.key === 'repos' && !account?.github.connected" class="hg-step-note">
+            {{ steps.repos.needsGithub }}
+          </p>
+          <div v-else-if="row.key === 'repos'" class="hg-step-actions">
             <p v-if="row.done" class="hg-step-ok">{{ steps.repos.found(repoCount ?? 0) }}</p>
             <BaseButton
               v-if="account?.githubApp"
@@ -182,16 +188,19 @@ const chooseRepos = () =>
             <p class="hg-muted hg-step-note">{{ steps.internet.skip }}</p>
           </div>
 
-          <div v-if="row.key === 'publish' && !row.done" class="hg-step-actions">
-            <RouterLink v-slot="{ navigate }" :to="{ name: 'publish' }" custom>
+          <p v-if="row.key === 'firstApp' && row.done" class="hg-step-ok">
+            {{ steps.firstApp.ok }}
+          </p>
+          <div v-else-if="row.key === 'firstApp'" class="hg-step-actions">
+            <RouterLink v-slot="{ navigate }" :to="{ name: 'apps' }" custom>
               <BaseButton
                 variant="primary"
-                icon="upload"
-                :label="steps.publish.action"
-                :disabled="!account?.github.connected"
+                icon="grid"
+                :label="steps.firstApp.action"
                 @click="navigate"
               />
             </RouterLink>
+            <RouterLink :to="{ name: 'publish' }">{{ steps.firstApp.orPublish }}</RouterLink>
           </div>
         </div>
       </li>

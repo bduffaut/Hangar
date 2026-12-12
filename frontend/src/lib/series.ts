@@ -16,6 +16,6 @@ export function fillBuckets<T>(
   })
 }
 
-/** "14:05" for a time today, for chart labels. */
+/** "2:05 PM" or "14:05" (as the browser writes times) for a time today, for chart labels. */
 export const clockTime = (at: number) =>
-  new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })

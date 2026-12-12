@@ -1446,8 +1446,8 @@ export function demoRadar(): RadarOverview {
         'Keys are much harder to guess than passwords. This only matters if SSH can be reached from outside.',
       steps: [
         'Make sure your own SSH key works first.',
-        'Set PasswordAuthentication no in /etc/ssh/sshd_config.',
-        'Restart SSH with sudo systemctl restart ssh.',
+        'In `/etc/ssh/sshd_config`, set `PasswordAuthentication no`.',
+        'Restart SSH with `sudo systemctl restart ssh`.',
       ],
       projectId: null,
       appName: null,

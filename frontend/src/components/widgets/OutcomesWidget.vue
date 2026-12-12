@@ -54,7 +54,8 @@ const build = computed(() => () => {
       y: {
         stacked: true,
         grid: { display: false },
-        ticks: { color: c.ink },
+        // Every project gets its label: the chart grows a row per project instead of skipping.
+        ticks: { color: c.ink, autoSkip: false },
         border: { display: false },
       },
     },
@@ -69,7 +70,11 @@ const build = computed(() => () => {
     <p v-if="withHistory.length === 0" class="hg-muted">
       Results appear after the first deployment.
     </p>
-    <div v-else class="hg-outcomes-chart">
+    <div
+      v-else
+      class="hg-outcomes-chart"
+      :style="{ minHeight: `${withHistory.length * 1.75 + 3.5}rem` }"
+    >
       <BaseChart
         type="bar"
         :build="build"
@@ -84,6 +89,7 @@ const build = computed(() => () => {
 .hg-outcomes {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--hg-space-2);

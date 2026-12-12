@@ -1,0 +1,33 @@
+name: Review pictures
+
+# Pictures of every page in the tour, printed into the log so they can be read without
+# downloading an artifact. Runs on branches named shots/*.
+on:
+  push:
+    branches: ['shots/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:site review
+        env:
+          HANGAR_REVIEW_SHOTS: '1'
+      - name: Print the pictures
+        if: always()
+        run: |
+          echo "----- REVIEW SHOTS BEGIN -----"
+          tar czf - -C .cache/review . | base64 -w 1000
+          echo "----- REVIEW SHOTS END -----"

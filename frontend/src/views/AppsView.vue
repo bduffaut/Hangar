@@ -8,6 +8,7 @@ import {
   CATEGORIES,
   CATEGORY_ORDER,
   type CategoryId,
+  CODE_SYMBOL,
   COMPOSE_SYMBOL,
   MOVE_SYMBOL,
   IMAGE_HUE,
@@ -181,6 +182,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <span>{{ CATEGORIES[id].label }}</span>
             <span class="hg-index-count">{{ countIn(id) }}</span>
           </button>
+        </li>
+        <li class="hg-index-image">
+          <RouterLink :to="{ name: 'publish' }" class="hg-index-item">
+            <svg class="hg-index-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <path :d="CODE_SYMBOL" />
+            </svg>
+            <span>Publish your own code</span>
+          </RouterLink>
         </li>
         <li v-if="session.isAdmin" class="hg-index-image">
           <RouterLink :to="{ name: 'app-install', params: { id: 'image' } }" class="hg-index-item">

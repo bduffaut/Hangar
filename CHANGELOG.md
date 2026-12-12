@@ -120,6 +120,12 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Changed
 
+- **An easier first day.** Get set up now leads to a first app from the catalog, like Jellyfin or
+  Immich, and GitHub becomes optional. Home has one **Add an app** button, and the catalog lists
+  **Publish your own code** for everyone.
+- **Clearer pages.** An app stopped by hand says **Parked**. An app's page shows its tabs near the
+  top, with the charts under Overview. Radar findings read as sentences with commands set as
+  code, charts show every label, and times follow your own clock.
 - **A drawn icon for every app.** Each app in the catalog has its own picture of what it does, on
   a plate in its category's color, on the Apps page, the install page, and the launcher.
 - **Quicker and calmer pages.** Pages settle in a fifth of a second instead of two thirds, the

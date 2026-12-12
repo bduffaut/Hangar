@@ -426,7 +426,7 @@ const runSummary = (run: BackupRunView) => {
             :class="{ 'hg-spin': run.status === 'running' }"
           />
           <div class="hg-backups-run">
-            <strong>{{ RUN_LABEL[run.kind] }} · {{ STATUS[run.status].label }}</strong>
+            <strong>{{ RUN_LABEL[run.kind] }}: {{ STATUS[run.status].label.toLowerCase() }}</strong>
             <span class="hg-muted">{{ runSummary(run) }}</span>
             <span v-if="run.error" class="hg-backups-error">{{ run.error }}</span>
           </div>
