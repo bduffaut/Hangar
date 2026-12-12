@@ -225,6 +225,13 @@
       "when": 1797038425648,
       "tag": "0031_config_as_code",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797046233911,
+      "tag": "0032_radar",
+      "breakpoints": true
     }
   ]
 }

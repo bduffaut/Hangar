@@ -28,6 +28,7 @@ services:
       - ../installer/traefik.yml:/etc/traefik/traefik.yml:ro
       - traefik-dynamic:/etc/traefik/dynamic:ro
       - ../installer/plugins-local:/plugins-local:ro
+      - traefik-logs:/var/log/traefik
     ports:
       - 80:80
       - 127.0.0.1:8082:8082
@@ -63,6 +64,7 @@ services:
       - ..:/repo
       - /var/run/docker.sock:/var/run/docker.sock
       - traefik-dynamic:/var/lib/hangar/traefik
+      - traefik-logs:/var/lib/hangar/proxy-logs
       # hangar.yml (D76), as in production. `docker exec hangar-core cat /var/lib/hangar/config/hangar.yml`
       - hangar-config:/var/lib/hangar/config
     ports:
@@ -75,6 +77,7 @@ services:
 volumes:
   db-data:
   traefik-dynamic:
+  traefik-logs:
   hangar-config:
 
 networks:

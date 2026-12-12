@@ -19,6 +19,7 @@ import { issueSetupCode } from '../../src/modules/auth/service.ts'
 import { insertQueuedDeployment } from '../../src/modules/deployments/repo.ts'
 import { getEnv } from '../../src/modules/env-vars/service.ts'
 import { getProject } from '../../src/modules/projects/repo.ts'
+import { recordSweep } from '../../src/modules/radar/store.ts'
 import { getSettings, setSettings } from '../../src/modules/settings/repo.ts'
 import { getGithubToken, TUNNEL_TOKEN_AAD } from '../../src/modules/settings/secrets.ts'
 import { GithubError } from '../../src/platform/github.ts'
@@ -336,6 +337,76 @@ describe('flight stats', () => {
     expect(stats.days).toHaveLength(14)
     expect(stats.days.at(-1).date).toBe(new Date().toISOString().slice(0, 10))
     expect(stats).toMatchObject({ deploys7d: expect.any(Number), ready7d: expect.any(Number) })
+  })
+})
+
+describe('radar (D82)', () => {
+  it('is on by default and lists its page', async () => {
+    const res = await call({ url: '/api/modules', cookie })
+    expect(res.status).toBe(200)
+    const radar = res.json().modules.find((m: { id: string }) => m.id === 'radar')
+    expect(radar).toMatchObject({ enabled: true, pages: [{ path: '/m/radar' }] })
+  })
+
+  it('looks when asked and returns what it found, with what it could not check', async () => {
+    const swept = await call({ method: 'POST', url: '/api/m/radar/sweep', cookie, csrf })
+    expect(swept.status).toBe(200)
+    const overview = swept.json()
+    expect(overview).toMatchObject({ findings: expect.any(Array), explainer: false })
+    expect(overview.sweeps.posture).toEqual(expect.any(String))
+    expect(overview.sweeps.threat).toEqual(expect.any(String))
+    // Instruments is off in a fresh hangar, so the anomaly sweep says it could not look.
+    expect(overview.gaps.join(' ')).toMatch(/Instruments/)
+    const read = await call({ url: '/api/m/radar/overview', cookie })
+    expect(read.json().findings).toEqual(overview.findings)
+  })
+
+  it('ignores and watches again, and refuses Explain until it is set up', async () => {
+    const draft = {
+      check: 'refused-burst' as const,
+      subject: '203.0.113.7',
+      severity: 'low' as const,
+      title: 'Many refused requests from 203.0.113.7',
+      detail: 'A test finding.',
+      steps: [],
+      projectId: null,
+      fix: null,
+    }
+    await recordSweep(ctx.db, 'threat', [draft], [])
+    const { findings } = (await call({ url: '/api/m/radar/overview', cookie })).json()
+    const finding = findings.find((f: { key: string }) => f.key === 'refused-burst:203.0.113.7')
+    expect(finding).toMatchObject({ severity: 'low', appName: null, ignoredAt: null })
+    const url = `/api/m/radar/findings/${encodeURIComponent(finding.key)}`
+    const ignored = await call({
+      method: 'PUT',
+      url: `${url}/ignored`,
+      body: { ignored: true },
+      cookie,
+      csrf,
+    })
+    expect(ignored.status).toBe(200)
+    const after = ignored.json().findings.find((f: { key: string }) => f.key === finding.key)
+    expect(after.ignoredAt).toEqual(expect.any(String))
+    const back = await call({
+      method: 'PUT',
+      url: `${url}/ignored`,
+      body: { ignored: false },
+      cookie,
+      csrf,
+    })
+    expect(
+      back.json().findings.find((f: { key: string }) => f.key === finding.key).ignoredAt,
+    ).toBeNull()
+
+    expect((await call({ method: 'POST', url: `${url}/explain`, cookie, csrf })).status).toBe(409)
+    const unknown = await call({
+      method: 'PUT',
+      url: '/api/m/radar/findings/port-open:port:1/ignored',
+      body: { ignored: true },
+      cookie,
+      csrf,
+    })
+    expect(unknown.status).toBe(404)
   })
 })
 

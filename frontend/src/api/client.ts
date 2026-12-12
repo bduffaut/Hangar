@@ -80,7 +80,7 @@ export async function api<N extends EndpointName>(
   // to know about this site itself (whether sign-up is open).
   if (isDemo() && name !== 'setupStatus') {
     try {
-      return (await demoCall(name, { params, query })) as CallResult<N>
+      return (await demoCall(name, { params, query, body })) as CallResult<N>
     } catch (e) {
       const { status = 0, code = 'tour', message = errorCopy.unexpected } = e as Partial<ApiError>
       throw new ApiError(status, code, message)

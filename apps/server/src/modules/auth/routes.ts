@@ -1,6 +1,7 @@
 import { contract } from '@hangar/shared'
 import {
   clearSessionCookie,
+  clientAddress,
   type Http,
   OK,
   route,
@@ -47,7 +48,7 @@ export function authRoutes(http: Http) {
     http,
     contract.login,
     async ({ body, request, reply }) => {
-      const result = await login(ctx, body.username, body.password)
+      const result = await login(ctx, body.username, body.password, clientAddress(request))
       setSessionCookie(request, reply, result.token, result.expiresAt)
       return sessionView(ctx, result)
     },

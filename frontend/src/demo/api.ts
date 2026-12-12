@@ -13,6 +13,8 @@ import {
   demoInsight,
   demoInstruments,
   demoModules,
+  demoRadar,
+  demoRadarIgnore,
   demoJobs,
   demoLibraries,
   demoOtherContainers,
@@ -51,7 +53,7 @@ const notFound = () => Object.assign(new Error('Not found'), { status: 404, code
 /** Answers one contract call from the sample hangar. */
 export async function demoCall(
   name: EndpointName,
-  input: { params?: Record<string, unknown>; query?: Record<string, unknown> },
+  input: { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown },
 ): Promise<unknown> {
   startSimulation()
   // A beat of latency, so loading states look the way they do for real.
@@ -209,6 +211,14 @@ export async function demoCall(
       return demoModules()
     case 'instrumentsOverview':
       return demoInstruments((input.query?.range as '1h' | '24h' | '7d') ?? '1h')
+    case 'radarOverview':
+    case 'radarSweep':
+      return demoRadar()
+    case 'radarIgnore':
+      return demoRadarIgnore(
+        String(input.params?.key),
+        Boolean((input.body as { ignored?: boolean })?.ignored),
+      )
     case 'flightStats':
       return demoStats()
     case 'systemInfo':

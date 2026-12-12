@@ -112,7 +112,7 @@ export const isSecureRequest = (request: FastifyRequest) =>
  * The visitor's address. Behind the tunnel every request comes from cloudflared, so rate limits
  * use the address Cloudflare reports; the public entrypoint can only be reached through it.
  */
-function clientAddress(request: FastifyRequest): string {
+export function clientAddress(request: FastifyRequest): string {
   const forwarded = request.headers['cf-connecting-ip']
   return isPublicRequest(request) && typeof forwarded === 'string' ? forwarded : request.ip
 }

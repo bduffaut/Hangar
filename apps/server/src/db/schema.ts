@@ -610,3 +610,59 @@ export const configRevisions = pgTable(
   },
   (t) => [index().on(t.createdAt)],
 )
+
+/**
+ * What Radar found (D82), one row per thing: `key` is `<check>:<subject>`, so finding it again
+ * updates the row. A finding no longer found is resolved; found again, it reopens. `ignoredAt`
+ * marks one someone chose to live with: still listed, never alerted. Rows resolved over 30 days ago
+ * are removed.
+ */
+export const radarFindings = pgTable(
+  'radar_findings',
+  {
+    key: text().primaryKey(),
+    check: text().notNull(),
+    sweep: text().$type<'posture' | 'anomaly' | 'threat'>().notNull(),
+    severity: text().$type<'high' | 'medium' | 'low'>().notNull(),
+    projectId: uuid().references(() => projects.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    detail: text().notNull(),
+    steps: jsonb().$type<string[]>().notNull().default([]),
+    /** What the fix does, when Radar can make it: an id its sweep knows, and the words shown. */
+    fix: jsonb().$type<{ id: string; label: string; effect: string } | null>(),
+    firstSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp({ withTimezone: true }),
+    ignoredAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.resolvedAt), index().on(t.projectId)],
+)
+
+/**
+ * Things worth counting for threat detection (D82), written by the core as they happen: a failed
+ * sign-in, with the address it came from. Kept 7 days; holds no password or session.
+ */
+export const securityEvents = pgTable(
+  'security_events',
+  {
+    id: id(),
+    kind: text().$type<'sign_in_failed'>().notNull(),
+    ip: text().notNull(),
+    /** The username tried, which may not exist. */
+    subject: text().notNull(),
+    at: createdAt(),
+  },
+  (t) => [index().on(t.at), index().on(t.kind, t.at)],
+)
+
+/** Small things a module keeps between runs (D82): when Radar last swept, its sealed API key. */
+export const moduleState = pgTable(
+  'module_state',
+  {
+    module: text().notNull(),
+    key: text().notNull(),
+    value: jsonb().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.module, t.key] })],
+)

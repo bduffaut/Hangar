@@ -26,6 +26,18 @@ export interface ModuleService<T> {
   running(ctx: Ctx): Promise<boolean>
 }
 
+/**
+ * Work a module does on a schedule while it is on, in the worker, like a check every few minutes.
+ * A task that throws is logged and runs again at its next time; one still running is not started
+ * twice.
+ */
+export interface ModuleTask<T> {
+  name: string
+  /** Runs when the minute since the epoch is a multiple of this: 1 is every minute. */
+  everyMinutes: number
+  run(ctx: Ctx, settings: T, now: Date): Promise<void>
+}
+
 /** `hangar <module> <name> …`. Returns the exit code. */
 export interface ModuleCommand<T> {
   name: string
@@ -50,6 +62,7 @@ export interface HangarModule<S extends ModuleSettingsSchema = ModuleSettingsSch
   /** Registers routes; every path must start with /api/m/<id>/. They answer 404 while it is off. */
   routes?(http: Http, module: ModuleHandle<z.output<S>>): void
   services?: ModuleService<z.output<S>>[]
+  tasks?: ModuleTask<z.output<S>>[]
   commands?: ModuleCommand<z.output<S>>[]
   /** Pages the dashboard shows in its navigation while the module is on. */
   pages?: ModulePage[]

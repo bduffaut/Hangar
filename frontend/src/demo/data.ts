@@ -9,6 +9,7 @@ import {
   type InstrumentRange,
   type InstrumentsOverview,
   type ModuleList,
+  type RadarOverview,
   isAppWidgetKind,
   findAddon,
   nextCronRun,
@@ -1363,8 +1364,95 @@ export const demoModules = (): ModuleList => ({
         { name: 'node-exporter', running: true },
       ],
     },
+    {
+      id: 'radar',
+      name: 'Radar',
+      description:
+        'Looks for weak spots (open ports, SSH, weak passwords, old versions), unusual CPU and memory use, and someone guessing passwords, and tells you what to do about each.',
+      enabled: true,
+      pages: [{ path: '/m/radar', title: 'Radar', icon: 'radar' }],
+      services: [],
+    },
   ],
 })
+
+/** Findings the tour can ignore and watch again; kept for the visit. */
+const demoRadarIgnored = new Set<string>()
+
+/** A few findings for the tour's Radar page (D82): one of each kind someone is likely to meet. */
+export function demoRadar(): RadarOverview {
+  const [first, second] = demoProjects()
+  const at = (ms: number) => new Date(now() - ms).toISOString()
+  const findings: RadarOverview['findings'] = [
+    {
+      key: 'database-open:port:5432',
+      check: 'database-open',
+      severity: 'medium',
+      title: 'A database answers on port 5432 on every network',
+      detail:
+        'Anyone on your network can try to sign in to this database. Apps reach it inside Hangar, so it does not need a port of its own.',
+      steps: ['Open the app that publishes port 5432.', 'Under Ports, remove 5432 and redeploy.'],
+      projectId: second?.id ?? null,
+      appName: second?.name ?? null,
+      fix: null,
+      firstSeenAt: at(3 * DAY),
+      lastSeenAt: at(10 * 60_000),
+      ignoredAt: null,
+    },
+    {
+      key: `outdated-image:${first?.id ?? 'app'}`,
+      check: 'outdated-image',
+      severity: 'low',
+      title: `A newer version of ${first?.name ?? 'an app'} is out`,
+      detail:
+        'Newer versions often fix security problems. Updating deploys the new version the usual way.',
+      steps: [],
+      projectId: first?.id ?? null,
+      appName: first?.name ?? null,
+      fix: {
+        label: 'Update now',
+        effect: 'Deploys the newest version. You can roll back from Deployments.',
+      },
+      firstSeenAt: at(DAY),
+      lastSeenAt: at(10 * 60_000),
+      ignoredAt: null,
+    },
+    {
+      key: 'ssh-password:sshd',
+      check: 'ssh-password',
+      severity: 'low',
+      title: 'SSH accepts passwords',
+      detail:
+        'Keys are much harder to guess than passwords. This only matters if SSH can be reached from outside.',
+      steps: [
+        'Make sure your own SSH key works first.',
+        'Set PasswordAuthentication no in /etc/ssh/sshd_config.',
+        'Restart SSH with sudo systemctl restart ssh.',
+      ],
+      projectId: null,
+      appName: null,
+      fix: null,
+      firstSeenAt: at(5 * DAY),
+      lastSeenAt: at(10 * 60_000),
+      ignoredAt: null,
+    },
+  ]
+  for (const f of findings) if (demoRadarIgnored.has(f.key)) f.ignoredAt = at(60_000)
+  const looked = at(10 * 60_000)
+  return {
+    findings: [...findings.filter((f) => !f.ignoredAt), ...findings.filter((f) => f.ignoredAt)],
+    sweeps: { posture: looked, anomaly: at(2 * 60_000), threat: at(2 * 60_000) },
+    gaps: [],
+    explainer: false,
+    explainerSetup: { provider: 'off', keySet: false },
+  }
+}
+
+export function demoRadarIgnore(key: string, ignored: boolean): RadarOverview {
+  if (ignored) demoRadarIgnored.add(key)
+  else demoRadarIgnored.delete(key)
+  return demoRadar()
+}
 
 /** A week of believable readings for the tour's Instruments page (D81). */
 export function demoInstruments(range: InstrumentRange): InstrumentsOverview {

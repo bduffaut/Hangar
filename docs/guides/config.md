@@ -119,6 +119,43 @@ It runs Prometheus and node-exporter in containers of their own, on a network on
 reach, with nothing opened to your network or the internet. They use about 600 MB of memory
 between them at most. The readings on the home page don't need it.
 
+### Radar
+
+Radar looks for weak spots and tells you what to do about each one. It is on unless you turn it
+off, because it only reads and runs nothing of its own. Its page lists what it found, most serious
+first; members see what it found in their own apps.
+
+- **Every 30 minutes:** ports that answer on every network (a database or Docker's control port is
+  the serious kind), SSH that lets root or anyone sign in with a password, weak passwords in apps'
+  env vars, apps with a newer version out, and apps with data that nothing backs up.
+- **Every 5 minutes, once Instruments is on:** CPU or memory far above what is usual for the
+  computer or an app, and memory that keeps climbing.
+- **Every 5 minutes:** someone guessing passwords at the Control Tower or an app, probing for weak
+  spots, or being refused many times.
+
+```yaml
+modules:
+  radar:
+    enabled: true
+    alerts: high # high, medium, low or off: the least serious finding that sends an alert
+    ssh: true # read SSH's settings on this computer
+    explainer: # optional, off by default
+      provider: ollama # ollama, anthropic, openai or off
+      model: llama3.1 # the model's name at that provider, which you choose
+      url: http://192.168.1.20:11434 # for Ollama, or an OpenAI-compatible server
+```
+
+**Explain** asks the model you choose to explain one finding in plain words. Only the finding's
+title, detail and steps are sent, never logs or env vars. For Anthropic or OpenAI, save an API key
+on the Radar page; it is kept encrypted like any other secret.
+
+To see the refused requests, the proxy keeps a small log on this computer of requests it answered
+with an error: the time, the address, the site, the page and the status, nothing more. Radar empties
+it once it passes 5 MB.
+
+`sudo hangar radar sweep` looks now and lists the findings. It exits with 1 while anything serious
+is open, so you can use it in a script.
+
 ## HTTPS with Let's Encrypt
 
 For a server the internet can reach directly, like a VPS, `proxy.https.mode: acme` gives each

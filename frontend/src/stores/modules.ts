@@ -4,7 +4,10 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 /** The dashboard's view for each module page, by the path the module gives for it. */
-export const MODULE_ROUTES: Record<string, string> = { '/m/instruments': 'instruments' }
+export const MODULE_ROUTES: Record<string, string> = {
+  '/m/instruments': 'instruments',
+  '/m/radar': 'radar',
+}
 
 /**
  * The server's modules (D77): which are on, and the pages they add to the navigation. Members see

@@ -285,3 +285,49 @@ export function parseDf(output: string): { usedBytes: number; totalBytes: number
   if (!Number.isFinite(total) || !Number.isFinite(used) || total <= 0) return null
   return { usedBytes: used * 1024, totalBytes: total * 1024 }
 }
+
+/**
+ * What the computer listens on (D82): the kernel's socket tables, read through a probe with /proc
+ * mounted read-only. The probe has no network of its own, so pid 1's tables are the computer's.
+ * Null when they can't be read (not Linux, or the probe failed).
+ */
+export async function readListeningTables(ctx: Ctx): Promise<{ tcp: string; tcp6: string } | null> {
+  const read = async (file: string) => {
+    const { exitCode, output } = await ctx.docker.runProbe({
+      image: await image(ctx),
+      cmd: ['cat', `/host/proc/1/net/${file}`],
+      binds: ['/proc:/host/proc:ro'],
+    })
+    return exitCode === 0 ? output : null
+  }
+  try {
+    const tcp = await read('tcp')
+    if (tcp === null) return null
+    return { tcp, tcp6: (await read('tcp6')) ?? '' }
+  } catch {
+    return null
+  }
+}
+
+/** The SSH server's settings files, each after a marker line (D82). Null when there are none. */
+const PRINT_SSH = `
+for f in /host/etc/ssh/sshd_config /host/etc/ssh/sshd_config.d/*.conf; do
+  [ -f "$f" ] || continue
+  printf '#@hangar-file %s\\n' "\${f#/host}"
+  cat "$f"
+  printf '\\n'
+done
+`
+
+export async function readSshConfigFiles(ctx: Ctx): Promise<string | null> {
+  try {
+    const { exitCode, output } = await ctx.docker.runProbe({
+      image: await image(ctx),
+      cmd: ['sh', '-c', PRINT_SSH],
+      binds: ['/etc/ssh:/host/etc/ssh:ro'],
+    })
+    return exitCode === 0 && output.trim() ? output : null
+  } catch {
+    return null
+  }
+}

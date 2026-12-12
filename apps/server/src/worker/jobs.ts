@@ -26,6 +26,7 @@ import { executeRun, pruneRuns, recoverRuns, startDueJobs } from './runs.ts'
 import { executeBackupRun, startDueBackup } from '../modules/backups/service.ts'
 import { configSync } from '../core/config/sync.ts'
 import { moduleRegistry } from '../core/modules/index.ts'
+import { pruneSecurityEvents } from '../core/security/events.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
 const RUN_CONCURRENCY = 3
@@ -127,6 +128,7 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
     await collectGarbage(ctx)
     await pruneRuns(ctx)
     await pruneAlerts(ctx.db)
+    await pruneSecurityEvents(ctx.db)
   })
   await ctx.queue.work('reconcile', () => reconcile(ctx))
   await ctx.queue.work('poll', () => pollProjects(ctx))
@@ -153,6 +155,8 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   await ctx.events.subscribe('run_cancel', ({ runId }) => runs.get(runId)?.abort('cancel'))
   await ctx.queue.work('run', ({ runId }) => executeRun(ctx, runId, runs), RUN_CONCURRENCY)
   await ctx.queue.work('cron', async () => {
+    // Module tasks (D77) run on their own; a slow check never holds up jobs or backups.
+    void moduleRegistry(ctx).runTasks()
     await startDueJobs(ctx)
     await sendHeldAlerts(ctx)
     await startDueBackup(ctx).catch((error: unknown) =>
