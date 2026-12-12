@@ -21,7 +21,7 @@ Each one is easy to find again here if you want it changed.
    file would make it unreadable, leak-prone, and constantly rewritten by things nobody edits.
 2. **Env vars in `hangar.yml` are sealed, never plain.** A value someone types into the file
    (`DATABASE_URL: postgres://…`) is encrypted with the instance key on the next apply and written
-   back as `!sealed v1:…`, so the file is safe to keep in git or a backup. The dashboard and the
+   back as `sealed:v1.…` (a plain string prefix, so any YAML tool can read the file), so the file is safe to keep in git or a backup. The dashboard and the
    CLI write sealed values directly.
 3. **Every dashboard and CLI change goes through the file.** The dashboard's routes keep their
    services, but any change to desired state ends by re-writing `hangar.yml` from Postgres in the
@@ -140,7 +140,7 @@ apps:
     source: { repo: https://github.com/ben/blog, branch: main }
     domains: [blog.example.com]
     env:
-      API_KEY: !sealed v1:Zm9v…
+      API_KEY: sealed:v1.Zm9v…
     advanced: # all optional; leaving them out gives the defaults
       memory: 512
       healthCheck: { path: /healthz }
