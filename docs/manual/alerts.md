@@ -11,7 +11,7 @@ Control Tower, and can also go to your phone, a chat or email.
 | **A scheduled job failed**            | A job ended with an error.                      |
 | **An app went down** / **is back up** | A running app stopped answering, or came back.  |
 | **The disk is nearly full**           | The server's disk is close to full.             |
-| **The computer is running hot**       | The processor's temperature stays high.         |
+| **The computer is running hot**       | 90 °C or hotter for 10 minutes without a break. |
 | **A backup did not finish**           | The nightly backup failed.                      |
 | **hangar.yml could not be applied**   | The file has a mistake; the last good one runs. |
 | **Radar found something**             | A finding at or above the level you chose.      |

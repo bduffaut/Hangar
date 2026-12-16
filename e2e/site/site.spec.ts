@@ -162,7 +162,8 @@ test('widgets that cannot load keep their spots on the home screen', async ({ pa
   await page.route(/\/assets\/[A-Za-z]+Widget-[^/]+\.js$/, (route) => route.abort())
   await page.goto('/tour')
   const skip = page.getByRole('button', { name: 'Skip tour' })
-  if (await skip.isVisible().catch(() => false)) await skip.click()
+  // The page reloads itself once here, which can take the button away before the click lands.
+  if (await skip.isVisible().catch(() => false)) await skip.click({ timeout: 2000 }).catch(() => {})
 
   // Each one says so inside its own frame, under its own title, and offers a fresh page.
   const failed = page.locator('.hg-widget').filter({ has: page.locator('[data-widget-error]') })

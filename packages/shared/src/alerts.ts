@@ -33,8 +33,10 @@ export type AlertChannelKind = (typeof ALERT_CHANNEL_KINDS)[number]
 export const MAX_ALERT_CHANNELS = 5
 /** Disk use, in percent, above which admins hear about it. */
 export const DISK_ALERT_PERCENT = 90
-/** The hottest sensor, in °C, above which admins hear about it. */
-export const TEMPERATURE_ALERT_CELSIUS = 85
+/** The hottest sensor, in °C, at or above which the computer counts as running hot. */
+export const TEMPERATURE_ALERT_CELSIUS = 90
+/** How many minutes it must stay that hot before admins hear about it (D89). */
+export const TEMPERATURE_ALERT_MINUTES = 10
 /** How many minutes an app must be down before its owner hears about it. */
 export const APP_DOWN_MINUTES = 3
 
