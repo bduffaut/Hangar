@@ -1214,6 +1214,14 @@ export const settingsCopy = {
 } as const
 
 /** Settings → Configuration: hangar.yml in the browser. */
+export const newProjectCopy = {
+  envNotSaved: 'The project was created, but its variables were not saved. Add them here.',
+} as const
+
+export const unsavedCopy = {
+  env: 'You have changes to the variables that are not saved. Leave anyway?',
+} as const
+
 export const configEditorCopy = {
   intro:
     'Everything on this page and the rest of Settings is also written here, in one file. Edit it, look at what would change, then apply it. Anything you change elsewhere in Hangar shows up here within a second.',

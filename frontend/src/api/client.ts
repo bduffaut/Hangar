@@ -109,7 +109,11 @@ export async function api<N extends EndpointName>(
     throw new ApiError(0, 'network', errorCopy.network)
   }
 
-  const payload: unknown = await response.json().catch(() => null)
+  let readable = true
+  const payload: unknown = await response.json().catch(() => {
+    readable = false
+    return null
+  })
   if (!response.ok) {
     const error = (payload as { error?: { code: string; message: string; hint?: string } } | null)
       ?.error
@@ -127,6 +131,8 @@ export async function api<N extends EndpointName>(
       error?.hint,
     )
   }
+  // Cut off on the way: not an answer, whatever its status says.
+  if (!readable) throw new ApiError(0, 'network', errorCopy.network)
   return payload as CallResult<N>
 }
 

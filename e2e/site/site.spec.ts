@@ -206,3 +206,29 @@ test('the Guide in the dashboard is the manual, with a search across it', async 
   await expect(search).toHaveValue('')
   await page.screenshot({ path: 'test-results/tour-guide.png', fullPage: true })
 })
+
+test('the configuration editor asks before an edit is lost, and lets the keyboard out', async ({
+  page,
+}) => {
+  await page.goto('/tour/settings/config')
+  const skip = page.getByRole('button', { name: 'Skip tour' })
+  if (await skip.isVisible().catch(() => false)) await skip.click({ timeout: 2000 }).catch(() => {})
+  const editor = page.locator('#config-text')
+  await editor.click()
+  await editor.press('End')
+  await page.keyboard.type('# mine')
+
+  const asked: string[] = []
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.message())
+    void dialog.dismiss()
+  })
+  await page.locator('a[href$="/settings/system"]').first().click()
+  expect(asked.length).toBe(1)
+  await expect(editor).toHaveValue(/# mine/)
+
+  await editor.focus()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Tab')
+  await expect(editor).not.toBeFocused()
+})

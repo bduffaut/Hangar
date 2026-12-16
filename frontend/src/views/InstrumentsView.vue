@@ -31,7 +31,11 @@ let timer: ReturnType<typeof setInterval> | null = null
 
 async function load() {
   try {
-    data.value = await api('instrumentsOverview', { query: { range: range.value } })
+    const asked = range.value
+    const answer = await api('instrumentsOverview', { query: { range: asked } })
+    // A slow answer for another range must not replace the one chosen since.
+    if (asked !== range.value) return
+    data.value = answer
     error.value = null
   } catch (e) {
     error.value = messageOf(e)

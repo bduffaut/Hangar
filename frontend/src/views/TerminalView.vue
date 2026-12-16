@@ -153,7 +153,9 @@ function press(bytes: string) {
 async function paste() {
   try {
     const text = await navigator.clipboard.readText()
-    if (text) press(text)
+    // The terminal's own paste lets the shell hold several lines instead of running them at once.
+    if (text) term.value?.paste(text)
+    term.value?.focus()
   } catch {
     notice.value = 'This browser did not allow reading the clipboard. Paste with your keyboard.'
   }
@@ -179,7 +181,8 @@ onMounted(async () => {
   }
 })
 
-watch(name, () => {
+watch([id, name], async ([newId], [oldId]) => {
+  if (newId !== oldId) await loadComputer()
   term.value?.reset()
   attempt = 0
   connect()

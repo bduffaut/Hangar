@@ -1,7 +1,7 @@
 import { type LocalCatalogProblem, type Session, setLocalCatalog } from '@hangar/shared'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { api, onUnauthorized, setCsrfToken } from '../api/client.ts'
+import { api, ApiError, onUnauthorized, setCsrfToken } from '../api/client.ts'
 import { demoSession } from '../demo/data.ts'
 import { IS_SITE } from '../demo/mode.ts'
 
@@ -57,8 +57,19 @@ export const useSessionStore = defineStore('session', () => {
       unreachable.value = true
       return
     }
+    if (!needsSetup.value) {
+      try {
+        apply(await api('me'))
+      } catch (e) {
+        // Only a 401 means signed out; anything else is Hangar not answering for a moment.
+        if (!(e instanceof ApiError && e.status === 401)) {
+          unreachable.value = true
+          return
+        }
+        apply(null)
+      }
+    }
     unreachable.value = false
-    if (!needsSetup.value) apply(await api('me').catch(() => null))
     await loadLocalCatalog()
     loaded.value = true
   }

@@ -6,6 +6,7 @@ import ComputerHealth from '../components/cluster/ComputerHealth.vue'
 import ComputerTerminal from '../components/cluster/ComputerTerminal.vue'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
+import { useClipboard } from '../composables/useClipboard.ts'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { relativeTime } from '../lib/format.ts'
 import { useModulesStore } from '../stores/modules.ts'
@@ -98,10 +99,8 @@ async function add() {
     busy.value = null
   }
 }
-async function copy() {
-  await navigator.clipboard.writeText(command.value!)
-  notify.success('Copied.')
-}
+const toClipboard = useClipboard()
+const copy = () => toClipboard(command.value!)
 
 const awayDays = ref('7')
 const change = (c: ComputerView, body: Parameters<typeof api<'updateComputer'>>[1]['body']) =>

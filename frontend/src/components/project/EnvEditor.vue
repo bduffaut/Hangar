@@ -1,6 +1,13 @@
 <script setup lang="ts">
-import { emptyCopy, ENV_KEY_PATTERN, type ProjectView, toastCopy } from '@hangar/shared'
+import {
+  emptyCopy,
+  ENV_KEY_PATTERN,
+  type ProjectView,
+  toastCopy,
+  unsavedCopy,
+} from '@hangar/shared'
 import { computed, onMounted, ref } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { api, messageOf } from '../../api/client.ts'
 import { BaseButton, BaseInput, BaseMessage, BaseSkeleton, useNotify } from '../../ui/index.ts'
 import EmptyState from '../EmptyState.vue'
@@ -48,6 +55,13 @@ async function reveal(key: string) {
   }
 }
 
+/** The rows as they were when editing began, to tell whether anything would be lost. */
+let before = ''
+const mayLeave = () =>
+  !editing.value || JSON.stringify(rows.value) === before || window.confirm(unsavedCopy.env)
+onBeforeRouteLeave(mayLeave)
+onBeforeRouteUpdate(mayLeave)
+
 async function startEditing() {
   busy.value = true
   try {
@@ -57,6 +71,7 @@ async function startEditing() {
     rows.value = values.length
       ? values.map(({ key, value }) => ({ key, value }))
       : [{ key: '', value: '' }]
+    before = JSON.stringify(rows.value)
     editing.value = true
   } catch (e) {
     notify.error(messageOf(e))

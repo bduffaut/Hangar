@@ -9,7 +9,7 @@ import {
   type ConfigRevisionView,
 } from '@hangar/shared'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { api, ApiError, messageOf } from '../../api/client.ts'
 import { relativeTime, absoluteTime } from '../../lib/format.ts'
 import { BaseButton, BaseMessage, BaseSkeleton, useNotify } from '../../ui/index.ts'
@@ -150,7 +150,15 @@ function syncScroll() {
 }
 
 /** Tab indents (two spaces) instead of leaving the editor; Esc then Tab leaves as usual. */
+let leavingByKey = false
 function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    leavingByKey = true
+    return
+  }
+  const leaving = leavingByKey
+  leavingByKey = false
+  if (leaving) return
   if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey)
     return
   const el = event.target as HTMLTextAreaElement
@@ -161,7 +169,10 @@ function onKey(event: KeyboardEvent) {
 }
 
 // An unsaved edit is not lost to a stray click.
-onBeforeRouteLeave(() => !edited.value || window.confirm(copy.leaveWarning))
+const mayLeave = () => !edited.value || window.confirm(copy.leaveWarning)
+onBeforeRouteLeave(mayLeave)
+// Another Settings section is the same route with another name in it.
+onBeforeRouteUpdate(mayLeave)
 const beforeUnload = (event: BeforeUnloadEvent) => {
   if (edited.value) event.preventDefault()
 }

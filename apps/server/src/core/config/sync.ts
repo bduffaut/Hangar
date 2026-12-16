@@ -396,11 +396,11 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
           problems: [{ path: '', line: null, message: `Hangar cannot write ${store.file}.` }],
         }
       }
-      const problems = this.validate(text)
-      if (problems.length) return { conflict: false, ok: false, problems }
       return locked(async () => {
         const now = await store.read()
         if ((now?.hash ?? null) !== hash) return { conflict: true as const }
+        const problems = this.validate(text)
+        if (problems.length) return { conflict: false as const, ok: false as const, problems }
         await store.write(text)
         return { conflict: false as const, ...(await applyFile('editor', false)) }
       })

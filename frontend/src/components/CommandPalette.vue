@@ -105,8 +105,14 @@ const grouped = computed(() => {
 })
 
 watch(query, () => (highlight.value = 0))
+let openedFrom: HTMLElement | null = null
 watch(visible, async (open) => {
-  if (!open) return
+  if (!open) {
+    await nextTick()
+    if (openedFrom?.isConnected) openedFrom.focus()
+    return
+  }
+  openedFrom = document.activeElement as HTMLElement | null
   query.value = ''
   highlight.value = 0
   void loadGuide()
@@ -135,7 +141,9 @@ async function move(step: number) {
 }
 
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'ArrowDown') move(1)
+  // Tab walks the results too, so the keyboard never lands on the page behind.
+  if (event.key === 'Tab') move(event.shiftKey ? -1 : 1)
+  else if (event.key === 'ArrowDown') move(1)
   else if (event.key === 'ArrowUp') move(-1)
   else if (event.key === 'Escape') visible.value = false
   else if (event.key === 'Enter') {

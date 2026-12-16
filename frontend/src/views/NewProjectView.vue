@@ -6,6 +6,7 @@ import {
   MEMORY_LIMIT_MIN_MB,
   flightPlanCopy,
   navCopy,
+  newProjectCopy,
   parseDotenv,
   parseWholeNumber,
   type SettingsView,
@@ -28,11 +29,13 @@ import {
   BaseSelect,
   BaseSwitch,
   BaseTextarea,
+  useNotify,
   type SelectOption,
 } from '../ui/index.ts'
 
 useDocumentTitle(navCopy.newProject)
 const router = useRouter()
+const notify = useNotify()
 const route = useRoute()
 const projects = useProjectsStore()
 
@@ -202,7 +205,17 @@ async function create() {
     projects.upsert(project)
     let deploymentId = project.latest?.id ?? null
     if (envCount.value > 0) {
-      await api('replaceEnv', { params: { id: project.id }, body: { vars: env.value.vars } })
+      try {
+        await api('replaceEnv', { params: { id: project.id }, body: { vars: env.value.vars } })
+      } catch (e) {
+        // The project exists now, so trying the form again would only say its name is taken.
+        notify.error(newProjectCopy.envNotSaved, messageOf(e))
+        await router.push({
+          name: 'project',
+          params: { name: project.name, tab: 'environment' },
+        })
+        return
+      }
       if (deployNow.value) {
         deploymentId = (await api('deployProject', { params: { id: project.id } })).id
       }
