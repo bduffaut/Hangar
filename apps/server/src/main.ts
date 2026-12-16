@@ -2,6 +2,7 @@ import { buildApp } from './app.ts'
 import { ConfigError, loadConfig } from './config.ts'
 import { createContext } from './context.ts'
 import { runMigrations } from './db/migrate.ts'
+import { waitForDatabase } from './db/wait.ts'
 import { createLogger } from './logger.ts'
 import { seedSettings } from './modules/settings/service.ts'
 import { startWorker } from './worker/jobs.ts'
@@ -11,6 +12,7 @@ async function main() {
   const log = createLogger(config)
   const { ctx, close } = createContext(config, log)
 
+  await waitForDatabase(ctx.db.$client, log)
   await runMigrations(ctx.db.$client, config.migrationsDir)
   log.info('Database is up to date')
   await seedSettings(ctx)
