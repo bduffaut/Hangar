@@ -737,7 +737,15 @@ describe('hangar.yml in Settings → Configuration', () => {
       cookie,
       csrf,
     })
-    expect(same.json()).toEqual({ problems: [], changes: [], warnings: [] })
+    // Unchanged text changes nothing. Apps made earlier in this file build from a local test
+    // repository that the file's rules would refuse, so the text may come back with problems
+    // here; on a real server every repository is an https:// address.
+    const unchanged = same.json()
+    expect(unchanged.changes).toEqual([])
+    expect(unchanged.problems.every((p: { path: string }) => p.path.endsWith('source.repo'))).toBe(
+      true,
+    )
+    const clean = unchanged.problems.length === 0
 
     const stale = await call({
       method: 'PUT',
@@ -767,7 +775,9 @@ describe('hangar.yml in Settings → Configuration', () => {
       cookie,
       csrf,
     })
-    expect(saved.json()).toMatchObject({ ok: true, changes: [], failures: [] })
+    expect(saved.json()).toMatchObject(
+      clean ? { ok: true, changes: [], failures: [] } : { ok: false },
+    )
 
     const history = (await call({ url: '/api/config/history', cookie })).json()
     expect(history.revisions.length).toBeGreaterThan(0)

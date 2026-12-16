@@ -78,6 +78,7 @@ const state = computed(() => {
   bottom: var(--hg-space-5);
   z-index: 40;
   translate: -50% 0;
+  width: max-content;
   max-width: calc(100vw - 2 * var(--hg-space-4));
   display: flex;
   align-items: center;
@@ -94,6 +95,13 @@ const state = computed(() => {
 @media (max-width: 44rem) {
   .hg-banner {
     bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    left: var(--hg-space-3);
+    right: var(--hg-space-3);
+    translate: none;
+    width: auto;
+    max-width: none;
+    justify-content: center;
+    border-radius: var(--hg-radius-lg);
   }
 }
 .hg-banner.is-warn {
