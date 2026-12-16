@@ -123,7 +123,7 @@ The last 20 versions of the file are kept beside it in `history/`.
 ## Modules
 
 Modules add a part of Hangar that not everyone needs. Each one has a section under `modules:` with
-`enabled` and its own settings, and can be turned on in **Settings → Modules** or with
+`enabled` and its own settings, and can be turned on in **Settings → System**, under **Modules**, or with
 `hangar modules enable <id>`. Turning one off stops its services but keeps its data.
 
 ### Instruments

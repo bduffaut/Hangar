@@ -185,3 +185,23 @@ test('widgets that cannot load keep their spots on the home screen', async ({ pa
     }
   }
 })
+
+test('the Guide in the dashboard is the manual, with a search across it', async ({ page }) => {
+  await page.goto('/tour/guide')
+  await expect(page.getByRole('heading', { name: 'The Hangar manual', level: 1 })).toBeVisible()
+  // A link between chapters stays in the Guide.
+  await page
+    .locator('.hg-docs-body')
+    .getByRole('link', { name: 'Jobs', exact: true })
+    .press('Enter')
+  await expect(page).toHaveURL(/\/tour\/guide\/jobs$/)
+  await expect(page.getByRole('heading', { name: 'Jobs', level: 1 })).toBeVisible()
+
+  const search = page.getByRole('searchbox', { name: 'Search the guide' })
+  await search.fill('restic password')
+  await expect(page.getByRole('status').filter({ hasText: 'found' })).toBeVisible()
+  await page.locator('.hg-guide-hit').first().press('Enter')
+  await expect(page).toHaveURL(/\/tour\/guide\/[a-z-]+#[a-z-]+$/)
+  await expect(search).toHaveValue('')
+  await page.screenshot({ path: 'test-results/tour-guide.png', fullPage: true })
+})

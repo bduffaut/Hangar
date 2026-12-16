@@ -44,6 +44,9 @@ A few house rules, which keep the codebase easy to work in:
   instructions someone must follow carefully.
 - **Database changes** go in `apps/server/src/db/schema.ts`, then
   `pnpm db:generate --name <change>`.
+- **Keep the Guide current.** The dashboard's Guide is `docs/manual/*.md`. A change to what a
+  user can do updates its chapter in the same pull request; `frontend/src/lib/guides.test.ts`
+  fails when a new tab, panel, page, Settings section or module has no section there.
 - **Decisions** that change how things work get a row in the Decisions table of
   `docs/ARCHITECTURE.md`.
 - **New apps for the catalog** follow [docs/TEMPLATES.md](docs/TEMPLATES.md): how to write a

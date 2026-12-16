@@ -8,6 +8,12 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Added
 
+- **The Guide is the whole manual (D88).** The Guide tab now explains everything Hangar does, step
+  by step, in 15 chapters: installing and updating apps, publishing your own code, an app's page
+  and settings, jobs, previews, copies and teams, people, alerts, backups and moving apps,
+  Instruments, Radar and Grafana, server settings, the command line and `hangar.yml`, and your
+  account. The setup and app guides follow in the same list, and a search box finds any section
+  across all of it.
 - **Your whole server in one file (D76).** `/opt/hangar/config/hangar.yml` lists every app and how
   it runs, your domains, the HTTPS mode, and which modules are on. The dashboard and the file stay
   in step: a change in one shows up in the other within a minute. Env vars typed into the file are
@@ -18,7 +24,7 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   `logs`, `exec`, `history`, `config show|edit|validate|plan|apply|history` and `modules` do the
   rest, with SSH as the sign-in.
 - **Modules (D77).** Optional parts of Hangar with their own settings, pages, services and
-  commands, turned on in **Settings → Modules**, in `hangar.yml`, or with `hangar modules enable`.
+  commands, turned on in **Settings → System**, in `hangar.yml`, or with `hangar modules enable`.
 - **Instruments (D81).** A module that keeps history: the computer's CPU, memory, disk and
   temperature, and each app's own CPU and memory, over an hour, a day or a week, on a new
   Instruments page. Off until you turn it on.

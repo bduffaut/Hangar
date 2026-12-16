@@ -14,12 +14,14 @@ survives. One private Hangar per person, reachable only over Tailscale (D40).
   checks, and the first tasks.
 - **Earlier phases:** [docs/ROADMAP.md](docs/ROADMAP.md) covers the app-platform phases 1 to 6
   (apps with storage, the catalog, smart home, students, monitoring, bring your own setup).
-- **Why things are the way they are:** the Decisions table (D1 … D87) in
+- **Why things are the way they are:** the Decisions table (D1 … D88) in
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Code comments cite these numbers. A change to how
   something works gets a new row.
 - **How the code fits together, in plain language:** [docs/GUIDE.md](docs/GUIDE.md).
 - **What changed:** [CHANGELOG.md](CHANGELOG.md); unreleased work is under `[Unreleased]`.
 - **User-facing guides** (also the public site's /docs): `docs/guides/*.md`.
+- **The manual** (the dashboard's Guide tab, D88): `docs/manual/*.md`, one chapter per area of the
+  dashboard, with how-to steps for each thing a user can do.
 
 ## Layout
 
@@ -52,6 +54,11 @@ survives. One private Hangar per person, reachable only over Tailscale (D40).
   option to run an app privileged or mount the Docker socket; keep it that way.
 - Keep the runner lean: reuse the existing pipeline (image apps are "pull and tag" in place of
   "build"), cache expensive Docker calls, and prefer one container per app until stacks need more.
+- **Keep the Guide current.** A change to what a user can do (a new tab, panel, page, setting,
+  module, command or `hangar.yml` key, or new steps for an old one) updates its chapter in
+  `docs/manual/` in the same pull request. A new chapter goes in `MANUAL_ORDER` in
+  `frontend/src/lib/guides.ts`; a new tab, panel, page, Settings section or module gets its place
+  mapped in `frontend/src/lib/guides.test.ts`, which fails until it has one (D88).
 - Commits and pull requests carry no AI attribution lines.
 
 ## Commands
