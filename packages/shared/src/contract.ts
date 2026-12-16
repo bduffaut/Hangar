@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import * as b from './backups.ts'
 import * as cat from './catalog-schema.ts'
+import * as clu from './cluster.ts'
 import * as rad from './radar.ts'
 import * as ins from './instruments.ts'
 import * as m from './mail.ts'
@@ -906,6 +907,75 @@ export const contract = {
     access: 'admin',
     body: rad.radarExplainerKeyBody,
     response: s.ok,
+  }),
+  clusterOverview: endpoint({
+    method: 'GET',
+    path: '/api/m/cluster/overview',
+    access: 'admin',
+    response: clu.clusterOverview,
+  }),
+  addComputer: endpoint({
+    method: 'POST',
+    path: '/api/m/cluster/computers',
+    access: 'admin',
+    body: clu.computerCreate,
+    response: clu.computerCreated,
+  }),
+  updateComputer: endpoint({
+    method: 'PATCH',
+    path: '/api/m/cluster/computers/:id',
+    access: 'admin',
+    params: clu.clusterIdParams,
+    body: clu.computerUpdate,
+    response: clu.clusterOverview,
+  }),
+  removeComputer: endpoint({
+    method: 'DELETE',
+    path: '/api/m/cluster/computers/:id',
+    access: 'admin',
+    params: clu.clusterIdParams,
+    response: clu.clusterOverview,
+  }),
+  queueJob: endpoint({
+    method: 'POST',
+    path: '/api/m/cluster/jobs',
+    access: 'admin',
+    body: clu.queueJobCreate,
+    response: clu.clusterOverview,
+  }),
+  cancelQueueJob: endpoint({
+    method: 'POST',
+    path: '/api/m/cluster/jobs/:id/cancel',
+    access: 'admin',
+    params: clu.clusterIdParams,
+    response: clu.clusterOverview,
+  }),
+  retryQueueJob: endpoint({
+    method: 'POST',
+    path: '/api/m/cluster/jobs/:id/retry',
+    access: 'admin',
+    params: clu.clusterIdParams,
+    response: clu.clusterOverview,
+  }),
+  removeQueueJob: endpoint({
+    method: 'DELETE',
+    path: '/api/m/cluster/jobs/:id',
+    access: 'admin',
+    params: clu.clusterIdParams,
+    response: clu.clusterOverview,
+  }),
+  agentReport: endpoint({
+    method: 'POST',
+    path: '/api/m/cluster/agent/report',
+    access: 'public',
+    body: clu.agentReport,
+    response: clu.agentReply,
+  }),
+  agentJoin: endpoint({
+    method: 'GET',
+    path: '/api/m/cluster/agent/join',
+    access: 'public',
+    response: clu.agentJoin,
   }),
   setModuleEnabled: endpoint({
     method: 'PUT',

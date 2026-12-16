@@ -239,6 +239,13 @@
       "when": 1797048300864,
       "tag": "0033_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797449491971,
+      "tag": "0034_cluster",
+      "breakpoints": true
     }
   ]
 }
