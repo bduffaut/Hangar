@@ -31,6 +31,9 @@ if ! grep -qs '^agent-token:' "$CONFIG"; then
   install -d -m 0755 /etc/rancher/k3s
   touch "$CONFIG" && chmod 600 "$CONFIG"
   printf 'agent-token: "%s"\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" >>"$CONFIG"
+  # Until now this was a link to the server's own key; only the link goes.
+  AGENT_KEY=/var/lib/rancher/k3s/server/agent-token
+  if [ -L "$AGENT_KEY" ]; then rm "$AGENT_KEY"; fi
   systemctl restart k3s
 fi
 
