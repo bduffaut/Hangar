@@ -53,6 +53,54 @@ export class DemoActionError extends Error {
 const notFound = () => Object.assign(new Error('Not found'), { status: 404, code: 'not_found' })
 
 /** Answers one contract call from the sample hangar. */
+const demoConfigFile = {
+  available: true,
+  path: '/opt/hangar/config/hangar.yml',
+  hash: 'demo',
+  pending: false,
+  text: `version: 1
+proxy:
+  https:
+    mode: tailscale
+modules:
+  instruments:
+    enabled: true
+    retention: 15d
+apps:
+  blog:
+    owner: demo
+    source: { repo: https://github.com/hangar-demo/blog, branch: main }
+    advanced:
+      memory: 512
+  photos:
+    catalog: immich
+    state: running
+`,
+}
+
+function demoConfigHistory() {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+  return {
+    revisions: [
+      {
+        id: 'r3',
+        at: ago(12),
+        source: 'dashboard',
+        changes: ['blog: memory 256 MB → 512 MB'],
+        problems: [],
+      },
+      {
+        id: 'r2',
+        at: ago(60 * 26),
+        source: 'editor',
+        changes: ['modules.instruments: turned on'],
+        problems: [],
+      },
+      { id: 'r1', at: ago(60 * 24 * 6), source: 'export', changes: [], problems: [] },
+    ],
+  }
+}
+
 export async function demoCall(
   name: EndpointName,
   input: { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown },
@@ -215,6 +263,12 @@ export async function demoCall(
       return demoInsight(id)
     case 'listModules':
       return demoModules()
+    case 'getConfigFile':
+      return demoConfigFile
+    case 'checkConfig':
+      return { problems: [], changes: [], warnings: [] }
+    case 'configHistory':
+      return demoConfigHistory()
     case 'instrumentsOverview':
       return demoInstruments((input.query?.range as '1h' | '24h' | '7d') ?? '1h')
     case 'clusterOverview':

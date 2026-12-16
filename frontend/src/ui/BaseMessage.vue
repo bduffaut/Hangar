@@ -11,11 +11,28 @@ defineProps<{ tone?: 'info' | 'success' | 'warn' | 'error' }>()
     class="hg-message"
     :class="`is-${tone ?? 'info'}`"
   >
-    <slot />
+    <span v-if="$slots.action" class="hg-message-row">
+      <span class="hg-message-body"><slot /></span>
+      <span class="hg-message-action"><slot name="action" /></span>
+    </span>
+    <slot v-else />
   </Message>
 </template>
 
 <style scoped>
+/* A way out beside the words (Try again, Load the latest), on the right, or under them on phones. */
+.hg-message-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hg-space-2) var(--hg-space-3);
+}
+.hg-message-body {
+  flex: 1 1 16rem;
+}
+.hg-message-action {
+  flex: none;
+}
 /* A note in the margin: body-size ink text on a faint wash of its tone, edged in the same tone. */
 .hg-message {
   --tone: var(--hg-link);

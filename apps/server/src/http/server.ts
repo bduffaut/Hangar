@@ -26,6 +26,7 @@ import {
   createAccessPolicy,
   normalizeHost,
 } from './access.ts'
+import { describeFault } from './faults.ts'
 import { type EventStream, openEventStream } from './sse.ts'
 
 export const SESSION_COOKIE = 'hangar_session'
@@ -239,6 +240,13 @@ export function createHttpServer(ctx: Ctx): Http {
     if (status < 500 && code?.startsWith('FST_')) {
       const message = (error as Error).message
       return reply.code(status).send({ error: { code: 'bad_request', message } })
+    }
+    const fault = describeFault(error)
+    if (fault) {
+      request.log.warn({ err: error, code: fault.code }, 'Request failed: a service did not answer')
+      return reply
+        .code(fault.status)
+        .send({ error: { code: fault.code, message: fault.message, hint: fault.hint } })
     }
     request.log.error({ err: error }, 'Request failed')
     return reply.code(500).send({

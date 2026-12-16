@@ -54,6 +54,9 @@ applied within a minute.
 
 ### How to change something in the file
 
+The easiest way is in the browser: **Settings**, then **Configuration**. See
+[Configuration](server-settings.md#configuration). On the server itself:
+
 1. Run `sudo hangar config edit`. The file opens in your editor.
 2. Make the change and save.
 3. Hangar checks it. A mistake is never applied: it names the line, the last good file keeps

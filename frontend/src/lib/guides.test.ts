@@ -40,6 +40,7 @@ const SETTINGS: Record<string, Place> = {
   backups: ['backups-and-moves', 'nightly-backups'],
   visitors: ['server-settings', 'visitors'],
   system: ['server-settings', 'system'],
+  config: ['server-settings', 'configuration'],
 }
 
 const MODULES: Record<string, Place> = {

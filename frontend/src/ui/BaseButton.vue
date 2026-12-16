@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import BaseIcon, { type IconName } from './BaseIcon.vue'
+import { useNotify } from './useNotify.ts'
 
 const props = withDefaults(
   defineProps<{
@@ -17,10 +18,18 @@ const props = withDefaults(
     fluid?: boolean
     /** `console`: light text for dark terminal panels such as the log viewer. */
     tone?: 'default' | 'console'
+    /**
+     * Work the button does. While it runs the button shows it is busy; when it finishes it shows
+     * a check, and if it throws it shakes and the error is shown, so no press goes unanswered.
+     */
+    action?: () => unknown
+    /** What the button says for a moment after `action` worked, such as "Saved". */
+    doneLabel?: string
   }>(),
   { variant: 'secondary', size: 'md', type: 'button' },
 )
-defineEmits<{ click: [event: MouseEvent] }>()
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
+const notify = useNotify()
 
 const library = computed(() => ({
   severity:
@@ -28,28 +37,70 @@ const library = computed(() => ({
   variant: props.variant === 'ghost' ? ('text' as const) : undefined,
   size: props.size === 'sm' ? ('small' as const) : undefined,
 }))
+
+/** `landed`: busy work just finished; `done` and `failed`: how an `action` ended. */
+const state = ref<'idle' | 'running' | 'landed' | 'done' | 'failed'>('idle')
+let timer: ReturnType<typeof setTimeout> | undefined
+function settle(next: typeof state.value, ms: number) {
+  clearTimeout(timer)
+  state.value = next
+  timer = setTimeout(() => (state.value = 'idle'), ms)
+}
+onBeforeUnmount(() => clearTimeout(timer))
+
+// Any button whose page marks it busy gives a small pulse when the work is over.
+watch(
+  () => props.loading,
+  (now, was) => {
+    if (was && !now && state.value === 'idle') settle('landed', 500)
+  },
+)
+
+const busy = computed(() => props.loading || state.value === 'running')
+const shownIcon = computed<IconName | undefined>(() =>
+  state.value === 'done' ? 'check' : props.icon,
+)
+const shownLabel = computed(() =>
+  state.value === 'done' && props.doneLabel ? props.doneLabel : props.label,
+)
+
+async function onClick(event: MouseEvent) {
+  emit('click', event)
+  if (!props.action || busy.value) return
+  state.value = 'running'
+  try {
+    await props.action()
+    settle('done', 1600)
+  } catch (error) {
+    settle('failed', 500)
+    const { message, hint } = error as { message?: string; hint?: string }
+    notify.error(message || 'That did not work.', hint)
+  }
+}
 </script>
 
 <template>
   <Button
     :type="type"
-    :label="label"
+    :label="shownLabel"
     :severity="library.severity"
     :variant="library.variant"
     :size="library.size"
-    :loading="loading"
-    :disabled="disabled || loading"
+    :loading="busy"
+    :disabled="disabled || busy"
     :aria-label="ariaLabel"
+    :aria-busy="busy || undefined"
     :fluid="fluid"
     class="hg-button"
     :class="{
       'is-console': tone === 'console',
-      'is-unavailable': variant === 'primary' && disabled && !loading,
+      'is-unavailable': variant === 'primary' && disabled && !busy,
+      [`is-${state}`]: state !== 'idle' && state !== 'running',
     }"
-    @click="$emit('click', $event)"
+    @click="onClick"
   >
-    <template v-if="icon" #icon>
-      <BaseIcon :name="icon" :size="size === 'sm' ? 16 : 18" />
+    <template v-if="shownIcon" #icon>
+      <BaseIcon :name="shownIcon" :size="size === 'sm' ? 16 : 18" />
     </template>
     <slot />
   </Button>
@@ -71,7 +122,53 @@ const library = computed(() => ({
     transform var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-button:not(:disabled):active {
-  transform: translateY(1px);
+  transform: scale(0.97);
+}
+/* Busy work finished: a ring spreads from the button and fades. */
+.hg-button.is-landed,
+.hg-button.is-done {
+  animation: hg-button-landed 500ms var(--hg-motion-easing);
+}
+.hg-button.is-done .hg-icon {
+  animation: hg-button-check 360ms var(--hg-motion-easing);
+}
+.hg-button.is-failed {
+  animation: hg-button-shake 400ms var(--hg-motion-easing);
+}
+@keyframes hg-button-landed {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--hg-accent) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--hg-accent) 0%, transparent);
+  }
+}
+@keyframes hg-button-check {
+  from {
+    transform: scale(0.3) rotate(-20deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.2);
+  }
+}
+@keyframes hg-button-shake {
+  20%,
+  60% {
+    transform: translateX(-3px);
+  }
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hg-button.is-landed,
+  .hg-button.is-done,
+  .hg-button.is-done .hg-icon,
+  .hg-button.is-failed {
+    animation: none;
+  }
 }
 .hg-button .hg-icon {
   transition: transform var(--hg-motion-base) var(--hg-motion-easing);

@@ -1,3 +1,4 @@
+import { configRoutes } from './core/config/routes.ts'
 import type { Ctx } from './context.ts'
 import { configSync } from './core/config/sync.ts'
 import { moduleRoutes } from './core/modules/routes.ts'
@@ -68,6 +69,7 @@ export function buildApp(ctx: Ctx) {
     metricsRoutes(scoped)
     webhookRoutes(scoped)
     moduleRoutes(scoped)
+    configRoutes(scoped)
     await serveDashboard(scoped)
   })
   return http.app

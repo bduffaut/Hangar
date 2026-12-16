@@ -29,10 +29,22 @@ async function main() {
     await app?.close()
     await worker?.stop()
     await close()
-    process.exit(0)
+    process.exit(signal === 'uncaughtException' ? 1 : 0)
   }
   process.once('SIGTERM', shutdown)
   process.once('SIGINT', shutdown)
+
+  // A promise nobody awaited is logged with its stack and Hangar keeps serving: one failed
+  // background step must not take the dashboard and every app's builds down.
+  process.on('unhandledRejection', (reason) => {
+    log.error({ err: reason }, 'A background task failed and nothing handled it')
+  })
+  // A throw nothing caught may leave things half done, so Hangar logs it and starts over cleanly;
+  // Docker's restart policy (unless-stopped) brings it back within seconds.
+  process.on('uncaughtException', (error, origin) => {
+    log.fatal({ err: error, origin }, 'An unexpected error reached the top; restarting')
+    void shutdown('uncaughtException').finally(() => process.exit(1))
+  })
 }
 
 main().catch((error: unknown) => {
