@@ -45,6 +45,11 @@ class Keeper(unittest.TestCase):
         self.keeper = terminal.Keeper()
         self.keeper.set([{"name": "claude", "folder": "~", "command": "claude remote-control"}, {"bad": 1}])
 
+    def test_ends_what_it_is_told_to_stop(self):
+        self.keeper.set([])
+        self.keeper.stop(["claude", "bad name;", 7])
+        self.assertEqual(self.started, [("kill-session", "-t", "=claude")])
+
     def test_starts_what_is_missing_and_leaves_what_runs(self):
         self.keeper.tick(now=0, running=[])
         self.assertEqual(len(self.started), 1)

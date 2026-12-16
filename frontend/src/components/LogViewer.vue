@@ -75,8 +75,12 @@ function atBottom(element: HTMLElement) {
   return element.scrollHeight - element.scrollTop - element.clientHeight < LINE_HEIGHT * 2
 }
 
+let lastTop = 0
 function onScroll(event: Event) {
-  following.value = atBottom(event.target as HTMLElement)
+  const el = event.target as HTMLElement
+  if (atBottom(el)) following.value = true
+  else if (el.scrollTop < lastTop) following.value = false
+  lastTop = el.scrollTop
 }
 
 async function jumpToLatest() {
@@ -91,11 +95,14 @@ function toggleFollow() {
 }
 
 watch(
-  () => rows.value.length,
+  () => [rows.value.length, rows.value.at(-1)?.seq],
   async () => {
     if (!following.value) return
     await nextTick()
     list.value?.scrollToEnd(rows.value.length)
+    // The list sizes itself a moment after its rows change: once more when it has.
+    await new Promise((r) => setTimeout(r, 50))
+    if (following.value) list.value?.scrollToEnd(rows.value.length)
   },
 )
 

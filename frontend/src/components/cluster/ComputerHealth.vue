@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { ComputerView } from '@hangar/shared'
 import { computed } from 'vue'
+import { useClipboard } from '../../composables/useClipboard.ts'
 import { relativeTime } from '../../lib/format.ts'
-import { BaseButton, BaseMessage, useNotify } from '../../ui/index.ts'
+import { BaseButton, BaseMessage } from '../../ui/index.ts'
 
 // Whether a computer comes back by itself (D91): when Windows and Linux last started, and whether
 // each part Hangar needs is running there.
 const props = defineProps<{ computer: ComputerView }>()
-const notify = useNotify()
 const health = computed(() => props.computer.health)
 
 const NAMES: Record<string, string> = {
@@ -19,14 +19,9 @@ const NAMES: Record<string, string> = {
 const KEEPER =
   'powershell -ExecutionPolicy Bypass -File C:\\ProgramData\\hangar-charter\\keeper.ps1'
 
-async function copyKeeper() {
-  try {
-    await navigator.clipboard.writeText(KEEPER)
-    notify.success('Copied. Paste it into PowerShell opened as administrator.')
-  } catch {
-    notify.error('This browser did not allow copying. Select the command and copy it yourself.')
-  }
-}
+const toClipboard = useClipboard()
+const copyKeeper = () =>
+  toClipboard(KEEPER, 'Copied. Paste it into PowerShell opened as administrator.')
 </script>
 
 <template>

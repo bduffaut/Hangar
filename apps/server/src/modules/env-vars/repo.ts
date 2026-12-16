@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import type { Db } from '../../db/client.ts'
-import { envVars } from '../../db/schema.ts'
+import { envVars, projects } from '../../db/schema.ts'
 
 export async function listEnvVars(db: Db, projectId: string) {
   return db
@@ -16,6 +16,12 @@ export async function replaceEnvVars(
   rows: { key: string; valueEncrypted: string }[],
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    // Two saves at once take turns, so the result is one of them and never a mix.
+    await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .for('update')
     await tx.delete(envVars).where(eq(envVars.projectId, projectId))
     if (rows.length > 0) await tx.insert(envVars).values(rows.map((row) => ({ ...row, projectId })))
   })

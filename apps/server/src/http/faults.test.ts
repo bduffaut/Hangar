@@ -18,6 +18,13 @@ describe('describeFault', () => {
     })
   })
 
+  it('names the database when its container is gone or the connection drops', () => {
+    const gone = err({ code: 'ENOTFOUND', hostname: 'hangar-db' })
+    expect(describeFault(gone)).toMatchObject({ code: 'database_unavailable' })
+    const dropped = new Error('Connection terminated unexpectedly')
+    expect(describeFault(dropped)).toMatchObject({ code: 'database_unavailable' })
+  })
+
   it('says when something took too long', () => {
     expect(describeFault(err({ code: 'ETIMEDOUT' }))).toMatchObject({ status: 504 })
     expect(describeFault(Object.assign(new Error('t'), { name: 'TimeoutError' }))).toMatchObject({

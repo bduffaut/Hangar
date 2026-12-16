@@ -36,7 +36,7 @@ import {
   listAppVolumes,
   replaceAppStorage,
 } from '../storage/repo.ts'
-import { keptVolumeName } from '../storage/service.ts'
+import { keptVolumeName, volumeOwnership } from '../storage/service.ts'
 import { ArchiveError, readArchive, verifyArchive, writeArchive } from './archive.ts'
 
 // Moving an app to another Hangar (D71). Export writes one encrypted file with the app's settings,
@@ -208,7 +208,7 @@ export async function exportApp(
       project.name,
       volume.service ? { ...volume, libraryId: null } : volume,
     )
-    const exists = Boolean(await ctx.docker.inspectDataVolume(source))
+    const exists = (await volumeOwnership(ctx, project, source)) === 'ours'
     manifest.volumes.push({
       name: volume.name,
       mountPath: volume.mountPath,

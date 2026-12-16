@@ -40,6 +40,8 @@ export interface KubeConnection {
   ca?: string
 }
 
+const REQUEST_TIMEOUT_MS = 15_000
+
 const SERVICE_ACCOUNT = '/var/run/secrets/kubernetes.io/serviceaccount'
 
 /**
@@ -147,6 +149,12 @@ export function createHttpKubeApi(connection: KubeConnection): KubeApi {
       const type = options?.patch ? 'application/merge-patch+json' : 'application/json'
       return new Promise((resolve, reject) => {
         const req = call(method, path, text ? { 'content-type': type } : {}, text)
+        // A cluster that accepts and then says nothing must not hold its caller forever.
+        const timer = setTimeout(
+          () => req.destroy(new Error('Kubernetes did not answer in time')),
+          REQUEST_TIMEOUT_MS,
+        )
+        req.on('close', () => clearTimeout(timer))
         req.on('response', (res) => {
           const chunks: Buffer[] = []
           res.on('data', (c: Buffer) => chunks.push(c))

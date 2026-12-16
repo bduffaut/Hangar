@@ -55,7 +55,12 @@ export function jobManifest(job: ManifestJob, node: string) {
                   ]
                 : [],
               resources: { requests: amounts, limits: amounts },
-              securityContext: { privileged: false, allowPrivilegeEscalation: false },
+              securityContext: {
+                privileged: false,
+                allowPrivilegeEscalation: false,
+                capabilities: { drop: ['NET_RAW', 'MKNOD', 'AUDIT_WRITE', 'SETFCAP'] },
+                seccompProfile: { type: 'RuntimeDefault' },
+              },
               volumeMounts: [{ name: 'data', mountPath: '/data' }],
             },
           ],

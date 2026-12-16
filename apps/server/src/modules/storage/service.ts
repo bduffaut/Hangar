@@ -24,6 +24,7 @@ import {
   removeDriveFolder,
 } from '../../platform/host.ts'
 import { listProjects, type Project } from '../projects/repo.ts'
+import { getUser } from '../users/repo.ts'
 import {
   type AppLibraryMount,
   type AppVolume,
@@ -64,6 +65,21 @@ export const keptVolumeName = (
   volume: { name: string; libraryId: string | null },
 ): string =>
   volume.libraryId ? driveVolumeName(app, volume.name) : dataVolumeName(app, volume.name)
+
+/**
+ * Whose a volume is, seen from one app. Names alone do not say: both halves of
+ * `hangar-data-<app>-<folder>` may hold dashes, and a deleted app's data waits under its old name.
+ * So everything that reads, replaces or deletes an app's volume asks this first.
+ */
+export async function volumeOwnership(
+  ctx: Ctx,
+  project: Pick<Project, 'ownerId'>,
+  name: string,
+): Promise<'ours' | 'missing' | 'others'> {
+  const found = await ctx.docker.inspectDataVolume(name)
+  if (!found) return 'missing'
+  return found.ownerId === project.ownerId ? 'ours' : 'others'
+}
 
 // Libraries
 
@@ -224,11 +240,11 @@ export async function cleanStorage(
   role: UserRole,
   input: StorageInput,
   current: {
-    libraryIds: string[]
+    libraries: { libraryId: string; mountPath: string; writable: boolean }[]
     gpu: boolean
     /** Where each of the app's kept folders lives now, by name (null: the main disk). */
     volumeLibraries?: Record<string, string | null>
-  } = { libraryIds: [], gpu: false },
+  } = { libraries: [], gpu: false },
 ) {
   const drives = new Map((await listLibraries(ctx.db)).map((l) => [l.id, l]))
   const targets = new Set<string>()
@@ -283,7 +299,16 @@ export async function cleanStorage(
   let libraries: { libraryId: string; mountPath: string; writable: boolean }[] | undefined
   if (input.libraries) {
     // Members may keep what an admin gave them, but cannot add or change libraries.
-    const changed = input.libraries.some((l) => !current.libraryIds.includes(l.libraryId))
+    // That includes where it is and whether the app may write to it.
+    const changed = input.libraries.some(
+      (l) =>
+        !current.libraries.some(
+          (c) =>
+            c.libraryId === l.libraryId &&
+            c.mountPath === l.mountPath &&
+            c.writable === (l.writable ?? false),
+        ),
+    )
     if (changed && role !== 'admin') {
       throw new UserError(403, 'admin_only', 'Only an admin can share a library with an app.')
     }
@@ -312,6 +337,12 @@ export async function cleanStorage(
     throw new UserError(403, 'admin_only', 'Only an admin can give an app the graphics chip.')
   }
   return { volumes, libraries, gpu: input.gpu }
+}
+
+/** Whether what an app uses is still allowed: its owner must be an admin for the rest (D42). */
+export async function ownerMayRun(ctx: Ctx, project: Project): Promise<boolean> {
+  if (!(await needsAdmin(ctx, project))) return true
+  return (await getUser(ctx.db, project.ownerId))?.role === 'admin'
 }
 
 /**
@@ -575,18 +606,24 @@ export async function deleteOrphanVolume(ctx: Ctx, name: string): Promise<void> 
   }
 }
 
+/** Removes a volume of this app's, and never one that only shares its name. */
+async function removeOwnVolume(ctx: Ctx, project: Project, name: string): Promise<void> {
+  if ((await volumeOwnership(ctx, project, name)) === 'ours') await removeVolumeAndData(ctx, name)
+}
+
 /** Removes an app's storage volumes, for "delete the app and its data". */
 export async function deleteAppVolumes(ctx: Ctx, project: Project): Promise<void> {
   for (const volume of await listAppVolumes(ctx.db, [project.id])) {
     // A folder moved to a drive may leave its old copy behind as well.
-    await removeVolumeAndData(ctx, dataVolumeName(project.name, volume.name))
-    if (volume.libraryId) await removeVolumeAndData(ctx, driveVolumeName(project.name, volume.name))
+    await removeOwnVolume(ctx, project, dataVolumeName(project.name, volume.name))
+    if (volume.libraryId)
+      await removeOwnVolume(ctx, project, driveVolumeName(project.name, volume.name))
   }
 }
 
 /** Removes one of an app's kept folders and its data, such as an add-on's database (D63). */
 export async function deleteAppVolume(ctx: Ctx, project: Project, name: string): Promise<void> {
   const volume = (await listAppVolumes(ctx.db, [project.id])).find((v) => v.name === name)
-  await removeVolumeAndData(ctx, dataVolumeName(project.name, name))
-  if (volume?.libraryId) await removeVolumeAndData(ctx, driveVolumeName(project.name, name))
+  await removeOwnVolume(ctx, project, dataVolumeName(project.name, name))
+  if (volume?.libraryId) await removeOwnVolume(ctx, project, driveVolumeName(project.name, name))
 }

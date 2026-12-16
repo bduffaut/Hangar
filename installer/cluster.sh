@@ -24,6 +24,19 @@ if ! command -v k3s >/dev/null 2>&1; then
     --tls-san="$IP" --write-kubeconfig-mode=600
 fi
 
+# Computers join with a key of their own. Without one, k3s hands them the server's key, which
+# controls the whole cluster. The k3s service alone restarts for it; no container of Docker's does.
+CONFIG=/etc/rancher/k3s/config.yaml
+if ! grep -qs '^agent-token:' "$CONFIG"; then
+  install -d -m 0755 /etc/rancher/k3s
+  touch "$CONFIG" && chmod 600 "$CONFIG"
+  printf 'agent-token: "%s"\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" >>"$CONFIG"
+  # Until now this was a link to the server's own key; only the link goes.
+  AGENT_KEY=/var/lib/rancher/k3s/server/agent-token
+  if [ -L "$AGENT_KEY" ]; then rm "$AGENT_KEY"; fi
+  systemctl restart k3s
+fi
+
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q '^Status: active'; then
   ufw allow from 10.42.0.0/16 to any comment 'k3s pods' >/dev/null
   ufw allow from 10.43.0.0/16 to any comment 'k3s services' >/dev/null
@@ -106,9 +119,13 @@ python3 - "$HANGAR_DIR/config/cluster/connection.json" "https://$IP:6443" "$TOKE
 import json, sys
 path, server, token, version = sys.argv[1:]
 with open('/var/lib/rancher/k3s/server/tls/server-ca.crt') as ca, \
-     open('/var/lib/rancher/k3s/server/node-token') as join:
+     open('/var/lib/rancher/k3s/server/agent-token') as join, \
+     open('/var/lib/rancher/k3s/server/token') as own:
+    key, main = join.read().strip(), own.read().strip()
+    if not key or key.split(':')[-1] == main.split(':')[-1]:
+        sys.exit("The key for other computers is still the server's own. Nothing was written.")
     data = {'server': server, 'token': token, 'ca': ca.read(),
-            'joinToken': join.read().strip(), 'version': version}
+            'joinToken': key, 'version': version}
 with open(path, 'w') as out:
     json.dump(data, out)
 PY

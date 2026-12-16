@@ -14,18 +14,23 @@ const emit = defineEmits<{ finished: [] }>()
 const run = ref<JobRunDetail | null>(null)
 const error = ref<string | null>(null)
 let timer: ReturnType<typeof setTimeout> | null = null
+let gone = false
 
 async function load() {
   const id = props.runId
   try {
     const found = await api('getJobRun', { params: { id: props.projectId, runId: id } })
-    if (id !== props.runId) return
+    if (gone || id !== props.runId) return
+    error.value = null
     const wasRunning = run.value?.status === 'running'
     run.value = found
     if (found.status === 'running') timer = setTimeout(load, 1000)
     else if (wasRunning) emit('finished')
   } catch (e) {
+    if (gone || id !== props.runId) return
     error.value = messageOf(e)
+    // One failed read does not end the updates of a run that is still going.
+    if (run.value?.status === 'running') timer = setTimeout(load, 5000)
   }
 }
 watch(
@@ -38,7 +43,10 @@ watch(
   },
   { immediate: true },
 )
-onBeforeUnmount(() => timer && clearTimeout(timer))
+onBeforeUnmount(() => {
+  gone = true
+  if (timer) clearTimeout(timer)
+})
 
 const lines = computed<LogLineView[]>(() => {
   const r = run.value

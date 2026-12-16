@@ -703,7 +703,7 @@ export async function updateProjectSettings(
     }
   }
   const current = {
-    libraryIds: (await listAppLibraries(ctx.db, [project.id])).map((l) => l.libraryId),
+    libraries: await listAppLibraries(ctx.db, [project.id]),
     gpu: project.gpu,
     volumeLibraries: Object.fromEntries(
       (await listAppVolumes(ctx.db, [project.id]))

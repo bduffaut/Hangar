@@ -28,6 +28,7 @@ export async function insertComputer(db: Db, name: string, tokenHash: string): P
 }
 
 export async function updateComputer(db: Db, id: string, change: Partial<Computer>) {
+  if (Object.values(change).every((v) => v === undefined)) return
   await db.update(clusterComputers).set(change).where(eq(clusterComputers.id, id))
 }
 

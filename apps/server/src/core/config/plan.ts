@@ -212,6 +212,8 @@ export const MASS_REMOVAL = 2
 export interface PlanOptions {
   /** The file as Hangar last wrote it: only changes made since then count. */
   base?: ConfigState
+  /** Nobody looked at the changes first: an edit on disk, which may have been read half-saved. */
+  unseen?: boolean
 }
 
 export function planConfig(
@@ -282,10 +284,10 @@ export function planConfig(
   if (
     base &&
     removals.length >= MASS_REMOVAL &&
-    removals.length === Object.keys(current.apps).length
+    (options.unseen || removals.length === Object.keys(current.apps).length)
   ) {
     problems.push({
-      message: `The file no longer lists any of the ${removals.length} apps. Hangar does not remove every app from an edit; run \`hangar config apply\` if that is what you want.`,
+      message: `The file no longer lists ${removals.join(', ')}. Hangar does not remove that many apps from an edit by itself; run \`hangar config apply\` if that is what you want.`,
     })
   } else {
     for (const app of removals) changes.push({ kind: 'remove', app })

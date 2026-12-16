@@ -30,11 +30,15 @@ const loading = ref(false)
 
 async function load() {
   loading.value = true
+  const asked = range.value
   try {
-    view.value = await api('projectVisitors', {
+    const answer = await api('projectVisitors', {
       params: { id: props.project.id },
-      query: { range: range.value },
+      query: { range: asked },
     })
+    // A slow answer for another period must not replace the one chosen since.
+    if (asked !== range.value) return
+    view.value = answer
     error.value = null
   } catch (e) {
     error.value = messageOf(e)

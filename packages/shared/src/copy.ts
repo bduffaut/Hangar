@@ -1214,6 +1214,14 @@ export const settingsCopy = {
 } as const
 
 /** Settings → Configuration: hangar.yml in the browser. */
+export const newProjectCopy = {
+  envNotSaved: 'The project was created, but its variables were not saved. Add them here.',
+} as const
+
+export const unsavedCopy = {
+  env: 'You have changes to the variables that are not saved. Leave anyway?',
+} as const
+
 export const configEditorCopy = {
   intro:
     'Everything on this page and the rest of Settings is also written here, in one file. Edit it, look at what would change, then apply it. Anything you change elsewhere in Hangar shows up here within a second.',
@@ -1239,13 +1247,16 @@ export const configEditorCopy = {
   savedToast: 'hangar.yml applied',
   savedNothing: 'Saved. Nothing needed to change.',
   failures: 'Saved, but some steps did not finish:',
+  refused: 'These edits cannot be made here, so the file was put back for them:',
+  savedInPart: 'Not everything was applied',
   undo: 'Undo my edits',
   download: 'Download',
   reload: 'Load the latest',
   conflict:
     'Someone (or something) changed hangar.yml while you were editing. Your edit is still here: copy it, load the latest, and make it again.',
   historyTitle: 'What was applied',
-  historyDescription: 'The last 20 changes to hangar.yml, from here, the file, the command line or the rest of Hangar.',
+  historyDescription:
+    'The last 20 changes to hangar.yml, from here, the file, the command line or the rest of Hangar.',
   historyEmpty: 'Nothing has been applied from hangar.yml yet.',
   noChangeLines: 'No changes',
   notApplied: 'Not applied in full',

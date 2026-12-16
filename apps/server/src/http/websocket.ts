@@ -12,6 +12,11 @@ export const MAX_MESSAGE = 1024 * 1024
 /** Proxies (Cloudflare, Traefik) close a connection that says nothing for about 100 seconds. */
 const PING_EVERY_MS = 25_000
 
+/** The most pieces one message may come in. */
+const MAX_PARTS = 1024
+/** A peer that lets this much pile up unread is dropped. */
+const MAX_WAITING = 16 * 1024 * 1024
+
 const OP = { continuation: 0, text: 1, binary: 2, close: 8, ping: 9, pong: 10 } as const
 
 export interface WebSocketConnection {
@@ -44,6 +49,9 @@ export function acceptWebSocket(request: FastifyRequest, reply: FastifyReply): W
     'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
       `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
   )
+  // Node's HTTP parser still listens on this socket. Left there, it would read what the client sends
+  // next as a fresh request that never passed the proxy, with whatever headers the client likes.
+  socket.removeAllListeners('data')
   return serverConnection(socket)
 }
 
@@ -80,7 +88,9 @@ export function serverConnection(socket: Socket): WebSocketConnection {
   socket.setNoDelay(true)
 
   const write = (opcode: number, payload: Buffer) => {
-    if (!closed && socket.writable) socket.write(serverFrame(opcode, payload))
+    if (closed || !socket.writable) return
+    socket.write(serverFrame(opcode, payload))
+    if (socket.writableLength > MAX_WAITING) socket.destroy()
   }
 
   const finish = (code: number, reason: string) => {
@@ -141,6 +151,7 @@ export function serverConnection(socket: Socket): WebSocketConnection {
         write(OP.close, payload.subarray(0, 2))
         finish(code, reason)
         socket.end()
+        setTimeout(() => socket.destroy(), 2000).unref()
       }
       return
     }
@@ -152,7 +163,8 @@ export function serverConnection(socket: Socket): WebSocketConnection {
     }
     parts.push(payload)
     partsLength += payload.length
-    if (partsLength > MAX_MESSAGE) return close(1009, 'That message is too large.')
+    if (partsLength > MAX_MESSAGE || parts.length > MAX_PARTS)
+      return close(1009, 'That message is too large.')
     if (fin) {
       const message = parts.length === 1 ? parts[0]! : Buffer.concat(parts)
       parts = []
@@ -162,6 +174,7 @@ export function serverConnection(socket: Socket): WebSocketConnection {
   }
 
   socket.on('data', (chunk: Buffer) => {
+    if (closed) return
     buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk
     while (!closed) {
       if (buffer.length < 2) return

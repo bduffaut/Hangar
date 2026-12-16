@@ -200,11 +200,34 @@ export function forgetCommand(keep: { daily: number; weekly: number; monthly: nu
   return `${PREPARE}; restic forget --prune --host hangar --group-by host,paths --keep-daily ${keep.daily} --keep-weekly ${keep.weekly} --keep-monthly ${keep.monthly} >/dev/null && restic snapshots --json --host hangar`
 }
 
-/** Empties the mounted volume, then puts the snapshot's files back exactly as they were. */
+const RESTORE_DIR = '.hangar-restore'
+
+/**
+ * Puts a snapshot's files back exactly as they were. Everything is read from the repository into a
+ * folder beside the app's files first; only when all of it is there do the old files go and the
+ * restored ones move into their place. A repository that is offline, empty, or breaks off halfway
+ * leaves the app's data as it was.
+ */
 export function restoreCommand(snapshotId: string, path: string): string {
-  return `${PREPARE}; find ${quote(path)} -mindepth 1 -delete && restic restore ${quote(
-    snapshotId,
-  )} --target /`
+  const to = quote(path)
+  const staged = quote(`${path}/${RESTORE_DIR}`)
+  const files = quote(`${path}/${RESTORE_DIR}${path}`)
+  const read = [
+    'restic cat config >/dev/null',
+    '{ restic unlock >/dev/null 2>&1 || true; }',
+    `rm -rf ${staged}`,
+    `mkdir ${staged}`,
+    `restic restore ${quote(snapshotId)} --target ${staged}`,
+    `test -d ${files}`,
+  ].join(' && ')
+  const swap = [
+    `find ${to} -mindepth 1 -maxdepth 1 ! -name ${RESTORE_DIR} -exec rm -rf {} +`,
+    `find ${files} -mindepth 1 -maxdepth 1 -exec mv {} ${to}/ \\;`,
+    `chown "$(stat -c %u:%g ${files})" ${to}`,
+    `chmod "$(stat -c %a ${files})" ${to}`,
+    `rm -rf ${staged}`,
+  ].join(' && ')
+  return `if ${read}; then ${swap}; else rm -rf ${staged}; exit 1; fi`
 }
 
 /** Reads part of the stored data back each month, and restores the newest database copy. */

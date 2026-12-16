@@ -51,7 +51,9 @@ export function plan(computers: PlanComputer[], jobs: PlanJob[]): Action[] {
   for (const job of jobs) {
     if (job.status !== 'running') continue
     const computer = job.computerId ? byId.get(job.computerId) : undefined
-    if (job.seen === 'succeeded' || job.seen === 'failed') {
+    // A job that died on a computer someone came back to was stopped, whatever it looked like.
+    const stopped = job.seen === 'failed' && computer && !takesJobs(computer.state)
+    if ((job.seen === 'succeeded' || job.seen === 'failed') && !stopped) {
       actions.push({ do: 'finish', jobId: job.id, status: job.seen })
     } else if (!computer) {
       actions.push({ do: 'requeue', jobId: job.id, why: 'lost' })

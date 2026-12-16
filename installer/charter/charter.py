@@ -105,7 +105,8 @@ def stop_jobs():
 def keep_awake(on):
     try:
         if on:
-            open(KEEP_AWAKE, "w").close()
+            # Ordinary users can write here, so never follow a link or empty what is there.
+            os.close(os.open(KEEP_AWAKE, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o644))
         else:
             os.remove(KEEP_AWAKE)
     except OSError:

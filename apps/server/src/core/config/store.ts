@@ -57,13 +57,16 @@ export function createConfigStore(dir: string) {
 
     /**
      * Replaces the file in one step (a reader never sees half of it), readable by its owner only,
-     * and keeps the version it replaced in history/.
+     * and keeps the version it replaced in history/, unless that one holds values not sealed yet.
      */
-    async write(text: string, now = new Date()): Promise<ConfigFile> {
+    async write(
+      text: string,
+      { now = new Date(), keepPrevious = true }: { now?: Date; keepPrevious?: boolean } = {},
+    ): Promise<ConfigFile> {
       await mkdir(dir, { recursive: true })
       const previous = await this.read()
       if (previous?.text === text) return previous
-      if (previous) {
+      if (previous && keepPrevious) {
         await mkdir(historyDir, { recursive: true, mode: 0o700 })
         const stamp = now.toISOString().replace(/[:.]/g, '-')
         await copyFile(file, path.join(historyDir, `${stamp}.yml`))

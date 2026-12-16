@@ -106,7 +106,11 @@ export async function deleteTeam(db: Db, id: string): Promise<boolean> {
 }
 
 export async function setProjectTeam(db: Db, projectId: string, teamId: string | null) {
-  await db.update(projects).set({ teamId }).where(eq(projects.id, projectId))
+  // Its previews carry copies of its env vars, so they are shared and unshared with it.
+  await db
+    .update(projects)
+    .set({ teamId })
+    .where(or(eq(projects.id, projectId), eq(projects.previewOf, projectId)))
 }
 
 /** The apps someone can use: their own and those shared with a team they are on (D85). */

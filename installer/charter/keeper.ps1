@@ -38,7 +38,9 @@ New-Item -ItemType Directory -Force $folder | Out-Null
 $started = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 @{ windowsStartedAt = $started; keeper = $true } | ConvertTo-Json | Set-Content -Encoding utf8 "$env:ProgramData\hangar-charter\boot.json"
 '@ | Set-Content -Encoding utf8 "$folder\boot.ps1"
-& "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$folder\boot.ps1"
+# The task writes boot.json itself, as you. A copy made here would belong to administrators, and
+# the task, which runs without those rights, could never update it.
+Remove-Item "$folder\boot.json" -Force -ErrorAction SilentlyContinue
 
 $hidden = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass'
 $register = @{

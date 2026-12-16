@@ -84,7 +84,24 @@ export function parseConfigText<S extends z.ZodType = typeof hangarConfigSchema>
       })),
     }
   }
-  const value: unknown = doc.toJS({ maxAliasCount: 50 }) ?? {}
+  let value: unknown
+  try {
+    value = doc.toJS({ maxAliasCount: 50 }) ?? {}
+  } catch (error) {
+    // YAML reads a word starting with * as a reference to another part of the file.
+    const name = /alias[^:]*: (\S+)/.exec((error as Error).message)?.[1]
+    const at = name ? text.indexOf(`*${name}`) : -1
+    return {
+      ok: false,
+      problems: [
+        {
+          path: '',
+          line: at >= 0 ? counter.linePos(at).line : null,
+          message: 'a value that starts with * needs quotes, like "*.example.com"',
+        },
+      ],
+    }
+  }
   if (typeof value !== 'object' || Array.isArray(value)) {
     return { ok: false, problems: [{ path: '', line: 1, message: 'must be a map of settings' }] }
   }

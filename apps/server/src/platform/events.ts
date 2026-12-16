@@ -35,10 +35,22 @@ export function createEvents(pool: pg.Pool, log: Logger) {
       log.warn({ err: error }, 'Lost the database event listener; reconnecting')
       client.release(error)
       listener = null
-      if (!closed) setTimeout(() => void ensureListener().catch(() => {}), RECONNECT_DELAY_MS)
+      reconnectSoon()
     })
     for (const channel of handlers.keys()) await client.query(`listen ${channel}`)
     listener = client
+  }
+
+  /** Tries until it works: without the listener, "Cancel" buttons never reach the worker. */
+  function reconnectSoon() {
+    if (closed) return
+    setTimeout(() => {
+      if (closed) return
+      ensureListener().catch((error: unknown) => {
+        log.warn({ err: error }, 'Could not listen for database events; trying again')
+        reconnectSoon()
+      })
+    }, RECONNECT_DELAY_MS).unref()
   }
 
   function ensureListener(): Promise<void> {

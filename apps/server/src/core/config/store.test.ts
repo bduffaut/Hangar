@@ -34,7 +34,9 @@ describe('config store', () => {
   it(`keeps ${HISTORY_KEEP} earlier versions`, async () => {
     const store = createConfigStore(await tempDir())
     for (let i = 0; i < HISTORY_KEEP + 5; i++) {
-      await store.write(`version: 1 # ${i}\n`, new Date(Date.UTC(2026, 0, 1, 0, 0, i)))
+      await store.write(`version: 1 # ${i}\n`, {
+        now: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
+      })
     }
     expect(await store.history()).toHaveLength(HISTORY_KEEP)
     expect(await store.readHistory((await store.history())[0]!)).toContain(`# ${HISTORY_KEEP + 3}`)

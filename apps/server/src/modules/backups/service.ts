@@ -29,12 +29,12 @@ import {
   restoreCommand,
   volumePath,
 } from '../../platform/restic.ts'
-import { alertBackupFailed } from '../alerts/service.ts'
+import { alertBackupFailed, raise } from '../alerts/service.ts'
 import { getProject, listProjects, type Project } from '../projects/repo.ts'
 import { setDesiredState } from '../projects/service.ts'
 import { getSettings, setSettings } from '../settings/repo.ts'
 import { getLibrary, listAppVolumes } from '../storage/repo.ts'
-import { keptVolumeName } from '../storage/service.ts'
+import { keptVolumeName, volumeOwnership } from '../storage/service.ts'
 import * as repo from './repo.ts'
 
 // Backups (D68). One queue runs them one at a time: the nightly backup, the monthly check, and
@@ -429,8 +429,8 @@ async function backUp(
         project.name,
         volume.service ? { ...volume, libraryId: null } : volume,
       )
-      // Never made yet: the app has not run with it.
-      if (!(await ctx.docker.inspectDataVolume(source))) continue
+      // Never made yet (the app has not run with it), or another account's under the same name.
+      if ((await volumeOwnership(ctx, project, source)) !== 'ours') continue
       const writer = volume.service
         ? serviceContainerName(project.name, volume.service)
         : (await ctx.runtime.list({ kind: 'app', projectId: project.id })).find((c) => c.running)
@@ -497,6 +497,32 @@ async function check(ctx: Ctx, run: repo.BackupRun, repository: Repository, sign
 }
 
 /**
+ * At start: a backup that Hangar's own restart cut short leaves its app's container paused, which
+ * Docker still calls running, and a restore leaves its app stopped. Nothing else would notice.
+ */
+export async function recoverBackups(ctx: Ctx): Promise<void> {
+  for (const kind of ['app', 'service'] as const) {
+    for (const container of await ctx.runtime.list({ kind })) {
+      // Docker refuses to unpause one that is not paused; that is the usual case.
+      await ctx.docker.unpauseContainer(container.id).catch(() => {})
+    }
+  }
+  for (const run of await repo.failStaleRuns(ctx.db)) {
+    if (run.kind !== 'restore') continue
+    const project = run.projectId ? await getProject(ctx.db, run.projectId) : null
+    await raise(ctx, {
+      userIds: project ? [project.ownerId] : [],
+      kind: 'backup_failed',
+      title: `${project?.name ?? 'An app'}: the restore was interrupted`,
+      body: 'Hangar restarted while it was putting a backup back. Restore it again, then start the app if it is stopped.',
+      projectId: project?.id ?? null,
+      dedupeKey: `restore:${run.id}`,
+      repeatAfterMinutes: 24 * 60,
+    })
+  }
+}
+
+/**
  * Puts an app's storage back as one backup had it: stops the app, empties each volume and
  * restores its snapshot, then starts the app again if it was running.
  */
@@ -519,7 +545,12 @@ async function restore(ctx: Ctx, run: repo.BackupRun, repository: Repository, si
         project.name,
         volume.service ? { ...volume, libraryId: null } : volume,
       )
-      if (!(await ctx.docker.inspectDataVolume(target))) {
+      const owned = await volumeOwnership(ctx, project, target)
+      if (owned === 'others') {
+        problems.push(`${snap.name}: the storage under this name belongs to another account.`)
+        continue
+      }
+      if (owned === 'missing') {
         if (volume.libraryId && !volume.service) {
           problems.push(
             `${snap.name} is on a drive that has no folder for it yet. Update the app once, then restore.`,

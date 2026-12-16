@@ -23,7 +23,7 @@ import {
 } from '../modules/alerts/service.ts'
 import { pruneAlerts } from '../modules/alerts/repo.ts'
 import { executeRun, pruneRuns, recoverRuns, startDueJobs } from './runs.ts'
-import { executeBackupRun, startDueBackup } from '../modules/backups/service.ts'
+import { executeBackupRun, recoverBackups, startDueBackup } from '../modules/backups/service.ts'
 import { configSync } from '../core/config/sync.ts'
 import { moduleRegistry } from '../core/modules/index.ts'
 import { pruneSecurityEvents } from '../core/security/events.ts'
@@ -92,6 +92,7 @@ export async function recover(ctx: Ctx): Promise<void> {
     ctx.log.info({ container: container.name }, 'Removed a leftover stack service')
   }
 
+  await recoverBackups(ctx)
   await recoverRuns(ctx)
   await sweepBuildDirs(ctx)
   await reconcile(ctx)

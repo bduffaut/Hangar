@@ -68,6 +68,11 @@ can open one, and only when Hangar is open at its Tailscale address. Each sessio
 the computer, so closing the page, locking your phone or losing signal leaves it running; open it
 again to pick up where you were.
 
+Know what this opens: the terminal runs as your Ubuntu account, and on Windows that account can
+read and change your Windows files (under `/mnt/c`) and start Windows programs. It is a shell on
+the whole PC, and anyone who controls your Hangar server has it too. It is on by default; switching
+it off also stops the programs under **Kept running**.
+
 1. On the computer, check **Allow a terminal from Hangar** is on (it is by default).
 2. Under **Terminal**, press **Open** beside a session, or type a session name and press **Open
    terminal**.
