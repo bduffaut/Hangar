@@ -246,6 +246,20 @@ export function createHttpServer(ctx: Ctx): Http {
       const message = (error as Error).message
       return reply.code(status).send({ error: { code: 'bad_request', message } })
     }
+    // The dashboard's file server refusing an odd path, such as one with a NUL in it.
+    if ((status === 403 || status === 404) && !request.url.startsWith('/api/')) {
+      return reply.code(404).send({ error: { code: 'not_found', message: 'No such page' } })
+    }
+    // Two requests made the same thing at the same moment; the database kept one.
+    if ((error as { cause?: { code?: string } }).cause?.code === '23505') {
+      return reply.code(409).send({
+        error: {
+          code: 'already_exists',
+          message: 'That already exists, or was just made by another request.',
+          hint: 'Reload the page to see it.',
+        },
+      })
+    }
     const fault = describeFault(error)
     if (fault) {
       request.log.warn({ err: error, code: fault.code }, 'Request failed: a service did not answer')
@@ -404,7 +418,17 @@ export function parseInput<S extends z.ZodType>(schema: S, value: unknown): z.ou
   if (!result.success) {
     throw new UserError(400, 'invalid_input', result.error.issues[0]!.message)
   }
+  if (hasUnstorableText(result.data)) {
+    throw new UserError(400, 'invalid_input', 'The text has a character Hangar cannot store.')
+  }
   return result.data
+}
+
+/** A NUL or half of a surrogate pair, anywhere inside: Postgres refuses both. */
+function hasUnstorableText(value: unknown): boolean {
+  if (typeof value === 'string') return value.includes('\0') || !value.isWellFormed()
+  if (!value || typeof value !== 'object') return false
+  return Object.entries(value).some(([k, v]) => hasUnstorableText(k) || hasUnstorableText(v))
 }
 
 export interface HandlerInput<E extends Endpoint> {

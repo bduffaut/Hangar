@@ -6,6 +6,16 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Security and reliability audit (2026-12-16)
+
+- Another account's kept data can no longer be exported, backed up, restored over or deleted through
+  a storage name that happens to match.
+- Restoring a backup reads all of it first, and only then replaces the app's data.
+- Computers join the cluster with a key of their own. **Run `sudo hangar-cluster` again before adding
+  one.**
+- Interrupted backups no longer leave an app frozen, `pnpm ship` keeps its speed cap after a pause,
+  and edits the configuration editor refuses are shown.
+
 ### Fixed (computers)
 
 - **Kept programs get the terminal's protections.** Changing them needs Tailscale, and switching the

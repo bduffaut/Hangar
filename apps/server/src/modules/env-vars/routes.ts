@@ -15,7 +15,8 @@ export function envVarRoutes(http: Http) {
 
   route(http, contract.revealEnv, async ({ auth, params }) => {
     const project = await usableProject(ctx, auth.user.id, params.id)
-    const value = (await getEnv(ctx, project.id))[params.key]
+    const env = await getEnv(ctx, project.id)
+    const value = Object.hasOwn(env, params.key) ? env[params.key] : undefined
     if (value === undefined) throw notFound('Variable')
     return { key: params.key, value }
   })
