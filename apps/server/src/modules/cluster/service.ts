@@ -105,13 +105,18 @@ async function look(api: KubeApi, name: string): Promise<Seen> {
   return { state: 'running', note: null }
 }
 
+/** Best effort: a computer that went away cannot be asked, and its job must still be let go. */
 async function logOf(api: KubeApi, name: string): Promise<string | null> {
-  const pod = (await podsOf(api, name))[0]?.metadata.name
-  if (!pod) return null
-  const log = await api.request('GET', `${podsPath}/${pod}/log?tailLines=${LOG_LINES}`)
-  if (log.status !== 200) return null
-  const text = typeof log.body === 'string' ? log.body : JSON.stringify(log.body)
-  return text.slice(-20_000)
+  try {
+    const pod = (await podsOf(api, name))[0]?.metadata.name
+    if (!pod) return null
+    const log = await api.request('GET', `${podsPath}/${pod}/log?tailLines=${LOG_LINES}`)
+    if (log.status !== 200) return null
+    const text = typeof log.body === 'string' ? log.body : JSON.stringify(log.body)
+    return text.slice(-20_000)
+  } catch {
+    return null
+  }
 }
 
 const removeFromCluster = (api: KubeApi, name: string) =>
@@ -138,7 +143,21 @@ const planComputer = (row: store.Computer, state: ComputerState, ready: boolean)
   gpu: !!row.report?.gpu,
 })
 
-export async function syncQueue(ctx: Ctx, now = new Date()): Promise<void> {
+const syncing = new WeakMap<Ctx, { current: Promise<void>; next: Promise<void> | null }>()
+
+/** One at a time, with at most one more waiting: reports come every few seconds. */
+export function syncQueue(ctx: Ctx): Promise<void> {
+  const going = syncing.get(ctx)
+  if (going) {
+    going.next ??= going.current.catch(() => {}).then(() => syncQueue(ctx))
+    return going.next
+  }
+  const current = syncOnce(ctx).finally(() => syncing.delete(ctx))
+  syncing.set(ctx, { current, next: null })
+  return current
+}
+
+async function syncOnce(ctx: Ctx, now = new Date()): Promise<void> {
   const found = await cluster(ctx)
   if (!found) return
   const { api } = found
@@ -175,15 +194,25 @@ export async function syncQueue(ctx: Ctx, now = new Date()): Promise<void> {
         )
         if (made.status >= 300 && made.status !== 409) {
           ctx.log.warn({ status: made.status, job: job.name }, 'The cluster refused a job')
+          // Refused for what it is: trying the same again would hold up every job behind it.
+          if (made.status === 400 || made.status === 422) {
+            await store.moveJob(ctx.db, job.id, 'waiting', {
+              status: 'failed',
+              note: 'The cluster did not accept this job. Check its image, cores and memory.',
+              finishedAt: now,
+            })
+          }
           continue
         }
-        await store.moveJob(ctx.db, job.id, 'waiting', {
+        const started = await store.moveJob(ctx.db, job.id, 'waiting', {
           status: 'running',
           computerId: computer.id,
           attempts,
           note: null,
           startedAt: now,
         })
+        // Cancelled or deleted while it was being made: nothing would ever stop it otherwise.
+        if (!started) await removeFromCluster(api, kubeJobName({ id: job.id, attempts }))
         continue
       }
       const name = kubeJobName(job)

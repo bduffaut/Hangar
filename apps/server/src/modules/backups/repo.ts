@@ -34,11 +34,12 @@ export async function finishRun(
 }
 
 /** Runs that were going when Hangar stopped: only one runs at a time, so any other is over. */
-export async function failStaleRuns(db: Db, except: string): Promise<void> {
-  await db
+export async function failStaleRuns(db: Db, except?: string): Promise<BackupRun[]> {
+  return db
     .update(backupRuns)
     .set({ status: 'failed', error: 'Stopped when Hangar restarted.', finishedAt: new Date() })
-    .where(and(eq(backupRuns.status, 'running'), ne(backupRuns.id, except)))
+    .where(and(eq(backupRuns.status, 'running'), except ? ne(backupRuns.id, except) : undefined))
+    .returning()
 }
 
 export async function listRuns(db: Db) {

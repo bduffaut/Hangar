@@ -29,7 +29,7 @@ const MAX_RETRY_MS = 100
 
 async function acquire(db: Db, key: string) {
   for (let delay = FIRST_RETRY_MS; ; delay = Math.min(delay * 2, MAX_RETRY_MS)) {
-    const client = await db.$client.connect()
+    const client = await (db.$locks ?? db.$client).connect()
     try {
       const { rows } = await client.query<{ locked: boolean }>(
         'select pg_try_advisory_lock(hashtextextended($1, 0)) as locked',

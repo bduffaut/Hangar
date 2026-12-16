@@ -17,6 +17,7 @@ import {
   configSchemaWithModules,
   isSealed,
 } from '@hangar/shared/config'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { Ctx } from '../../context.ts'
 import { withAdvisoryLock } from '../../db/lock.ts'
 import { raise } from '../../modules/alerts/service.ts'
@@ -48,6 +49,8 @@ import { type ConfigStore, createConfigStore, hashText } from './store.ts'
 const CONFIG_LOCK = 'config:file'
 /** How long after a change in the dashboard the file is written. Changes in a burst are written once. */
 const EXPORT_DELAY_MS = 1000
+/** How long an edit on disk must stay the same before it is applied. */
+const SETTLE_MS = 1000
 
 export type ConfigSource = Revision['source']
 
@@ -125,6 +128,8 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
     changes: string[] = [],
     problems: string[] = [],
     accounts?: Account[],
+    /** The file these changes came from; one saved since then is left for the next check. */
+    from?: string,
   ): Promise<void> {
     const people = accounts ?? (await listAccounts(ctx))
     const context = resolveContext(ctx, people)
@@ -136,7 +141,10 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
     const plain = Object.values(previous?.apps ?? {}).some((app) =>
       Object.values(app.env ?? {}).some((value) => !isSealed(value)),
     )
-    const written = await store.write(text, { keepPrevious: !plain })
+    const newer = from !== undefined && file !== null && file.hash !== from
+    const written = newer
+      ? { hash: hashText(text) }
+      : await store.write(text, { keepPrevious: !plain })
     const latest = await latestRevision(ctx)
     if (latest?.hash === written.hash && !changes.length && !problems.length) return
     await recordRevision(ctx, { hash: written.hash, text, source, changes, problems })
@@ -149,7 +157,12 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
   }
 
   /** The plan for the file as it stands, or for `text` in its place. Assumes the lock is held. */
-  async function planFile(full: boolean, accounts: Account[], text?: string): Promise<PlanOutcome> {
+  async function planFile(
+    full: boolean,
+    accounts: Account[],
+    text?: string,
+    unseen = false,
+  ): Promise<PlanOutcome> {
     const file = text === undefined ? await store.read() : { text }
     if (!file)
       return {
@@ -168,7 +181,7 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
         const before = written ? problemsOf(written.text) : null
         if (before && !Array.isArray(before)) base = desiredState(ctx, before, current, context)
       }
-      const plan = planConfig(current, desired, { base })
+      const plan = planConfig(current, desired, { base, unseen })
       return { ok: true, plan, lines: describePlan(plan), desired }
     } catch (error) {
       if (error instanceof SealedValueError) {
@@ -189,8 +202,8 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
     full: boolean,
   ): Promise<ApplyOutcome> {
     const accounts = await listAccounts(ctx)
-    const outcome = await planFile(full, accounts)
     const file = await store.read()
+    const outcome = await planFile(full, accounts, file?.text, source === 'file')
     if (!outcome.ok) {
       // The text of a bad file is not kept: it may hold values not sealed yet.
       if (file) {
@@ -216,7 +229,7 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
       ...result.failures,
     ]
     const lines = describePlan({ changes: result.applied, problems: [] })
-    await writeFromCurrent(source, lines, problems, accounts)
+    await writeFromCurrent(source, lines, problems, accounts, file?.hash)
     if (problems.length && source === 'file' && file) {
       await alertInvalid(
         file.hash,
@@ -262,8 +275,11 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
       const file = await store.read()
       const latest = await latestRevision(ctx)
       if (file && latest?.hash === file.hash) return
+      // Some programs save in pieces; half a file can look like a whole one with fewer apps.
+      if (file) await sleep(SETTLE_MS)
       await locked(async () => {
         const now = await store.read()
+        if (file && now?.hash !== file.hash) return
         const last = await latestRevision(ctx)
         if (!now) return writeFromCurrent('export')
         if (last?.hash === now.hash) return

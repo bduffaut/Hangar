@@ -1,4 +1,5 @@
 import http from 'node:http'
+import net from 'node:net'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { acceptWebSocket, type WebSocketConnection } from './websocket.ts'
@@ -41,6 +42,26 @@ const next = (ws: WebSocket) =>
   })
 
 describe('the WebSocket server end', () => {
+  it('does not read a second HTTP request off the same connection', async () => {
+    const { url } = await echoServer()
+    let reached = 0
+    app!.server.on('request', (request) => {
+      if (request.url === '/secret') reached++
+    })
+    const { port } = new URL(url)
+    const socket = net.connect(Number(port), '127.0.0.1')
+    const upgraded = new Promise((resolve) => socket.once('data', resolve))
+    socket.write(
+      'GET /ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n' +
+        'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+    )
+    await upgraded
+    socket.write('GET /secret HTTP/1.1\r\nHost: x\r\nX-Hangar-Entrypoint: private\r\n\r\n')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    socket.destroy()
+    expect(reached).toBe(0)
+  })
+
   it('answers text and binary messages, small and large', async () => {
     const { url } = await echoServer()
     const ws = await open(url)

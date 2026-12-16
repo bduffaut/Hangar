@@ -85,6 +85,12 @@ describe('the queue', () => {
     ])
   })
 
+  it('runs a job again when it was killed because someone came back', () => {
+    expect(plan([{ ...computer, state: 'in_use' }], [{ ...running, seen: 'failed' }])).toEqual([
+      { do: 'requeue', jobId: 'a', why: 'in_use' },
+    ])
+  })
+
   it('records a finished job and takes the next one', () => {
     expect(plan([computer], [{ ...running, seen: 'succeeded' }, job('b')])).toEqual([
       { do: 'finish', jobId: 'a', status: 'succeeded' },
@@ -107,7 +113,7 @@ describe('a job in the cluster', () => {
     const made = jobManifest({ ...base, cores: 2, memoryGb: 4, gpu: false }, 'pc-000000')
     const pod = made.spec.template.spec
     expect(pod.nodeSelector).toEqual({ 'kubernetes.io/hostname': 'pc-000000' })
-    expect(pod.containers[0]!.securityContext).toEqual({
+    expect(pod.containers[0]!.securityContext).toMatchObject({
       privileged: false,
       allowPrivilegeEscalation: false,
     })

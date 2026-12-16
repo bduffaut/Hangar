@@ -29,7 +29,7 @@ import {
   restoreCommand,
   volumePath,
 } from '../../platform/restic.ts'
-import { alertBackupFailed } from '../alerts/service.ts'
+import { alertBackupFailed, raise } from '../alerts/service.ts'
 import { getProject, listProjects, type Project } from '../projects/repo.ts'
 import { setDesiredState } from '../projects/service.ts'
 import { getSettings, setSettings } from '../settings/repo.ts'
@@ -494,6 +494,32 @@ async function check(ctx: Ctx, run: repo.BackupRun, repository: Repository, sign
   const result = await restic(ctx, repository, CHECK_COMMAND, { signal })
   if (result.exitCode !== 0) throw new BackupError(resticError(result.output))
   await repo.finishRun(ctx.db, run.id, { status: 'succeeded' })
+}
+
+/**
+ * At start: a backup that Hangar's own restart cut short leaves its app's container paused, which
+ * Docker still calls running, and a restore leaves its app stopped. Nothing else would notice.
+ */
+export async function recoverBackups(ctx: Ctx): Promise<void> {
+  for (const kind of ['app', 'service'] as const) {
+    for (const container of await ctx.runtime.list({ kind })) {
+      // Docker refuses to unpause one that is not paused; that is the usual case.
+      await ctx.docker.unpauseContainer(container.id).catch(() => {})
+    }
+  }
+  for (const run of await repo.failStaleRuns(ctx.db)) {
+    if (run.kind !== 'restore') continue
+    const project = run.projectId ? await getProject(ctx.db, run.projectId) : null
+    await raise(ctx, {
+      userIds: project ? [project.ownerId] : [],
+      kind: 'backup_failed',
+      title: `${project?.name ?? 'An app'}: the restore was interrupted`,
+      body: 'Hangar restarted while it was putting a backup back. Restore it again, then start the app if it is stopped.',
+      projectId: project?.id ?? null,
+      dedupeKey: `restore:${run.id}`,
+      repeatAfterMinutes: 24 * 60,
+    })
+  }
 }
 
 /**

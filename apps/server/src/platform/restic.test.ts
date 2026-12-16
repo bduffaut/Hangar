@@ -38,7 +38,10 @@ describe('restic', () => {
   it('quotes what goes into a command', () => {
     expect(quote("it's")).toBe(`'it'\\''s'`)
     expect(backupCommand('/data/a/b', ['app:a'])).toContain("--tag 'app:a' '/data/a/b'")
-    expect(restoreCommand('abc', '/data/a/b')).toContain("find '/data/a/b' -mindepth 1 -delete")
+    const restore = restoreCommand('abc', '/data/a/b')
+    // Nothing is deleted until the whole snapshot has been read, and nothing makes a repository.
+    expect(restore.indexOf('restic restore')).toBeLessThan(restore.indexOf('-exec rm -rf'))
+    expect(restore).not.toContain('init')
   })
 
   it('reads the backup summary and the snapshot list', () => {
