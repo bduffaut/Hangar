@@ -13,6 +13,9 @@ export class UmamiError extends Error {
   }
 }
 
+/** The password was right, but Umami wants a code Hangar cannot give. */
+export class UmamiTwoFactorError extends Error {}
+
 /** The password every new Umami starts with; Hangar replaces it before anyone else can use it. */
 export const UMAMI_START_USER = 'admin'
 export const UMAMI_START_PASSWORD = 'umami'
@@ -72,11 +75,10 @@ export function createUmami(origin: string) {
         const body = z
           .object({ token: z.string().optional(), requiresTwoFactor: z.boolean().optional() })
           .parse(await call('/api/auth/login', { method: 'POST', body: { username, password } }))
+        if (!body.token && body.requiresTwoFactor) throw new UmamiTwoFactorError()
         return body.token ?? null
       } catch (error) {
-        if (error instanceof UmamiError && (error.status === 401 || error.status === 403)) {
-          return null
-        }
+        if (error instanceof UmamiError && error.status === 401) return null
         throw error
       }
     },

@@ -30,9 +30,11 @@ export function backupDue(
   const [hour, minute] = schedule.time.split(':').map(Number) as [number, number]
   const sinceTime = now.hour * 60 + now.minute - (hour * 60 + minute)
   if (sinceTime < 0) return false
-  // Today's backup time, as an instant: `sinceTime` whole minutes ago.
-  const todayAt = at.getTime() - sinceTime * 60_000 - at.getSeconds() * 1000 - at.getMilliseconds()
-  return !lastStartedAt || lastStartedAt.getTime() < todayAt
+  if (!lastStartedAt || at.getTime() - lastStartedAt.getTime() > 36 * 60 * 60_000) return true
+  // By the clock on the wall, so a night when an hour repeats still has one backup.
+  const last = zonedParts(lastStartedAt, schedule.timezone)
+  const today = last.day === now.day && last.month === now.month
+  return !(today && last.hour * 60 + last.minute >= hour * 60 + minute)
 }
 
 /** Whether a monthly check of the repository is due: none in the last 30 days. */

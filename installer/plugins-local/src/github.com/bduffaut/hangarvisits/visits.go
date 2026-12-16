@@ -27,6 +27,9 @@ type Config struct {
 	ScriptPath string `json:"scriptPath,omitempty"`
 	// MaxBytes is the largest page changed; a bigger one is sent as it is.
 	MaxBytes int `json:"maxBytes,omitempty"`
+	// StripCookies turns this into another middleware: it adds no script, and keeps these cookies
+	// from the app behind it, both ways (see cookies.go).
+	StripCookies []string `json:"stripCookies,omitempty"`
 }
 
 // CreateConfig returns the defaults Traefik fills in before reading the routing file.
@@ -50,6 +53,9 @@ type visits struct {
 // New makes the middleware for one site. Both values end up inside an HTML attribute, so they are
 // checked strictly.
 func New(_ context.Context, next http.Handler, config *Config, _ string) (http.Handler, error) {
+	if len(config.StripCookies) > 0 {
+		return newCookieGuard(next, config.StripCookies), nil
+	}
 	if !uuidPattern.MatchString(config.WebsiteID) {
 		return nil, errors.New("hangarvisits: websiteId must be a lowercase UUID")
 	}

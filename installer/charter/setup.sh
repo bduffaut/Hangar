@@ -77,7 +77,8 @@ UNIT
 TERMINAL_USER="${SUDO_USER:-}"
 if [ -n "$TERMINAL_USER" ] && [ "$TERMINAL_USER" != root ]; then
   command -v tmux >/dev/null 2>&1 || { echo "Installing tmux…"; apt-get install -y -qq tmux >/dev/null; }
-  # The key stays readable by root only; systemd hands it to the terminal when it starts.
+  # The file is readable by root only. The terminal gets the key in its environment, where this
+  # person's own programs can see it too; after the first report it no longer lets anyone join.
   cat >/etc/systemd/system/hangar-terminal.service <<UNIT
 [Unit]
 Description=Hangar's terminal on this computer, and the programs it keeps running
@@ -108,15 +109,10 @@ if [ -f /etc/systemd/system/hangar-terminal.service ]; then
 fi
 
 if [ -d /mnt/c/ProgramData ]; then
-  WIN=/mnt/c/ProgramData/hangar-charter
-  install -d "$WIN"
-  for f in watcher.ps1 install-watcher.ps1 keeper.ps1; do
-    curl -fsSL "$URL/api/m/cluster/files/$f" -o "$WIN/$f"
-  done
   echo
-  echo "Two steps are left, in Windows. In PowerShell opened as administrator, run:"
-  echo '  powershell -ExecutionPolicy Bypass -File C:\ProgramData\hangar-charter\install-watcher.ps1'
-  echo '  powershell -ExecutionPolicy Bypass -File C:\ProgramData\hangar-charter\keeper.ps1'
+  echo "Two steps are left, in Windows. In PowerShell opened as administrator, run these two lines:"
+  echo "  & ([scriptblock]::Create((irm $URL/api/m/cluster/files/install-watcher.ps1))) -Hangar $URL"
+  echo "  & ([scriptblock]::Create((irm $URL/api/m/cluster/files/keeper.ps1)))"
   echo "The first tells Hangar when you are using this PC. Until it runs, Hangar sends it nothing."
   echo "The second starts Linux with Windows, so this PC comes back by itself after a restart."
 fi

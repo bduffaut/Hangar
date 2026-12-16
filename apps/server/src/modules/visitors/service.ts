@@ -17,6 +17,7 @@ import {
   createUmami,
   type Umami,
   UmamiError,
+  UmamiTwoFactorError,
   type UmamiTotals,
   UMAMI_START_PASSWORD,
   UMAMI_START_USER,
@@ -166,6 +167,13 @@ async function withToken<T>(ctx: Ctx, t: Tracker, work: (token: string) => Promi
 }
 
 function stateOf(error: unknown): { state: VisitorsState; message: string } {
+  if (error instanceof UmamiTwoFactorError) {
+    return {
+      state: 'signin_failed',
+      message:
+        'Two-factor sign-in is on for Umami’s admin, so Hangar cannot sign in. Turn it off in Umami, under that account’s security settings.',
+    }
+  }
   const state = (error as { visitorsState?: VisitorsState }).visitorsState
   if (state) return { state, message: (error as Error).message }
   if (error instanceof UmamiError && error.status === 0) {
@@ -238,6 +246,31 @@ async function syncSite(ctx: Ctx, umami: Umami, token: string, project: Project)
   await ctx.db.update(projects).set({ visitorsSiteId: id }).where(eq(projects.id, project.id))
   checked.set(id, { key, at: Date.now() })
   ctx.log.info({ project: project.name }, 'Added to Umami: its visits are counted')
+}
+
+/**
+ * `UMAMI_PASSWORD` is only Hangar's copy: Umami keeps the password itself. So when someone edits
+ * it, it is changed in Umami too, with the old one. If the old one no longer works there, the edit
+ * is how they tell Hangar the password Umami already has. Best effort; the next sync reports.
+ */
+export async function followPasswordChange(
+  ctx: Ctx,
+  project: Project,
+  before: string | undefined,
+  after: string | undefined,
+): Promise<void> {
+  if (before === after) return
+  const settings = await getSettings(ctx.db)
+  if (settings.visitorsApp !== project.id) return
+  session = null
+  if (!before || !after || after.length < 8) return
+  try {
+    const { umami } = await tracker(ctx, settings)
+    const token = await umami.login(UMAMI_START_USER, before)
+    if (token) await umami.changePassword(token, before, after)
+  } catch (error) {
+    ctx.log.warn({ err: error }, 'Could not change the password in Umami')
+  }
 }
 
 /** Called when an app is installed from the catalog: the first Umami becomes the tracker. */

@@ -90,6 +90,14 @@ export async function heldAlerts(db: Db): Promise<Alert[]> {
     .orderBy(alerts.createdAt)
 }
 
+/** Alerts since `since` that are neither sent nor held. */
+export async function unsentAlerts(db: Db, since: Date): Promise<Alert[]> {
+  return db
+    .select()
+    .from(alerts)
+    .where(and(gt(alerts.createdAt, since), isNull(alerts.sentAt), isNull(alerts.heldAt)))
+}
+
 export async function pruneAlerts(db: Db): Promise<void> {
   const before = new Date(Date.now() - ALERTS_KEPT_DAYS * 86_400_000)
   await db.delete(alerts).where(lt(alerts.createdAt, before))

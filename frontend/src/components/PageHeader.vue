@@ -2,14 +2,18 @@
 // The top of every page: the title in the display face, one line of context under it, and the
 // page's actions on the right (below the title on phones). Slots: `before` (above the title, e.g.
 // a back link), `meta` (readings under the context line), `actions`.
-defineProps<{ title: string; subtitle?: string }>()
+// `as="p"` for a page whose content brings its own h1, like the Guide.
+withDefaults(defineProps<{ title: string; subtitle?: string; as?: 'h1' | 'p' }>(), {
+  subtitle: undefined,
+  as: 'h1',
+})
 </script>
 
 <template>
   <header class="hg-page-header">
     <div class="hg-page-heading">
       <slot name="before" />
-      <h1 class="hg-page-title">{{ title }}</h1>
+      <component :is="as" class="hg-page-title">{{ title }}</component>
       <p v-if="subtitle" class="hg-page-context">{{ subtitle }}</p>
       <div v-if="$slots.meta" class="hg-page-meta"><slot name="meta" /></div>
     </div>

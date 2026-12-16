@@ -82,7 +82,7 @@ export const catalogAppSchema = z
           kind: z.literal('accept'),
           label: z.string().min(1),
           hint: z.string().min(1),
-          link: z.url().optional(),
+          link: z.url({ protocol: /^https$/ }).optional(),
           value: z.string(),
         }),
       )

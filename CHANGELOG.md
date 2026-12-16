@@ -8,6 +8,17 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Security and reliability audit (2026-12-16)
 
+- **Apps with a private https address no longer receive your Hangar sign-in.** Browsers share cookies
+  between ports of one address; the proxy now keeps Hangar's own from the app.
+- Builds may use half the memory and wait when the disk is nearly full, so a runaway one cannot take
+  the computer down.
+- Alerts that could not be sent are tried again for six hours.
+- Scheduled jobs run once on the nights the clocks change, and still run after a short restart.
+- Changing `UMAMI_PASSWORD` in Hangar changes it in Umami too.
+- Password reset links stop working once the password changes, and someone taken off a team stops
+  seeing an app's live logs at once.
+- A failed `hangar-update` keeps the way back, and uninstalling offers to remove the cluster.
+- The proxy is Traefik 3.7.
 - Another account's kept data can no longer be exported, backed up, restored over or deleted through
   a storage name that happens to match.
 - Restoring a backup reads all of it first, and only then replaces the app's data.

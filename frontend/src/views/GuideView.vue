@@ -63,7 +63,7 @@ function mark(text: string): { text: string; hit: boolean }[] {
 
 <template>
   <div class="hg-guide-page">
-    <PageHeader :title="guideCopy.title" :subtitle="guideCopy.intro">
+    <PageHeader as="p" :title="guideCopy.title" :subtitle="guideCopy.intro">
       <template #actions>
         <BaseButton icon="book" :label="guideCopy.showTour" @click="restartTour" />
       </template>

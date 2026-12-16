@@ -282,13 +282,18 @@ export const clusterModule = defineModule({
       const running = (await store.activeJobs(ctx.db)).some(
         (j) => j.status === 'running' && j.computerId === computer.id,
       )
-      return { state: availability(next, now), keepAwake: isAway(next, now) || running }
+      return {
+        state: availability(next, now),
+        keepAwake: isAway(next, now) || running,
+        keepJobs: await store.jobIds(ctx.db),
+      }
     })
 
     route(http, contract.agentJoin, async ({ request }) => {
       const computer = await computerOf(ctx, request.headers.authorization)
-      // Once it runs jobs it has no more use for the join key, and neither does a thief of its own.
-      if (computer.report?.joined) {
+      // Its first report comes after it joined. From then on it has no use for the join key, and
+      // neither does anyone who got hold of its own.
+      if (computer.report) {
         throw new UserError(
           409,
           'already_joined',

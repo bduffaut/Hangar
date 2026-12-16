@@ -93,7 +93,7 @@ export function projectRoutes(http: Http) {
     // An admin may stop sharing anyone's app, so look it up before the access check.
     const found = await getProject(ctx.db, params.id)
     const project =
-      found && auth.user.role === 'admin' && body.teamId === null
+      found?.teamId && auth.user.role === 'admin' && body.teamId === null
         ? found
         : await usableProject(ctx, auth.user.id, params.id)
     await shareProject(ctx, auth.user, project, body.teamId)
@@ -191,5 +191,6 @@ export function projectRoutes(http: Http) {
         stream.close()
       })
     },
+    ({ project }, userId) => usableProject(ctx, userId, project.id),
   )
 }

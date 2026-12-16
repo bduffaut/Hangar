@@ -17,22 +17,27 @@ install -d -m 0700 "$backups"
 stamp=$(date +%Y%m%d-%H%M%S)
 docker exec hangar-db pg_dump -U hangar hangar | gzip >"$backups/pre-update-$stamp.sql.gz"
 chmod 600 "$backups/pre-update-$stamp.sql.gz"
-# Keep the three newest backups.
-ls -1t "$backups"/pre-update-*.sql.gz 2>/dev/null | tail -n +4 | xargs -r rm -f
 ok "Backup saved to $backups/pre-update-$stamp.sql.gz"
 
 step "Refueling..." "Downloading the newest images and restarting Hangar."
 previous_image=$(awk -F= '/^HANGAR_IMAGE=/ {print $2}' "$HANGAR_DIR/.env")
 if [ -n "${HANGAR_VERSION:-}" ]; then
-  sed -i "s|^HANGAR_VERSION=.*|HANGAR_VERSION=$HANGAR_VERSION|; s|^HANGAR_IMAGE=.*|HANGAR_IMAGE=ghcr.io/bduffaut/hangar-core:$HANGAR_VERSION|" "$HANGAR_DIR/.env"
+  # Compose prefers these to .env, which is changed only once the new image is here: a failed
+  # download leaves the version that works on record.
+  export HANGAR_VERSION HANGAR_IMAGE="ghcr.io/bduffaut/hangar-core:$HANGAR_VERSION"
+else
+  unset HANGAR_IMAGE
 fi
-image=$(awk -F= '/^HANGAR_IMAGE=/ {print $2}' "$HANGAR_DIR/.env")
+image="${HANGAR_IMAGE:-$previous_image}"
 # An image without a registry path (installed with `pnpm ship`) exists only on this server.
 case "$image" in */*) ;; *) HANGAR_SKIP_PULL=1 ;; esac
 if [ "${HANGAR_SKIP_PULL:-0}" = 1 ]; then
   compose pull --quiet hangar-db hangar-proxy
 else
   compose pull --quiet
+fi
+if [ -n "${HANGAR_VERSION:-}" ]; then
+  sed -i "s|^HANGAR_VERSION=.*|HANGAR_VERSION=$HANGAR_VERSION|; s|^HANGAR_IMAGE=.*|HANGAR_IMAGE=$image|" "$HANGAR_DIR/.env"
 fi
 # Each release carries its own stack files (compose, proxy config, scripts); use the new ones.
 staging=$(mktemp -d)
@@ -84,12 +89,19 @@ if ! wait_for_core; then
   printf '\n%sError:%s Hangar did not become healthy after the update.\n' "$RED$BOLD" "$RESET" >&2
   printf 'See what went wrong: docker logs hangar-core\n' >&2
   db="docker exec hangar-db"
+  files="-f $HANGAR_DIR/docker-compose.yml"
+  if grep -qx 'HANGAR_PUBLIC_HTTPS=1' "$HANGAR_DIR/.env"; then
+    files="$files -f $HANGAR_DIR/docker-compose.public.yml"
+  fi
   printf '\nTo go back to the version you had before:\n' >&2
-  printf '  1. In %s/.env, set HANGAR_IMAGE=%s\n' "$HANGAR_DIR" "$previous_image" >&2
-  printf '  2. %s dropdb -U hangar --force hangar && %s createdb -U hangar hangar\n' "$db" "$db" >&2
-  printf '  3. gunzip -c %s/pre-update-%s.sql.gz | docker exec -i hangar-db psql -q -U hangar hangar\n' "$backups" "$stamp" >&2
-  printf '  4. docker compose --project-directory %s up -d\n' "$HANGAR_DIR" >&2
+  printf '  1. docker stop hangar-core\n' >&2
+  printf '  2. In %s/.env, set HANGAR_IMAGE=%s\n' "$HANGAR_DIR" "$previous_image" >&2
+  printf '  3. %s dropdb -U hangar --force hangar && %s createdb -U hangar hangar\n' "$db" "$db" >&2
+  printf '  4. gunzip -c %s/pre-update-%s.sql.gz | docker exec -i hangar-db psql -q -1 -v ON_ERROR_STOP=1 -U hangar hangar\n' "$backups" "$stamp" >&2
+  printf '  5. docker compose --project-directory %s %s up -d\n' "$HANGAR_DIR" "$files" >&2
   exit 1
 fi
 ok "Hangar is back up"
+# Only now that the new version works: until here, each of these might be the way back.
+prune_backups pre-update 3
 printf '\n%sMaintenance complete.%s\n' "$GREEN$BOLD" "$RESET"

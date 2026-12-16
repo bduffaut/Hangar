@@ -1,7 +1,10 @@
 <script setup lang="ts">
 // An empty place that invites the next step. Without art of its own it draws a short planned
 // course ending in an open waypoint: the route is there, nothing has flown it yet.
-defineProps<{ title: string; body?: string }>()
+withDefaults(defineProps<{ title: string; body?: string; heading?: 'h1' | 'h3' }>(), {
+  body: undefined,
+  heading: 'h3',
+})
 </script>
 
 <template>
@@ -13,7 +16,7 @@ defineProps<{ title: string; body?: string }>()
         <path class="hg-empty-wp" d="M108 4 L116 12 L108 20 L100 12 Z" />
       </svg>
     </slot>
-    <h3>{{ title }}</h3>
+    <component :is="heading" class="hg-empty-title">{{ title }}</component>
     <p v-if="body" class="hg-muted">{{ body }}</p>
     <div v-if="$slots.default" class="hg-empty-actions"><slot /></div>
   </div>
@@ -46,7 +49,7 @@ defineProps<{ title: string; body?: string }>()
   stroke: var(--hg-ink-muted);
   stroke-width: 1.5;
 }
-.hg-empty h3 {
+.hg-empty-title {
   font-family: var(--hg-display);
   font-weight: var(--hg-weight-semibold);
   font-size: var(--hg-size-xl);

@@ -80,7 +80,11 @@ type Middleware =
   | HeaderMiddleware
   | { redirectScheme: { scheme: 'https'; permanent: boolean } }
   | { stripPrefix: { prefixes: string[] } }
-  | { plugin: { [VISITS_PLUGIN]: { websiteId: string; scriptPath: string } } }
+  | {
+      plugin: {
+        [VISITS_PLUGIN]: { websiteId: string; scriptPath: string } | { stripCookies: string[] }
+      }
+    }
 
 export interface DynamicConfig {
   http: {
@@ -114,10 +118,18 @@ export const ENTRYPOINT_HEADER = 'X-Hangar-Entrypoint'
 /** Carries the key that opens Traefik's API. */
 export const PROXY_API_KEY_HEADER = 'X-Hangar-Proxy-Key'
 
+/** The browser's sign-in to Hangar, and a sign-in with GitHub under way. */
+export const SESSION_COOKIE = 'hangar_session'
+export const FLOW_COOKIE = 'hangar_github_flow'
+/** Both names of each: plain, and with the prefix used over HTTPS. */
+const OWN_COOKIES = [SESSION_COOKIE, FLOW_COOKIE].flatMap((name) => [name, `__Host-${name}`])
+
 const CORE = 'core'
 const FROM_WEB = 'from-web'
 const FROM_PUBLIC = 'from-public'
 const FROM_PRIVATE = 'from-private'
+const FROM_SECURE = 'from-secure'
+const OWN_COOKIES_GUARD = 'own-cookies-guard'
 const HTTPS_PROTO = 'https-proto'
 const TO_HTTPS = 'to-https'
 
@@ -171,6 +183,8 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
     [FROM_WEB]: entrypointHeader('web'),
     [FROM_PUBLIC]: entrypointHeader('public'),
     [FROM_PRIVATE]: entrypointHeader('private'),
+    // Port 443 without Cloudflare in front: public, but its client address header means nothing.
+    [FROM_SECURE]: entrypointHeader('websecure'),
     // Tailscale ends TLS before the request reaches the proxy, so the app is told it was https.
     [HTTPS_PROTO]: {
       headers: { customRequestHeaders: { 'X-Forwarded-Proto': 'https' } },
@@ -237,7 +251,14 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
       ? { certResolver: input.https.staging ? ACME_STAGING_RESOLVER : ACME_RESOLVER }
       : null
   const secureTwin = (name: string, router: Router) => {
-    if (tls) routers[`secure_${name}`] = { ...router, entryPoints: [SECURE_ENTRYPOINT], tls }
+    if (!tls) return
+    const middlewares = router.middlewares?.map((m) => (m === FROM_PUBLIC ? FROM_SECURE : m))
+    routers[`secure_${name}`] = {
+      ...router,
+      ...(middlewares ? { middlewares } : {}),
+      entryPoints: [SECURE_ENTRYPOINT],
+      tls,
+    }
   }
   secureTwin('address-check', routers['address-check'])
   if (routers.hooks) secureTwin('hooks', routers.hooks)
@@ -268,11 +289,16 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
     // Private HTTPS (D57): an entrypoint of its own per app, on the computer's loopback, so no Host
     // matching is needed and Tailscale only has to pass the port through.
     if (app.httpsPort) {
+      // Cookies ignore ports, and this app shares the Control Tower's name: it must not be handed
+      // its visitors' Hangar sessions. If the plugin did not load, Traefik drops this route.
+      middlewares[OWN_COOKIES_GUARD] = {
+        plugin: { [VISITS_PLUGIN]: { stripCookies: OWN_COOKIES } },
+      }
       routers[`https-${app.name}`] = {
         entryPoints: [httpsEntrypoint(app.httpsPort)],
         rule: 'PathPrefix(`/`)',
         service,
-        middlewares: [HTTPS_PROTO],
+        middlewares: [OWN_COOKIES_GUARD, HTTPS_PROTO],
       }
     }
     if (app.hostnames?.length) {

@@ -84,13 +84,21 @@ export const keptSessionView = keptSession.extend({
 /** What keeps the computer reachable while you are away, as it last reported (D91). */
 export const computerHealth = z.object({
   /** When Windows last started; null on Linux or when not known. */
-  windowsStartedAt: z.string().nullable(),
+  windowsStartedAt: z.string().max(40).nullable(),
   /** When Linux (WSL) last started. */
-  linuxStartedAt: z.string().nullable(),
+  linuxStartedAt: z.string().max(40).nullable(),
   /** Whether WSL is set to start with Windows, before anyone signs in. */
   startsWithWindows: z.boolean().nullable(),
   /** Each part Hangar needs, and whether it is running. */
-  services: z.array(z.object({ name: z.string(), running: z.boolean(), restarts: z.number() })),
+  services: z
+    .array(
+      z.object({
+        name: z.string().max(60),
+        running: z.boolean(),
+        restarts: z.number().int().nonnegative().max(1_000_000),
+      }),
+    )
+    .max(20),
 })
 export type ComputerHealth = z.infer<typeof computerHealth>
 
@@ -154,7 +162,14 @@ export const computerCreated = z.object({
 export const computerUpdate = z.object({
   paused: z.boolean().optional(),
   /** Null ends away mode. */
-  awayUntil: z.iso.datetime().nullable().optional(),
+  awayUntil: z.iso
+    .datetime()
+    .refine((at) => {
+      const ahead = new Date(at).getTime() - Date.now()
+      return ahead > 0 && ahead < 366 * 24 * 60 * 60_000
+    }, 'Pick a time within the next year.')
+    .nullable()
+    .optional(),
   idleMinutes: z.number().int().min(1).max(240).optional(),
   terminal: z.boolean().optional(),
   kept: z
@@ -219,9 +234,9 @@ export const agentReport = z.object({
   /** A full-screen app or game. */
   fullScreen: z.boolean(),
   /** When someone last signed in or unlocked. */
-  signedInAt: z.string().nullable(),
-  cores: z.number().int().positive(),
-  memoryGb: z.number().positive(),
+  signedInAt: z.string().max(40).nullable(),
+  cores: z.number().int().positive().max(4096),
+  memoryGb: z.number().positive().max(100_000),
   gpu: z.string().max(100).nullable(),
   joined: z.boolean(),
   /** Sent by agents from D91 on. */
@@ -233,6 +248,8 @@ export const agentReply = z.object({
   state: z.enum(COMPUTER_STATES),
   /** Keep the computer from sleeping: it is away, or a job is running. */
   keepAwake: z.boolean(),
+  /** Jobs whose kept folder stays on the computer; the folder of any other is deleted. */
+  keepJobs: z.array(z.uuid()),
 })
 
 export const agentJoin = z.object({

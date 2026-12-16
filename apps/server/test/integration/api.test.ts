@@ -1084,7 +1084,10 @@ describe('accounts', () => {
         },
       })
     expect((await report('Bearer not-the-key-of-any-computer')).status).toBe(401)
-    expect((await report(`Bearer ${key}`)).json()).toEqual({ state: 'in_use', keepAwake: false })
+    expect((await report(`Bearer ${key}`)).json()).toMatchObject({
+      state: 'in_use',
+      keepAwake: false,
+    })
 
     const tooBig = await send('POST', '/api/m/cluster/jobs', {
       name: 'big',

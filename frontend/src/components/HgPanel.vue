@@ -74,6 +74,7 @@ withDefaults(
 .hg-panel-actions {
   display: flex;
   flex-wrap: wrap;
+  white-space: nowrap;
   gap: var(--hg-space-2);
 }
 .hg-panel-body {

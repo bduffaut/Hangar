@@ -78,7 +78,10 @@ const podsOf = async (api: KubeApi, name: string) => {
 /** Image problems never fix themselves, so the job fails with the reason instead of waiting. */
 const BAD_IMAGE = ['ErrImagePull', 'ImagePullBackOff', 'InvalidImageName', 'CreateContainerError']
 
-async function look(api: KubeApi, name: string): Promise<Seen> {
+/** A job that has not begun by now never will: no room, or a runtime the computer lacks. */
+const START_WITHIN_MS = 30 * 60_000
+
+async function look(api: KubeApi, name: string, startedAt: Date | null, now: Date): Promise<Seen> {
   const found = await api.request('GET', `${jobsPath}/${name}`)
   if (found.status === 404) return { state: 'missing', note: null }
   if (found.status !== 200) return { state: 'running', note: null }
@@ -100,6 +103,14 @@ async function look(api: KubeApi, name: string): Promise<Seen> {
     return {
       state: 'failed',
       note: `The image could not be started: ${(waiting.message ?? waiting.reason).slice(0, 200)}`,
+    }
+  }
+  const begun = container && !waiting
+  if (!begun && startedAt && now.getTime() - startedAt.getTime() > START_WITHIN_MS) {
+    const why = waiting?.reason ? ` (${waiting.reason})` : ''
+    return {
+      state: 'failed',
+      note: `It did not start within 30 minutes${why}. Check its image, cores, memory and graphics card.`,
     }
   }
   return { state: 'running', note: null }
@@ -171,7 +182,8 @@ async function syncOnce(ctx: Ctx, now = new Date()): Promise<void> {
     const rows = await store.activeJobs(ctx.db)
     const seen = new Map<string, Seen>()
     for (const job of rows) {
-      if (job.status === 'running') seen.set(job.id, await look(api, kubeJobName(job)))
+      if (job.status === 'running')
+        seen.set(job.id, await look(api, kubeJobName(job), job.startedAt, now))
     }
     const jobs: PlanJob[] = rows.map((job) => ({
       id: job.id,

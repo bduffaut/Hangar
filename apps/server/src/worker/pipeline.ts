@@ -41,6 +41,9 @@ import { copiesOf } from './copies.ts'
 export const ABORT_CANCEL = 'cancel'
 export const ABORT_SHUTDOWN = 'shutdown'
 
+/** Builds do not start with less free disk than this. */
+const BUILD_DISK_FLOOR = 2 * 1024 ** 3
+
 export class PipelineError extends Error {
   constructor(
     readonly code: FailureCode,
@@ -364,6 +367,14 @@ async function build(
   if (noCache) log.system('Env vars changed since the last build; building without the cache')
   const builderName = ownerBuilderName(project.ownerId)
   const advanced = project.advanced ?? {}
+  // A disk filled by a build would stop every app on the computer, databases first.
+  const host = await ctx.hostMetrics.sample().catch(() => null)
+  if (host && host.diskTotalBytes - host.diskUsedBytes < BUILD_DISK_FLOOR) {
+    throw new PipelineError(
+      'build_failed',
+      'Less than 2 GB of disk is free, so Hangar did not start the build. Free some space (Settings → Storage shows what uses it), then deploy again',
+    )
+  }
   await step('build_failed', signal, async () => {
     await ctx.builder.ensureBuilder(builderName, await ensureOwnerNetwork(ctx, project.ownerId))
     await ctx.builder.build({

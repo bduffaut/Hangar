@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { gitEnv, withTokenFallback } from './git.ts'
 
 describe('gitEnv', () => {
+  const plain = { GIT_TERMINAL_PROMPT: '0', GIT_ALLOW_PROTOCOL: 'https:file' }
+
   it('sends the GitHub token to github.com only', () => {
     expect(gitEnv('https://github.com/me/app', 'tok').GIT_CONFIG_VALUE_0).toMatch(
       /^Authorization: Basic /,
@@ -15,12 +17,12 @@ describe('gitEnv', () => {
       'http://github.com/me/app',
       'file:///repo/x.git',
     ]) {
-      expect(gitEnv(url, 'tok'), url).toEqual({ GIT_TERMINAL_PROMPT: '0' })
+      expect(gitEnv(url, 'tok'), url).toEqual(plain)
     }
   })
 
   it('sends nothing without a token', () => {
-    expect(gitEnv('https://github.com/me/app', null)).toEqual({ GIT_TERMINAL_PROMPT: '0' })
+    expect(gitEnv('https://github.com/me/app', null)).toEqual(plain)
   })
 })
 

@@ -42,7 +42,14 @@ const serverName = navCopy.thisServer.toLowerCase()
 
 async function load() {
   error.value = null
-  account.value = await api('getAccount').catch(() => null)
+  try {
+    account.value = await api('getAccount')
+  } catch (e) {
+    // Not the same as "GitHub is not connected", so it says what happened.
+    error.value = messageOf(e)
+    repos.value = []
+    return
+  }
   await projects.ensureLoaded().catch(() => {})
   if (!account.value?.github.connected) {
     repos.value = []

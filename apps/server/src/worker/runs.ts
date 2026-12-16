@@ -1,8 +1,9 @@
-import { cronMatches, parseCron } from '@hangar/shared'
+import { cronDue, parseCron } from '@hangar/shared'
 import type { Ctx } from '../context.ts'
 import { getDeployment } from '../modules/deployments/repo.ts'
 import { getEnv } from '../modules/env-vars/service.ts'
 import { alertJobFailed } from '../modules/alerts/service.ts'
+import { isRestoring } from '../modules/backups/repo.ts'
 import * as repo from '../modules/jobs/repo.ts'
 import { RUN_OUTPUT_MAX_BYTES, RUNS_KEPT_PER_APP, startRun } from '../modules/jobs/service.ts'
 import { getProject } from '../modules/projects/repo.ts'
@@ -14,6 +15,8 @@ import { ensureStack } from './stack.ts'
 // can show it as it comes, and once more at the end.
 
 const FLUSH_MS = 2_000
+/** How far back a schedule missed during a restart is still honoured. */
+const CATCH_UP_MINUTES = 5
 
 /** The container of one run, e.g. `hangar-run-blog-1a2b3c4d`. */
 export const runContainerName = (projectName: string, runId: string) =>
@@ -66,6 +69,14 @@ export async function executeRun(
     return
   }
 
+  // A command would start the app's databases on files that are being replaced.
+  if (await isRestoring(ctx.db, project.id)) {
+    await finish({
+      status: 'failed',
+      error: 'A backup of this app is being restored. Try again when it is done.',
+    })
+    return
+  }
   // The same check as at every deploy: what only an admin can grant goes with the admin role.
   if (!(await ownerMayRun(ctx, project))) {
     await finish({
@@ -151,8 +162,13 @@ export async function startDueJobs(ctx: Ctx, now = new Date()): Promise<void> {
   const minute = new Date(Math.floor(now.getTime() / 60_000) * 60_000)
   for (const job of await repo.listEnabledJobs(ctx.db)) {
     const cron = parseCron(job.schedule)
-    if (!cron || !cronMatches(cron, minute, job.timezone)) continue
-    if (!(await repo.claimMinute(ctx.db, job.id, minute))) continue
+    if (!cron) continue
+    // The last few minutes too: a job due while Hangar was restarting still runs, once. Claiming
+    // the minute keeps one that already ran, or was made since, from running again.
+    const due = Array.from({ length: CATCH_UP_MINUTES + 1 }, (_, i) => i)
+      .map((ago) => new Date(minute.getTime() - ago * 60_000))
+      .find((at) => cronDue(cron, at, job.timezone))
+    if (!due || !(await repo.claimMinute(ctx.db, job.id, due))) continue
     const project = await getProject(ctx.db, job.projectId)
     // A stopped app's jobs wait until it runs again.
     if (!project || project.desiredState !== 'running' || !project.currentDeploymentId) continue

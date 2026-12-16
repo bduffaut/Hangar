@@ -109,7 +109,12 @@ const chooseRepos = () => window.open(githubApp.value!.installUrl, '_blank', 'no
 
 async function signOutEverywhere() {
   if (!(await confirm({ ...accountCopy.signOutConfirm, danger: true }))) return
-  await api('signOutEverywhere')
+  try {
+    await api('signOutEverywhere')
+  } catch (e) {
+    notify.error(messageOf(e))
+    return
+  }
   session.apply(null)
   await router.push({ name: 'login' })
 }

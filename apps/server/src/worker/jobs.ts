@@ -19,6 +19,7 @@ import {
   checkAppsUp,
   checkComputer,
   deliverAlert,
+  retryAlerts,
   sendHeldAlerts,
 } from '../modules/alerts/service.ts'
 import { pruneAlerts } from '../modules/alerts/repo.ts'
@@ -160,6 +161,7 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
     void moduleRegistry(ctx).runTasks()
     await startDueJobs(ctx)
     await sendHeldAlerts(ctx)
+    await retryAlerts(ctx)
     await startDueBackup(ctx).catch((error: unknown) =>
       ctx.log.warn({ err: error }, 'Could not start the nightly backup'),
     )

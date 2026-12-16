@@ -60,6 +60,20 @@ describe('app archives', () => {
     expect(names).toEqual(['manifest.json', 'volume:data', 'volume:empty', 'volume:big'])
   })
 
+  it('tells a wrong passphrase from damage even when the noise looks like an entry', async () => {
+    const file = path.join(dir, 'noise.hangar')
+    await writeArchive(file, 'correct horse battery', async (w) => {
+      await w.put('not-the-manifest', Buffer.from('x'))
+    })
+    const verify = () => verifyArchive(file, 'correct horse battery', 1024)
+    await expect(verify()).rejects.toThrow('is damaged')
+    // What a wrong passphrase leaves: something readable whose tag does not match.
+    const bytes = await readFile(file)
+    bytes[bytes.length - 1]! ^= 1
+    await writeFile(file, bytes)
+    await expect(verify()).rejects.toThrow('could not be opened')
+  })
+
   it('refuses a wrong passphrase', async () => {
     const file = await sample('d.hangar')
     await expect(verifyArchive(file, 'wrong horse battery', 1024)).rejects.toThrow(

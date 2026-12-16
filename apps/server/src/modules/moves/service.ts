@@ -36,7 +36,7 @@ import {
   listAppVolumes,
   replaceAppStorage,
 } from '../storage/repo.ts'
-import { keptVolumeName, volumeOwnership } from '../storage/service.ts'
+import { dataVolumeName, keptVolumeName, volumeOwnership } from '../storage/service.ts'
 import { ArchiveError, readArchive, verifyArchive, writeArchive } from './archive.ts'
 
 // Moving an app to another Hangar (D71). Export writes one encrypted file with the app's settings,
@@ -335,6 +335,17 @@ export async function importApp(
       `An app named "${appName}" already exists here.`,
       'Bring it in under another name.',
     )
+  }
+  // Files unpacked over older ones would leave a mix of both, which can ruin a database.
+  for (const volume of manifest.volumes.filter((v) => v.entry)) {
+    if (await ctx.docker.inspectDataVolume(dataVolumeName(appName, volume.name))) {
+      throw new UserError(
+        409,
+        'data_kept',
+        `This Hangar still keeps data of an earlier app named "${appName}".`,
+        'Delete it under Settings → Storage if you no longer need it, or bring the app in under another name.',
+      )
+    }
   }
   for (const service of app.services ?? []) {
     if (!isValidImageRef(service.image))

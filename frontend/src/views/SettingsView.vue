@@ -10,7 +10,7 @@ import {
   toastCopy,
   TUNNEL_SERVICE_URL,
 } from '@hangar/shared'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import CopyField from '../components/CopyField.vue'
@@ -25,6 +25,7 @@ import LibrariesPanel from '../components/LibrariesPanel.vue'
 import PortsPanel from '../components/PortsPanel.vue'
 import VisitorsPanel from '../components/VisitorsPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
+import { useCurrentInView } from '../composables/useCurrentInView.ts'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { cleanCpuModel, formatBytes } from '../lib/format.ts'
 import {
@@ -66,6 +67,9 @@ async function load() {
   info.value = await api('systemInfo').catch(() => null)
 }
 onMounted(load)
+const sectionNav = ref<HTMLElement | null>(null)
+const showSection = useCurrentInView(sectionNav)
+watch(sectionNav, (nav) => nav && showSection())
 
 // One section at a time, chosen in the side menu (and in the address, so links can open one).
 type Section = keyof typeof settingsCopy.sections
@@ -162,7 +166,7 @@ const saveTunnel = (token: string | null) =>
   </div>
 
   <div v-else class="hg-settings-layout">
-    <nav class="hg-settings-nav" aria-label="Settings sections">
+    <nav ref="sectionNav" class="hg-settings-nav" aria-label="Settings sections">
       <RouterLink
         v-for="key in sectionKeys"
         :key="key"

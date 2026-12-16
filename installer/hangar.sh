@@ -35,8 +35,10 @@ case "${1:-}" in
     if [ "${2:-}" = "edit" ]; then
       [ -f "$CONFIG" ] || { echo "There is no $CONFIG yet. Start Hangar once to write it." >&2; exit 1; }
       draft=$(mktemp "${TMPDIR:-/tmp}/hangar.XXXXXX.yml")
-      trap 'rm -f "$draft"' EXIT
+      started=$(mktemp "${TMPDIR:-/tmp}/hangar.XXXXXX.yml")
+      trap 'rm -f "$draft" "$started"' EXIT
       cp "$CONFIG" "$draft"
+      cp "$CONFIG" "$started"
       while :; do
         "${VISUAL:-${EDITOR:-vi}}" "$draft"
         if cmp -s "$draft" "$CONFIG"; then echo "No changes." >&2; exit 0; fi
@@ -45,6 +47,14 @@ case "${1:-}" in
         read -r answer || answer=n
         case "$answer" in [nN]*) echo "Left hangar.yml as it was." >&2; exit 1 ;; esac
       done
+      # Hangar writes this file too, after every change in the dashboard.
+      if ! cmp -s "$started" "$CONFIG"; then
+        kept="$CONFIG.edit-$(date +%Y%m%d-%H%M%S)"
+        ( umask 077; cat "$draft" >"$kept" )
+        echo "hangar.yml changed while you were editing, so nothing was saved over it." >&2
+        echo "Your edit is in $kept. Run hangar config edit again and copy it across." >&2
+        exit 1
+      fi
       # Written in place, so the file keeps its owner and mode and the server sees one change.
       cat "$draft" >"$CONFIG"
       echo "Saved. Hangar applies it within a few seconds; see: hangar config history" >&2

@@ -163,5 +163,6 @@ export function deploymentRoutes(http: Http) {
       })
       await pump()
     },
+    ({ id }, userId) => ownedDeployment(ctx, userId, id),
   )
 }

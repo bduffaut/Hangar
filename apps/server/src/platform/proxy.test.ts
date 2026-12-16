@@ -148,7 +148,15 @@ describe('renderRouting', () => {
       entryPoints: ['https8401'],
       rule: 'PathPrefix(`/`)',
       service: 'app-vault',
-      middlewares: ['https-proto'],
+      middlewares: ['own-cookies-guard', 'https-proto'],
+    })
+    // Cookies ignore ports, so the app must not be handed the Control Tower's session.
+    expect(middlewares['own-cookies-guard']).toMatchObject({
+      plugin: {
+        hangarvisits: {
+          stripCookies: expect.arrayContaining(['hangar_session', '__Host-hangar_session']),
+        },
+      },
     })
     // Tailscale ends TLS, so the app is told the page was https.
     expect(middlewares['https-proto']).toEqual({
@@ -292,7 +300,7 @@ describe('renderRouting', () => {
         entryPoints: ['websecure'],
         service: 'visits-collector',
       })
-      expect(routers.secure_hooks).toMatchObject({ service: 'core', middlewares: ['from-public'] })
+      expect(routers.secure_hooks).toMatchObject({ service: 'core', middlewares: ['from-secure'] })
       expect(routers['secure_address-check']).toMatchObject({ service: 'core' })
       // The tunnel's routes stay, and an app with no public address gets nothing new.
       expect(routers['public-blog']!.entryPoints).toEqual(['public'])

@@ -99,8 +99,11 @@ async function runCheck() {
   }
 }
 
+/** The answer replaces the text, so nothing may be typed while it is on its way. */
+const saving = ref(false)
 async function save() {
   if (!file.value) return
+  saving.value = true
   try {
     const saved = await api('saveConfig', { body: { text: text.value, hash: file.value.hash } })
     if (!saved.ok && saved.failures.length === 0) {
@@ -118,6 +121,8 @@ async function save() {
   } catch (e) {
     if (e instanceof ApiError && e.code === 'config_changed') conflict.value = true
     throw e
+  } finally {
+    saving.value = false
   }
 }
 
@@ -228,7 +233,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
           autocapitalize="off"
           autocomplete="off"
           wrap="off"
-          :readonly="!file.available"
+          :readonly="!file.available || saving"
           :aria-invalid="(check?.problems.length ?? 0) > 0 || undefined"
           aria-describedby="config-status"
           @scroll="syncScroll"

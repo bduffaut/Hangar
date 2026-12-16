@@ -16,8 +16,7 @@ const NAMES: Record<string, string> = {
   'hangar-charter': 'Hangar agent',
   'hangar-terminal': 'Terminal',
 }
-const KEEPER =
-  'powershell -ExecutionPolicy Bypass -File C:\\ProgramData\\hangar-charter\\keeper.ps1'
+const KEEPER = `& ([scriptblock]::Create((irm ${location.origin}/api/m/cluster/files/keeper.ps1)))`
 
 const toClipboard = useClipboard()
 const copyKeeper = () =>

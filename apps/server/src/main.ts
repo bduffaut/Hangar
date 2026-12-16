@@ -1,6 +1,7 @@
 import { buildApp } from './app.ts'
 import { ConfigError, loadConfig } from './config.ts'
 import { createContext } from './context.ts'
+import { configSync } from './core/config/sync.ts'
 import { runMigrations } from './db/migrate.ts'
 import { waitForDatabase } from './db/wait.ts'
 import { createLogger } from './logger.ts'
@@ -29,6 +30,9 @@ async function main() {
     // Docker kills the process after 10 seconds; leave before that even if something hangs.
     setTimeout(() => process.exit(1), 8000).unref()
     await app?.close()
+    await configSync(ctx)
+      .flush()
+      .catch((error: unknown) => log.warn({ err: error }, 'Could not write hangar.yml'))
     await worker?.stop()
     await close()
     process.exit(signal === 'uncaughtException' ? 1 : 0)
