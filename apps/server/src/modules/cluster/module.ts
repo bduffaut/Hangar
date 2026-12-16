@@ -138,7 +138,11 @@ export const clusterModule = defineModule({
       // Switching the terminal off also stops keeping programs running; the list is remembered.
       if (body.kept !== undefined || body.terminal !== undefined) {
         const on = body.terminal ?? computer.terminal
-        terminals.setKept(params.id, on ? (body.kept ?? computer.kept) : [], on ? [] : computer.kept)
+        terminals.setKept(
+          params.id,
+          on ? (body.kept ?? computer.kept) : [],
+          on ? [] : computer.kept,
+        )
       }
       later(ctx)
       return overview(ctx)
@@ -283,6 +287,14 @@ export const clusterModule = defineModule({
 
     route(http, contract.agentJoin, async ({ request }) => {
       const computer = await computerOf(ctx, request.headers.authorization)
+      // Once it runs jobs it has no more use for the join key, and neither does a thief of its own.
+      if (computer.report?.joined) {
+        throw new UserError(
+          409,
+          'already_joined',
+          'This computer has already joined. To set it up again, remove it in Hangar and add it anew.',
+        )
+      }
       const connection = await readConnection(ctx.config.configDir)
       if (!connection) {
         throw new UserError(

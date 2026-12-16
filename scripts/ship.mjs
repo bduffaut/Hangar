@@ -47,6 +47,14 @@ if (!platform) {
   process.exit(1)
 }
 
+// Read before the long build. A value that is not a number must not quietly mean "no cap".
+const rateText = (process.env.HANGAR_SHIP_RATE_MB ?? '6').trim()
+const rateMb = Number(rateText)
+if (!rateText || !Number.isFinite(rateMb) || rateMb < 0) {
+  console.error('HANGAR_SHIP_RATE_MB must be a number of MB per second, like 6.')
+  process.exit(1)
+}
+
 console.log(`Building ${image} for ${platform}…`)
 sh('docker', [
   'build',
@@ -65,19 +73,19 @@ sh('docker', [
 
 /** Passes bytes through at no more than `bytesPerSecond`. */
 function throttle(bytesPerSecond) {
-  const started = Date.now()
-  let sent = 0
+  // Each chunk waits for its own turn, so time lost to a pause is never made up in a burst.
+  let next = 0
   return new Transform({
     async transform(chunk, _encoding, done) {
-      sent += chunk.length
-      const due = (sent / bytesPerSecond) * 1000 - (Date.now() - started)
-      if (due > 0) await sleep(due)
+      const now = Date.now()
+      const turn = Math.max(now, next)
+      next = turn + (chunk.length / bytesPerSecond) * 1000
+      if (turn > now) await sleep(turn - now)
       done(null, chunk)
     },
   })
 }
 
-const rateMb = Number(process.env.HANGAR_SHIP_RATE_MB ?? 6)
 console.log(
   `Copying ${image} to ${host}, compressed${rateMb > 0 ? `, at up to ${rateMb} MB/s` : ''}…`,
 )

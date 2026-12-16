@@ -6,7 +6,7 @@ import { alertJobFailed } from '../modules/alerts/service.ts'
 import * as repo from '../modules/jobs/repo.ts'
 import { RUN_OUTPUT_MAX_BYTES, RUNS_KEPT_PER_APP, startRun } from '../modules/jobs/service.ts'
 import { getProject } from '../modules/projects/repo.ts'
-import { resolveMounts } from '../modules/storage/service.ts'
+import { ownerMayRun, resolveMounts } from '../modules/storage/service.ts'
 import { ensureOwnerNetwork } from './app-container.ts'
 import { ensureStack } from './stack.ts'
 
@@ -62,6 +62,16 @@ export async function executeRun(
     await finish({
       status: 'failed',
       error: 'The app has no live version to run the command in. Deploy it, then try again.',
+    })
+    return
+  }
+
+  // The same check as at every deploy: what only an admin can grant goes with the admin role.
+  if (!(await ownerMayRun(ctx, project))) {
+    await finish({
+      status: 'failed',
+      error:
+        'This app uses something only an admin can grant, like a library or the computer’s network, and its owner is no longer an admin.',
     })
     return
   }

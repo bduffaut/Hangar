@@ -34,7 +34,7 @@ import { getProject, listProjects, type Project } from '../projects/repo.ts'
 import { setDesiredState } from '../projects/service.ts'
 import { getSettings, setSettings } from '../settings/repo.ts'
 import { getLibrary, listAppVolumes } from '../storage/repo.ts'
-import { keptVolumeName } from '../storage/service.ts'
+import { keptVolumeName, volumeOwnership } from '../storage/service.ts'
 import * as repo from './repo.ts'
 
 // Backups (D68). One queue runs them one at a time: the nightly backup, the monthly check, and
@@ -429,8 +429,8 @@ async function backUp(
         project.name,
         volume.service ? { ...volume, libraryId: null } : volume,
       )
-      // Never made yet: the app has not run with it.
-      if (!(await ctx.docker.inspectDataVolume(source))) continue
+      // Never made yet (the app has not run with it), or another account's under the same name.
+      if ((await volumeOwnership(ctx, project, source)) !== 'ours') continue
       const writer = volume.service
         ? serviceContainerName(project.name, volume.service)
         : (await ctx.runtime.list({ kind: 'app', projectId: project.id })).find((c) => c.running)
@@ -519,7 +519,12 @@ async function restore(ctx: Ctx, run: repo.BackupRun, repository: Repository, si
         project.name,
         volume.service ? { ...volume, libraryId: null } : volume,
       )
-      if (!(await ctx.docker.inspectDataVolume(target))) {
+      const owned = await volumeOwnership(ctx, project, target)
+      if (owned === 'others') {
+        problems.push(`${snap.name}: the storage under this name belongs to another account.`)
+        continue
+      }
+      if (owned === 'missing') {
         if (volume.libraryId && !volume.service) {
           problems.push(
             `${snap.name} is on a drive that has no folder for it yet. Update the app once, then restore.`,

@@ -15,6 +15,7 @@ import {
   CONFIG_VERSION,
   formatProblems,
   configSchemaWithModules,
+  isSealed,
 } from '@hangar/shared/config'
 import type { Ctx } from '../../context.ts'
 import { withAdvisoryLock } from '../../db/lock.ts'
@@ -132,7 +133,10 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
     const parsed = file ? parseConfigText(file.text) : null
     const previous = parsed?.ok ? parsed.config : null
     const text = renderState(ctx, current, context, previous, parsed?.ok ? file!.text : undefined)
-    const written = await store.write(text)
+    const plain = Object.values(previous?.apps ?? {}).some((app) =>
+      Object.values(app.env ?? {}).some((value) => !isSealed(value)),
+    )
+    const written = await store.write(text, { keepPrevious: !plain })
     const latest = await latestRevision(ctx)
     if (latest?.hash === written.hash && !changes.length && !problems.length) return
     await recordRevision(ctx, { hash: written.hash, text, source, changes, problems })

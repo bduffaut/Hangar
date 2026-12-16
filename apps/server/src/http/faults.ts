@@ -20,9 +20,13 @@ interface Raw {
   address?: unknown
   port?: unknown
   cause?: unknown
+  hostname?: unknown
+  message?: unknown
 }
 
 const DATABASE_PORT = 5432
+/** The database's container, as installer/docker-compose.yml names it. */
+const DATABASE_HOST = 'hangar-db'
 
 export function describeFault(error: unknown): Fault | null {
   if (!error || typeof error !== 'object') return null
@@ -30,12 +34,17 @@ export function describeFault(error: unknown): Fault | null {
   const code = typeof raw.code === 'string' ? raw.code : ''
   const address = typeof raw.address === 'string' ? raw.address : ''
 
-  if (DATABASE_DOWN.has(code) || (UNREACHABLE.has(code) && raw.port === DATABASE_PORT)) {
+  if (
+    DATABASE_DOWN.has(code) ||
+    (UNREACHABLE.has(code) && (raw.port === DATABASE_PORT || raw.hostname === DATABASE_HOST)) ||
+    // pg's own words, without a code, when the connection drops under a query.
+    raw.message === 'Connection terminated unexpectedly'
+  ) {
     return {
       status: 503,
       code: 'database_unavailable',
       message: 'Hangar’s database is not answering right now.',
-      hint: 'It is usually restarting. Try again in a few seconds; if it lasts, restart Hangar from Settings → System.',
+      hint: 'It is usually restarting. Try again in a few seconds; if it lasts, run sudo hangar-doctor on the server.',
     }
   }
   if ((UNREACHABLE.has(code) || code === 'EACCES') && address.includes('docker.sock')) {

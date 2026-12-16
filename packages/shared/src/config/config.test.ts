@@ -270,3 +270,14 @@ describe('configSchemaWithModules', () => {
     })
   })
 })
+
+describe('a value that starts with *', () => {
+  it('is a problem with its line, not a crash', () => {
+    const parsed = parseConfigText('version: 1\ndomains: [*.example.com]\n')
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) {
+      expect(parsed.problems[0]!.line).toBe(2)
+      expect(parsed.problems[0]!.message).toContain('needs quotes')
+    }
+  })
+})

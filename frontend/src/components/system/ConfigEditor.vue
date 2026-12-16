@@ -25,7 +25,7 @@ const check = ref<ConfigCheckView | null>(null)
 const checking = ref(false)
 const checkError = ref('')
 const conflict = ref(false)
-const result = ref<{ changes: string[]; failures: string[] } | null>(null)
+const result = ref<{ changes: string[]; failures: string[]; refused: string[] } | null>(null)
 const history = ref<ConfigRevisionView[] | null>(null)
 const area = ref<HTMLTextAreaElement | null>(null)
 const gutter = ref<HTMLElement | null>(null)
@@ -71,6 +71,10 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
 watch(text, () => {
   result.value = null
+  // The last answer was about other text, so it no longer allows saving.
+  check.value = null
+  asked++
+  checking.value = false
   clearTimeout(timer)
   if (!edited.value) {
     check.value = null
@@ -106,8 +110,10 @@ async function save() {
     file.value = saved.file
     text.value = saved.file.text ?? text.value
     check.value = null
-    result.value = { changes: saved.changes, failures: saved.failures }
-    notify.success(copy.savedToast, saved.changes.length ? undefined : copy.savedNothing)
+    const refused = saved.problems.map((p) => p.message)
+    result.value = { changes: saved.changes, failures: saved.failures, refused }
+    if (saved.failures.length || refused.length) notify.error(copy.savedInPart)
+    else notify.success(copy.savedToast, saved.changes.length ? undefined : copy.savedNothing)
     void loadHistory()
   } catch (e) {
     if (e instanceof ApiError && e.code === 'config_changed') conflict.value = true
@@ -256,7 +262,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
           </template>
         </template>
         <template v-else-if="result">
-          <p class="hg-config-heading is-good">
+          <p
+            v-if="result.changes.length || !(result.failures.length || result.refused.length)"
+            class="hg-config-heading is-good"
+          >
             {{
               result.changes.length
                 ? copy.willChange(result.changes.length).replace('Saving would make', 'Applied')
@@ -266,6 +275,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
           <ul v-if="result.changes.length" class="hg-config-list is-changes">
             <li v-for="(line, i) in result.changes" :key="i">{{ line }}</li>
           </ul>
+          <template v-if="result.refused.length">
+            <p class="hg-config-heading is-bad">{{ copy.refused }}</p>
+            <ul class="hg-config-list">
+              <li v-for="(line, i) in result.refused" :key="i">{{ line }}</li>
+            </ul>
+          </template>
           <template v-if="result.failures.length">
             <p class="hg-config-heading is-bad">{{ copy.failures }}</p>
             <ul class="hg-config-list">

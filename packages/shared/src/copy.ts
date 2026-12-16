@@ -1239,13 +1239,16 @@ export const configEditorCopy = {
   savedToast: 'hangar.yml applied',
   savedNothing: 'Saved. Nothing needed to change.',
   failures: 'Saved, but some steps did not finish:',
+  refused: 'These edits cannot be made here, so the file was put back for them:',
+  savedInPart: 'Not everything was applied',
   undo: 'Undo my edits',
   download: 'Download',
   reload: 'Load the latest',
   conflict:
     'Someone (or something) changed hangar.yml while you were editing. Your edit is still here: copy it, load the latest, and make it again.',
   historyTitle: 'What was applied',
-  historyDescription: 'The last 20 changes to hangar.yml, from here, the file, the command line or the rest of Hangar.',
+  historyDescription:
+    'The last 20 changes to hangar.yml, from here, the file, the command line or the rest of Hangar.',
   historyEmpty: 'Nothing has been applied from hangar.yml yet.',
   noChangeLines: 'No changes',
   notApplied: 'Not applied in full',

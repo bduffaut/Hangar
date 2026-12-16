@@ -134,6 +134,9 @@ function validDate(value: string | undefined): Date | null {
 const isNotFound = (error: unknown) => (error as { statusCode?: number }).statusCode === 404
 
 /** Docker multiplexes stdout and stderr into frames: 1 byte stream, 3 padding, 4 bytes length. */
+/** How much of a command's output is held while it runs, in characters. */
+const EXEC_OUTPUT_KEPT = 4096
+
 function demuxLogs(buffer: Buffer): string {
   let out = ''
   let offset = 0
@@ -268,8 +271,13 @@ export function createDocker(docker = new Dockerode()) {
         AttachStderr: true,
       })
       const stream = await exec.start({ hijack: true, stdin: false })
-      const chunks: Buffer[] = []
-      stream.on('data', (chunk: Buffer) => chunks.push(chunk))
+      // Only the end is kept while it streams: an image's own health check may print without end.
+      const out = new PassThrough()
+      docker.modem.demuxStream(stream, out, out)
+      let printed = ''
+      out.on('data', (chunk: Buffer) => {
+        printed = (printed + chunk.toString('utf8')).slice(-EXEC_OUTPUT_KEPT)
+      })
       const finished = await new Promise<boolean>((resolve) => {
         const timer = setTimeout(() => resolve(false), timeoutMs)
         stream.on('end', () => {
@@ -283,7 +291,7 @@ export function createDocker(docker = new Dockerode()) {
       })
       if (!finished) stream.destroy()
       const info = await exec.inspect()
-      const output = demuxLogs(Buffer.concat(chunks)).trim().slice(-500)
+      const output = printed.trim().slice(-500)
       return { exitCode: finished ? (info.ExitCode ?? 1) : 124, output }
     },
 
