@@ -156,3 +156,32 @@ test('the front page and guides have their own titles and no sideways scroll', a
   await page.goto('/tour')
   expect(await wide()).toBeLessThanOrEqual(0)
 })
+
+test('widgets that cannot load keep their spots on the home screen', async ({ page }) => {
+  // A tab left open across an update asks for code files that are gone.
+  await page.route(/\/assets\/[A-Za-z]+Widget-[^/]+\.js$/, (route) => route.abort())
+  await page.goto('/tour')
+  const skip = page.getByRole('button', { name: 'Skip tour' })
+  if (await skip.isVisible().catch(() => false)) await skip.click()
+
+  // Each one says so inside its own frame, under its own title, and offers a fresh page.
+  const failed = page.locator('.hg-widget').filter({ has: page.locator('[data-widget-error]') })
+  await expect(failed.first()).toBeVisible()
+  await expect(failed.filter({ hasText: 'Departures' })).toContainText('Hangar was updated.')
+  await expect(failed.first().getByRole('button', { name: 'Reload page' })).toBeVisible()
+  await expect(page.locator('.dg-error')).toHaveCount(0)
+
+  // Nothing on the board overlaps.
+  await page.waitForTimeout(500)
+  const boxes = await page
+    .locator('.dg-item')
+    .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()))
+  expect(boxes.length).toBeGreaterThan(1)
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const across = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+      const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      expect(across <= 1 || down <= 1, 'two widgets overlap').toBe(true)
+    }
+  }
+})

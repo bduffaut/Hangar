@@ -139,6 +139,10 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ### Fixed
 
+- **Home widgets after a tab sits open (D87).** Coming back to an old tab could show red "This
+  widget crashed" boxes piled on top of each other. A widget that fails to load now stays in its
+  own frame and spot with a short note. After a Hangar update the page loads fresh once by itself,
+  and other failures try again when you come back to the tab or the connection returns.
 - **`hangar.yml` keeps up after a deploy by hand.** Deploying or rolling back a stopped app starts
   it, and now the file says so too. Before, it kept `state: stopped`, and running
   `hangar config apply` in full would stop the app again.

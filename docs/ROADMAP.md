@@ -3,7 +3,12 @@
 Each phase ends with something you can use on your own server, and each one becomes Decisions
 rows in [ARCHITECTURE.md](ARCHITECTURE.md) when it lands.
 
-## Where things stand (updated 2026-12-11)
+## Where things stand (updated 2026-12-16)
+
+This file covers the app-platform phases 1 to 6. The platform work since (config as code, the
+CLI, modules, Instruments, Radar, Grafana, copies, teams, the Kubernetes runtime, charter nodes)
+is planned and tracked in [plan.md](../plan.md), which is now the place to start. Handoff notes
+for continuing on Ben's own computers are in [docs/handoff/](handoff/).
 
 | Phase                               | State                                                                                                                                           |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -101,8 +106,8 @@ A pass over the whole codebase for security, speed, and design, on top of phases
   audio of a test film until playback was forced through a conversion; Jellyfin's own transcoding
   settings (hardware acceleration) are an admin's to set in its dashboard, Hangar only passes the chip.
 - **`v0.4.0` released 2026-12-01** (Paperless-ngx not yet run on the real server; it ships anyway).
-- Not built yet, planned for later phases: backups of kept folders (section 6), update checks
-  for images (section 7), alerts (section 8), private registries, a per-app Network tab.
+- Since built: backups of kept folders (D68), update checks for images (D47), and alerts
+  (D66). Still not built: private registries and a per-app Network tab.
 - The deployment list shows an image app's pulls as "builds" (Build times chart, branch column
   empty); wording can be tuned when the app page gets its phase 2 tabs.
 

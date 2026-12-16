@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { IS_SITE, TOUR_BASE } from './demo/mode.ts'
 import { useSessionStore } from './stores/session.ts'
+import { isStaleBuildError, reloadOnce } from './lib/staleBuild.ts'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -200,13 +201,7 @@ export const router = createRouter({
 // After an update, an open tab may ask for code files that no longer exist. Load the page fresh
 // (once) instead of failing silently.
 router.onError((error, to) => {
-  const message = error instanceof Error ? error.message : String(error)
-  if (/dynamically imported module|Importing a module script failed|module script/i.test(message)) {
-    if (sessionStorage.getItem('hangar.reloaded') !== to.fullPath) {
-      sessionStorage.setItem('hangar.reloaded', to.fullPath)
-      window.location.assign(to.fullPath)
-    }
-  }
+  if (isStaleBuildError(error)) reloadOnce(to.fullPath)
 })
 
 // Until the first account exists every page leads to setup; after that, pages need a session.

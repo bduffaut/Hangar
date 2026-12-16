@@ -36,12 +36,21 @@ else's cloud.
   HTTPS. Your home IP stays private.
 - **Live everything.** Build logs as they happen, your app's own output, CPU and memory per app,
   and whether each address really answers from the internet.
-- **Ready-made apps.** Install apps like **Jellyfin** (your own Netflix) from the **Apps**
-  catalog in one click, or run any published Docker image. Kept folders survive updates, and
-  **libraries** share folders on the computer (your movies, your photos) read-only by default.
-  More apps are on the [roadmap](docs/ROADMAP.md).
+- **Ready-made apps.** Install any of 35 apps, like **Jellyfin** (your own Netflix) or
+  **Immich** (your photos), from the **Apps** catalog in one click, or run any published Docker
+  image. Kept folders survive updates, and **libraries** share folders on the computer (your
+  movies, your photos) read-only by default.
 - **Share it.** Invite family or a team; each person sees their own apps, plus the ones shared
   with their team.
+- **Your whole server in one file.** `hangar.yml` describes every app, address and setting, safe
+  to keep in git (env vars are sealed). Edit it, or use the `hangar` command over SSH
+  (`hangar deploy`, `status`, `logs`, `config apply`), and the dashboard follows.
+- **Instruments, Radar and Grafana.** Optional history of your computer's and apps' readings, a
+  security sweep that explains what it finds in plain sentences, and Grafana in one click.
+- **Backups and alerts.** Nightly encrypted backups to a disk, S3 or SFTP, with restore per app,
+  and alerts to your phone through ntfy, Discord, Slack, email or a webhook.
+- **Room to grow.** Run several copies of an app behind one address, and (later) add more
+  computers, like a gaming PC that helps out when you're not using it. See [plan.md](plan.md).
 
 ![A project: its live version, build times, and resource use](docs/images/project.png)
 
