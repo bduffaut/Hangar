@@ -15,11 +15,22 @@ itself. Only admins can use this.
 
 1. On Windows, install WSL2 with Ubuntu (`wsl --install -d Ubuntu-24.04` in PowerShell) and, for a
    graphics card, the NVIDIA driver in Windows.
-2. Open **Computers**, type a name under **Add a computer**, and press **Add**.
-3. Run the command it shows inside Ubuntu. Open the Tailscale link if it asks.
-4. On Windows, run the PowerShell command the setup prints, as administrator. It starts a small
-   watcher that says whether the mouse and keyboard are in use. Until then the computer gets no
-   jobs.
+2. Tell WSL not to shut Ubuntu down when you close its window. Put this in
+   `%UserProfile%\.wslconfig`, then run `wsl --shutdown`:
+
+   ```ini
+   [wsl2]
+   vmIdleTimeout=-1
+
+   [general]
+   instanceIdleTimeout=-1
+   ```
+
+3. Open **Computers**, type a name under **Add a computer**, and press **Add**.
+4. Run the command it shows inside Ubuntu. Open the Tailscale link if it asks.
+5. On Windows, run the PowerShell command the setup prints, as administrator. It starts a small
+   watcher that says whether the mouse and keyboard are in use, and starts Ubuntu again after
+   Windows restarts. Until then the computer gets no jobs.
 
 ## How to queue a job
 

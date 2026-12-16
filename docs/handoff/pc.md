@@ -46,6 +46,9 @@ him the exact steps and checks the result.
    networkingMode=mirrored
    # Never shut the VM down on its own
    vmIdleTimeout=-1
+   [general]
+   # Nor the Ubuntu distro once no window is open
+   instanceIdleTimeout=-1
    [experimental]
    # Hand memory back to Windows when jobs stop
    autoMemoryReclaim=gradual

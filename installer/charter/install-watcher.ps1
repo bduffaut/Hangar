@@ -10,6 +10,7 @@ param([switch]$Remove)
 
 $ErrorActionPreference = 'Stop'
 $task = 'Hangar charter watcher'
+$boot = 'Hangar charter start WSL'
 $folder = "$env:ProgramData\hangar-charter"
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 
@@ -18,6 +19,7 @@ if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
     if ($Remove) { Unregister-ScheduledTask -TaskName $task -Confirm:$false }
 }
 if ($Remove) {
+    Unregister-ScheduledTask -TaskName $boot -Confirm:$false -ErrorAction SilentlyContinue
     'watcher.ps1', 'activity.json', 'activity.json.tmp', 'keep-awake' |
         ForEach-Object { Remove-Item "$folder\$_" -Force -ErrorAction SilentlyContinue }
     Write-Host 'Removed. The watcher no longer runs on this PC.'
@@ -43,3 +45,16 @@ $register = @{
 Register-ScheduledTask @register -Force | Out-Null
 Start-ScheduledTask -TaskName $task
 Write-Host "Installed for $me and started. It writes $folder\activity.json every second."
+
+# After a restart, such as for Windows Update, start Linux without anyone signing in, so the PC
+# can take jobs again. S4U runs it as you without saving your password. It starts your default
+# WSL distribution, and .wslconfig's instanceIdleTimeout=-1 keeps that running.
+$start = @{
+    TaskName    = $boot
+    Description = 'Starts WSL when Windows starts, so Hangar can send this PC jobs.'
+    Trigger     = New-ScheduledTaskTrigger -AtStartup
+    Principal   = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited
+    Action      = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\wsl.exe" -Argument '--exec /bin/true'
+}
+Register-ScheduledTask @start -Force | Out-Null
+Write-Host "Also added '$boot', which starts Linux when Windows starts."
