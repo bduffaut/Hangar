@@ -6,6 +6,21 @@ that Docker implements today and k3s can implement later. This file says what al
 the MVP still needs, the decisions behind the shape, and the checklist. It is kept current as the
 work lands.
 
+## Where to pick up (Dec 16)
+
+Everything that can be built and checked without Ben's hardware is merged. What is left needs a
+real machine, so it continues in Claude Code sessions on Ben's own computers:
+
+- **On the Mac:** [docs/handoff/mac.md](docs/handoff/mac.md). Day-to-day development, the checks
+  that need the real server (reached over Tailscale and SSH), k3s on the server, the `cluster`
+  module, the last clean-up, and the v0.5.0 release.
+- **On the Windows PC:** [docs/handoff/pc.md](docs/handoff/pc.md). WSL2 setup, then charter
+  nodes, designed in [Charter nodes](#charter-nodes-the-pc-as-a-part-time-worker) below. Charter
+  work starts once the `cluster` module from the Mac note is in.
+
+Each note says what is done, what is left for that machine, how to set it up, how to run the
+checks, and the first tasks. Keep this file and both notes current as work lands.
+
 ## Read this first: decisions to look at
 
 Ben asked for the work to go ahead without waiting, so each fork below took the recommended option.
@@ -161,6 +176,15 @@ Each one is easy to find again here if you want it changed.
     every write path for no visible difference. Any new write outside the API should call
     `scheduleExport` the same way.
 
+22. **A widget that fails to load keeps its frame and its spot (Dec 16).** A tab left open across
+    an update asks for widget code files that no longer exist, and the grid library's own error
+    box (red, dashed, unframed) took the widget's place and broke the board. Each widget now fails
+    inside its own frame, at its own size, with a calm line and a button. A missing code file
+    loads the page fresh once (the same guard the router already had for pages); any other
+    failure tries again by itself when the tab is visible again, gets focus, or comes back
+    online. A browser test aborts every widget file and checks the frames and that nothing
+    overlaps.
+
 ## Where the spec and the repo disagreed
 
 - **Single source of truth:** the spec puts all state in `hangar.yml`, the repo's principle 1 puts
@@ -177,7 +201,7 @@ Each one is easy to find again here if you want it changed.
 
 ## What already exists
 
-The repo is far past an MVP deploy tool (v0.4.0, 75 decisions in `docs/ARCHITECTURE.md`):
+The repo is far past an MVP deploy tool (v0.4.0, 86 decisions in `docs/ARCHITECTURE.md`):
 
 - **Install:** `curl … | sudo bash` (`installer/install.sh`) installs Docker and Tailscale, starts
   Postgres, Traefik and core, and prints a one-time setup code. `hangar-update`, `hangar-doctor`,
@@ -452,18 +476,16 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 - [x] A first app from the catalog in Get set up; one Add an app button on Home
 - [x] Parked for stopped apps; the app's cockpit under Overview; Radar findings as sentences
 - [x] Charts show every label, clock times follow the reader's locale, no dotted meta strings
+- [x] Widgets that fail to load on a stale tab keep their frames and retry (decision 22)
 
 ### Later phases (room is left for each)
 
 - **Multi-node on k3s:** a `cluster` module that switches `ctx.runtime` to the Kubernetes runtime
   (D86) and moves images, volumes and helpers onto the cluster; `hangar.yml` gains `nodes:` and
   per-app placement. Blocked until there is a cluster to build against.
-- **Charter nodes:** a small agent (`hangar-charter`) for a spare machine such as a gaming PC under
-  WSL2. It joins as a worker tainted `hangar.dev/charter=preemptible:NoSchedule`, takes only
-  workloads that tolerate it, starts accepting after a configurable idle time, evicts them within
-  seconds of keyboard or mouse input, has `hangar charter hold|release|status`, and can be woken
-  from the main server with Wake-on-LAN. Blocked: it needs the `cluster` module above and a
-  Windows machine with WSL2 to run on, so none of it is built yet.
+- **Charter nodes:** the Windows PC as a part-time worker, including a week away. Designed in
+  [Charter nodes](#charter-nodes-the-pc-as-a-part-time-worker) below; nothing is built yet,
+  because it needs the `cluster` module and the PC.
 
 ### Clean-ups
 
@@ -471,6 +493,129 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
       file already follows every write (decision 21)
 - [ ] Shrink the Docker import allow-list to the runtime and the build, volume and helper adapters:
       waits for the `cluster` module's adapters (decision 20)
+
+## Charter nodes: the PC as a part-time worker
+
+Ben's goal, in his words: when the PC is idle it picks up jobs from the queue, and when he gets
+back on it those stop so he can use it as normal. He also wants to leave the PC for a week and
+keep queueing jobs to it the whole time from his Mac or iPhone, and jobs should be able to use all
+of its hardware: the GPU, every CPU core and all the RAM. Nothing here is built yet. It needs the
+`cluster` module (k3s on the home server, see the Mac note) and the PC itself.
+
+On "t3": this plan reads it as **k3s**, the small Kubernetes that Hangar's Kubernetes runtime
+(D86) targets. The home server runs the k3s server; the PC joins it as a k3s agent inside WSL2.
+k3s is what makes "run this job somewhere, and move it if that machine goes away" possible, so
+everything below is built on it. If "t3" meant something else, this is the place to change it.
+
+### How it fits together
+
+- **Home server:** k3s server, Hangar core, Postgres, the queue. Always on. It is the only
+  machine anyone talks to.
+- **PC:** Windows with WSL2 (Ubuntu). Inside WSL2: the k3s agent, the NVIDIA container runtime,
+  and `hangar-charter`, a small agent that tells the server whether the PC may take work. On the
+  Windows side: a tiny watcher that reads keyboard and mouse idle time and sign-ins, which WSL2
+  cannot see.
+- **Mac and iPhone:** Tailscale, and the Control Tower in a browser (or `hangar` over SSH from the
+  Mac). They never connect to the PC directly.
+- **Network:** everything rides Tailscale. The PC's agent dials out to the server, so the PC needs
+  no open port and is never on the internet. WSL2 uses mirrored networking so it shares Windows's
+  Tailscale address.
+
+### Recommended decisions
+
+- **C1. The queue lives on the server, in Postgres, and becomes Kubernetes Jobs.** A queued job is
+  a row (image, command, resources, kept folder, priority). Hangar creates a Kubernetes Job only
+  when a node can take it, so the queue survives the PC being off, asleep or rebooting. Jobs are
+  started with `hangar queue add` (CLI), the dashboard's Queue page, or `hangar.yml`. This
+  extends app jobs (D65) rather than replacing them: an app's scheduled jobs stay on the server.
+
+- **C2. The PC is tainted, and only jobs marked preemptible go there.** The node carries
+  `hangar.dev/charter=preemptible:NoSchedule`; only queue jobs tolerate it, so apps never land
+  on the PC. A job can say `where: charter` (wait for the PC), `where: any` (the server takes
+  it if the PC is busy), or `where: server`. GPU jobs are `charter` by nature.
+
+- **C3. "Idle" is decided on Windows, "go" is decided on the server.** The Windows watcher reads
+  `GetLastInputInfo` and the session lock state, and also checks that no game or other full
+  screen app holds the GPU. After 10 minutes idle (configurable), `hangar-charter` uncordons
+  the node and the server starts placing jobs. Coming back is the reverse: within a second of
+  real input the node is cordoned and its jobs are evicted.
+
+- **C4. Coming back stops jobs cleanly and puts them back in the queue.** Eviction sends SIGTERM
+  with a 10 second grace period (configurable per job), so a job can save a checkpoint to its
+  kept folder. The Job uses a `podFailurePolicy` that ignores disruptions, so being preempted
+  never counts against its retries. The job goes back to the front of the queue and resumes on
+  the next idle stretch, or on the server if it allowed `where: any`. The dashboard says
+  "paused: Ben is using the PC", not "failed".
+
+- **C5. Away mode keeps the PC working while nobody is home.** Set from the phone or
+  `hangar charter away --until <date>`. While away: the PC counts as idle whatever the mouse
+  says (a cat on the keyboard does not stop a week of work); only a real sign-in at the PC ends
+  away mode, which drains the node and returns it to normal. Away mode also keeps Windows from
+  sleeping while jobs run or wait (`SetThreadExecutionState` from the watcher), and lets it sleep
+  when the queue has been empty for 30 minutes, so the server can wake it again (C7).
+
+- **C6. The PC comes back by itself after a reboot, without signing anyone in.** Windows Update or
+  a power cut must not end the week. So:
+  - a Task Scheduler task "at startup, whether the user is signed in or not" starts the WSL2
+    distro; `systemd=true` in `/etc/wsl.conf` starts the k3s agent and `hangar-charter`;
+  - `.wslconfig` sets `vmIdleTimeout=-1` so the WSL2 VM never shuts itself down;
+  - Tailscale on Windows runs as a service in unattended mode, so it is up before anyone signs in;
+  - the BIOS restores power after an outage and keeps Wake-on-LAN on, and Windows Fast Startup
+    is off (it breaks Wake-on-LAN and boot tasks);
+  - no automatic sign-in: nobody signed in simply means nobody is at the PC, which is idle.
+    Before the first week away, `hangar charter check` restarts the PC once and confirms the node
+    rejoins and a test job runs (the PC note has the steps).
+
+- **C7. The server wakes the PC when there is work.** When a `charter` job is queued and the node is
+  asleep, the server sends a Wake-on-LAN packet on the home network (it is on the same LAN) and
+  waits up to 3 minutes for the node to rejoin. This needs the PC on Ethernet: Wake-on-LAN over
+  Wi-Fi rarely works. If the node does not come back in 15 minutes, Ben gets an alert on his
+  phone (ntfy, already built) saying so.
+
+- **C8. Remote access is Tailscale, the way the Control Tower already works (D40).** The Mac and the
+  iPhone join the same tailnet and open the Control Tower's private address from anywhere. No
+  port is opened, and the PC is never reachable from outside. The Mac can also use
+  `hangar queue …` over SSH to the server. Finished, failed and paused jobs can send a phone
+  alert through the alert channels that exist.
+
+- **C9. The Queue page is built for a phone first.** One list: waiting, running (and where), paused,
+  done. Each row has its name, how long it has run, CPU, memory and GPU use, and Cancel, Retry
+  and Logs. Above it, the PC's state in one line: "Asleep", "In use by Ben", "Taking work",
+  "Away until Dec 23". Add to Home Screen gives it an icon on the iPhone. A job can be started
+  from the page by picking a saved recipe (image, command, resources), so the phone never needs
+  a terminal.
+
+- **C10. Jobs can use all of the PC's hardware.**
+  - **RAM and CPU:** WSL2 caps itself at half the RAM by default. `.wslconfig` sets `memory` to
+    the PC's RAM minus 4 GB for Windows, `processors` to every core, and
+    `autoMemoryReclaim=gradual` so WSL2 hands memory back to Windows when jobs stop. The k3s
+    agent reserves a little for itself (`--system-reserved`), and the rest is allocatable.
+  - **GPU:** the NVIDIA driver is installed on Windows only (CUDA on WSL uses it; no Linux
+    driver goes inside WSL2). Inside WSL2: the NVIDIA Container Toolkit, so k3s's containerd
+    gets the `nvidia` runtime (k3s detects it and adds a `nvidia` RuntimeClass), then the NVIDIA
+    device plugin as a DaemonSet limited to charter nodes, which advertises `nvidia.com/gpu`.
+    Check that the plugin version supports WSL2; if it does not, `hangar-charter` advertises the
+    GPU as a plain extended resource instead.
+  - **How a job asks:** `resources: { gpu: 1, cpu: 12, memory: 48Gi }` in the queue entry.
+    Hangar turns `gpu: 1` into `runtimeClassName: nvidia` and a `nvidia.com/gpu: 1` limit. A job
+    that asks for more than the PC has is refused when queued, with the PC's real numbers.
+  - **Fair to Ben:** at the desk (not away), jobs only run while idle, so they get everything.
+    When he comes back, eviction frees the GPU before a game can notice.
+
+- **C11. Charter jobs keep the same safety rules as apps.** Never privileged, no Docker or
+  containerd socket, no host folders beyond the job's kept folder, a NetworkPolicy that only
+  lets the job reach the internet and its own services. The GPU is the one device a job can
+  get, and only through the device plugin.
+
+### Order of work (on the PC, after the `cluster` module)
+
+1. WSL2 set-up from the PC note: mirrored networking, systemd, `.wslconfig`, Tailscale.
+2. k3s agent joining the home server over Tailscale, tainted; a hello-world Job placed there.
+3. GPU: toolkit, RuntimeClass, device plugin, a CUDA job that prints `nvidia-smi`.
+4. The Windows watcher and `hangar-charter`: idle, return, cordon and evict, with tests.
+5. The queue (C1, C4) and the Queue page (C9), with a demo answer for the tour.
+6. Away mode, the boot task, Wake-on-LAN, `hangar charter check` (C5 to C7).
+7. A real week: away mode on, jobs queued from the iPhone, a forced Windows Update restart.
 
 ## What could not be tested here
 
