@@ -426,7 +426,7 @@ export function parseInput<S extends z.ZodType>(schema: S, value: unknown): z.ou
 
 /** A NUL or half of a surrogate pair, anywhere inside: Postgres refuses both. */
 function hasUnstorableText(value: unknown): boolean {
-  if (typeof value === 'string') return value.includes('\0') || !value.isWellFormed()
+  if (typeof value === 'string') return value.includes('\0') || /\p{Surrogate}/u.test(value)
   if (!value || typeof value !== 'object') return false
   return Object.entries(value).some(([k, v]) => hasUnstorableText(k) || hasUnstorableText(v))
 }
