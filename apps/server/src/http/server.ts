@@ -110,14 +110,19 @@ export function isTailscaleAddress(address: string): boolean {
 
 /**
  * The request came over the owner's Tailscale network: HTTPS on the Tailscale name (the
- * `private` entrypoint, which only `tailscale serve` reaches), or plain HTTP from a Tailscale
- * address. Never through the public tunnel. Development has no Tailscale, so anything goes there.
+ * `private` entrypoint, which only `tailscale serve` reaches). Only where that HTTPS is not set up
+ * does plain HTTP from a Tailscale address count: some local networks use the same addresses, so
+ * the address alone proves less. Never through the public tunnel. Development has no Tailscale,
+ * so anything goes there.
  */
-export function isTailscaleRequest(request: FastifyRequest, production: boolean): boolean {
-  if (!production) return true
+export function isTailscaleRequest(
+  request: FastifyRequest,
+  { isProduction, tailscaleHttps }: { isProduction: boolean; tailscaleHttps: boolean },
+): boolean {
+  if (!isProduction) return true
   const via = entrypoint(request)
   if (via === 'private') return true
-  return via === 'web' && isTailscaleAddress(request.ip)
+  return !tailscaleHttps && via === 'web' && isTailscaleAddress(request.ip)
 }
 
 /**

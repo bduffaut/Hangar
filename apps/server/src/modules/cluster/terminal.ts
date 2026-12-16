@@ -7,7 +7,12 @@ import type { WebSocketConnection } from '../../http/websocket.ts'
 
 type TerminalView = ComputerView['terminal']
 type SessionView = TerminalView['sessions'][number]
-type KeptStatus = { name: string; state: (typeof KEPT_STATES)[number]; restarts: number; startedAt: string | null }
+type KeptStatus = {
+  name: string
+  state: (typeof KEPT_STATES)[number]
+  restarts: number
+  startedAt: string | null
+}
 
 /** A slow browser pauses the computer's output above this, and resumes it below the low mark. */
 const HIGH_WATER = 1024 * 1024
@@ -104,7 +109,11 @@ export class Terminals {
 
   /** A computer's agent connected. A newer connection replaces an older one. */
   attachAgent(computerId: string, agent: WebSocketConnection, kept: KeptSession[]) {
-    this.detach(computerId, TERMINAL_CLOSE.lost, 'The computer reconnected. Open the terminal again.')
+    this.detach(
+      computerId,
+      TERMINAL_CLOSE.lost,
+      'The computer reconnected. Open the terminal again.',
+    )
     const link: Link = { agent, channels: new Map(), sessions: [], kept: [], nextChannel: 1 }
     this.links.set(computerId, link)
     this.log.info({ computerId }, 'A computer’s terminal agent connected')
@@ -179,11 +188,17 @@ export class Terminals {
         return
       }
       try {
-        const message = JSON.parse(data.toString()) as { type?: string; cols?: number; rows?: number }
+        const message = JSON.parse(data.toString()) as {
+          type?: string
+          cols?: number
+          rows?: number
+        }
         const size = (n: unknown, max: number) =>
           typeof n === 'number' && Number.isInteger(n) && n >= 2 && n <= max
         if (message.type === 'resize' && size(message.cols, 500) && size(message.rows, 300)) {
-          link.agent.send(JSON.stringify({ type: 'resize', channel: id, cols: message.cols, rows: message.rows }))
+          link.agent.send(
+            JSON.stringify({ type: 'resize', channel: id, cols: message.cols, rows: message.rows }),
+          )
         }
       } catch {
         // Not a message this understands.

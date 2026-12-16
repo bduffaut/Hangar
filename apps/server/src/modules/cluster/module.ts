@@ -100,8 +100,24 @@ export const clusterModule = defineModule({
       }
     })
 
-    route(http, contract.updateComputer, async ({ params, body }) => {
-      await found(store.getComputer(ctx.db, params.id))
+    route(http, contract.updateComputer, async ({ params, body, request }) => {
+      const computer = await found(store.getComputer(ctx.db, params.id))
+      // Kept programs run commands on the computer, so they get the terminal's protections.
+      const opensShell = body.kept !== undefined || body.terminal === true
+      if (opensShell && !isTailscaleRequest(request, ctx.config)) {
+        throw new UserError(
+          403,
+          'tailscale_only',
+          'This can only be changed over Tailscale. Open Hangar at its Tailscale address.',
+        )
+      }
+      if (body.kept?.length && !(body.terminal ?? computer.terminal)) {
+        throw new UserError(
+          409,
+          'terminal_off',
+          'Switch the terminal on for this computer before keeping a program running.',
+        )
+      }
       const away =
         body.awayUntil === undefined
           ? {}
@@ -119,7 +135,11 @@ export const clusterModule = defineModule({
       if (body.terminal === false) {
         terminals.closeBrowsers(params.id, TERMINAL_CLOSE.off, 'The terminal was switched off.')
       }
-      if (body.kept) terminals.setKept(params.id, body.kept)
+      // Switching the terminal off also stops keeping programs running; the list is remembered.
+      if (body.kept !== undefined || body.terminal !== undefined) {
+        const on = body.terminal ?? computer.terminal
+        terminals.setKept(params.id, on ? (body.kept ?? computer.kept) : [])
+      }
       later(ctx)
       return overview(ctx)
     })
@@ -149,7 +169,7 @@ export const clusterModule = defineModule({
     http.app.get('/api/m/cluster/agent/link', async (request, reply) => {
       const computer = await computerOf(ctx, request.headers.authorization)
       const agent = acceptWebSocket(request, reply)
-      terminals.attachAgent(computer.id, agent, computer.kept)
+      terminals.attachAgent(computer.id, agent, computer.terminal ? computer.kept : [])
     })
 
     // A terminal in the browser: admins only, over Tailscale only (D91).
@@ -167,7 +187,7 @@ export const clusterModule = defineModule({
       const { id } = parseInput(clusterIdParams, request.params)
       const query = parseInput(terminalQuery, request.query)
       const browser = acceptWebSocket(request, reply)
-      if (!isTailscaleRequest(request, ctx.config.isProduction)) {
+      if (!isTailscaleRequest(request, ctx.config)) {
         return browser.close(
           TERMINAL_CLOSE.notPrivate,
           'The terminal opens only over Tailscale. Open Hangar at its Tailscale address.',

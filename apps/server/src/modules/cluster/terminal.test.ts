@@ -31,9 +31,14 @@ function fake() {
   return {
     ws,
     sent,
-    json: () => sent.filter((m) => typeof m === 'string').map((m) => JSON.parse(m) as Record<string, unknown>),
+    json: () =>
+      sent
+        .filter((m) => typeof m === 'string')
+        .map((m) => JSON.parse(m) as Record<string, unknown>),
     say: (data: string | Buffer) =>
-      onMessage.forEach((l) => l(typeof data === 'string' ? Buffer.from(data) : data, typeof data !== 'string')),
+      onMessage.forEach((l) =>
+        l(typeof data === 'string' ? Buffer.from(data) : data, typeof data !== 'string'),
+      ),
     hangUp: () => ws.close(1006),
     closedWith: () => closedWith,
   }
@@ -76,7 +81,10 @@ describe('terminals on a computer', () => {
     const two = fake()
     terminals.open('pc', one.ws, { session: 'main', cols: 80, rows: 24 })
     terminals.open('pc', two.ws, { session: 'build', cols: 80, rows: 24 })
-    const [a, b] = agent.json().filter((m) => m.type === 'open').map((m) => m.channel as number)
+    const [a, b] = agent
+      .json()
+      .filter((m) => m.type === 'open')
+      .map((m) => m.channel as number)
     expect(a).not.toBe(b)
     agent.say(withChannel(b!, Buffer.from('two')))
     expect(one.sent).toEqual([])
@@ -128,7 +136,9 @@ describe('terminals on a computer', () => {
           { name: 'main', attached: 1, createdAt: '2026-12-16T20:00:00Z' },
           { name: 'Bad Name; rm', attached: 0 },
         ],
-        kept: [{ name: 'claude', state: 'running', restarts: 2, startedAt: '2026-12-16T20:01:00Z' }],
+        kept: [
+          { name: 'claude', state: 'running', restarts: 2, startedAt: '2026-12-16T20:01:00Z' },
+        ],
       }),
     )
     const view = terminals.view('pc', true, kept)
@@ -155,7 +165,10 @@ describe('terminals on a computer', () => {
 
 describe('the Tailscale-only rule', () => {
   const request = (entrypoint: string | undefined, ip: string) =>
-    ({ headers: entrypoint ? { 'x-hangar-entrypoint': entrypoint } : {}, ip }) as unknown as FastifyRequest
+    ({
+      headers: entrypoint ? { 'x-hangar-entrypoint': entrypoint } : {},
+      ip,
+    }) as unknown as FastifyRequest
 
   it('knows Tailscale addresses', () => {
     expect(isTailscaleAddress('100.101.102.103')).toBe(true)
@@ -166,10 +179,14 @@ describe('the Tailscale-only rule', () => {
   })
 
   it('lets in the Tailscale name and Tailscale addresses, never the public address', () => {
-    expect(isTailscaleRequest(request('private', '127.0.0.1'), true)).toBe(true)
-    expect(isTailscaleRequest(request('web', '100.70.1.2'), true)).toBe(true)
-    expect(isTailscaleRequest(request('web', '192.168.1.10'), true)).toBe(false)
-    expect(isTailscaleRequest(request('public', '100.70.1.2'), true)).toBe(false)
-    expect(isTailscaleRequest(request(undefined, '100.70.1.2'), true)).toBe(false)
+    const plain = { isProduction: true, tailscaleHttps: false }
+    const https = { isProduction: true, tailscaleHttps: true }
+    expect(isTailscaleRequest(request('private', '127.0.0.1'), https)).toBe(true)
+    // With HTTPS on the Tailscale name, a look-alike address on plain HTTP is not enough.
+    expect(isTailscaleRequest(request('web', '100.70.1.2'), https)).toBe(false)
+    expect(isTailscaleRequest(request('web', '100.70.1.2'), plain)).toBe(true)
+    expect(isTailscaleRequest(request('web', '192.168.1.10'), plain)).toBe(false)
+    expect(isTailscaleRequest(request('public', '100.70.1.2'), plain)).toBe(false)
+    expect(isTailscaleRequest(request(undefined, '100.70.1.2'), plain)).toBe(false)
   })
 })
