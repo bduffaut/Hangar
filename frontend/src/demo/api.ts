@@ -78,6 +78,25 @@ apps:
 `,
 }
 
+/** A small stand-in for the server's check: catches an unclosed list and counts changed lines. */
+function demoCheckConfig(text: string) {
+  const problems = text
+    .split('\n')
+    .flatMap((line, i) =>
+      (line.match(/\[/g) ?? []).length > (line.match(/]/g) ?? []).length
+        ? [{ path: '', line: i + 1, message: 'A list opened with [ is not closed on this line.' }]
+        : [],
+    )
+  if (problems.length) return { problems, changes: [], warnings: [] }
+  const before = new Set(demoConfigFile.text.split('\n'))
+  const changed = text.split('\n').filter((line) => line.trim() && !before.has(line)).length
+  return {
+    problems: [],
+    changes: changed ? [`hangar.yml: ${changed} changed ${changed === 1 ? 'line' : 'lines'}`] : [],
+    warnings: [],
+  }
+}
+
 function demoConfigHistory() {
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
   return {
@@ -266,7 +285,7 @@ export async function demoCall(
     case 'getConfigFile':
       return demoConfigFile
     case 'checkConfig':
-      return { problems: [], changes: [], warnings: [] }
+      return demoCheckConfig(String((input.body as { text?: string } | undefined)?.text ?? ''))
     case 'configHistory':
       return demoConfigHistory()
     case 'instrumentsOverview':
