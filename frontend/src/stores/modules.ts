@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 export const MODULE_ROUTES: Record<string, string> = {
   '/m/instruments': 'instruments',
   '/m/radar': 'radar',
+  '/m/cluster': 'cluster',
 }
 
 /**

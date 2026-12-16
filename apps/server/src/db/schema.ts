@@ -22,6 +22,8 @@ import {
   type CatalogService,
   BACKUP_RUN_KINDS,
   BACKUP_RUN_STATUSES,
+  type AgentReport,
+  type QueueStatus,
 } from '@hangar/shared'
 import { sql } from 'drizzle-orm'
 import {
@@ -692,4 +694,43 @@ export const moduleState = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.module, t.key] })],
+)
+
+/** Extra computers that run queued jobs while idle (D90). */
+export const clusterComputers = pgTable('cluster_computers', {
+  id: id(),
+  name: text().notNull().unique(),
+  /** SHA-256 of the key its script signs in with. */
+  tokenHash: text().notNull().unique(),
+  report: jsonb().$type<AgentReport | null>(),
+  reportedAt: timestamp({ withTimezone: true }),
+  awayUntil: timestamp({ withTimezone: true }),
+  /** When away mode was switched on: a sign-in after this ends it. */
+  awaySetAt: timestamp({ withTimezone: true }),
+  paused: boolean().notNull().default(false),
+  idleMinutes: integer().notNull().default(10),
+  createdAt: createdAt(),
+})
+
+export const clusterJobs = pgTable(
+  'cluster_jobs',
+  {
+    id: id(),
+    name: text().notNull(),
+    image: text().notNull(),
+    command: text().notNull().default(''),
+    cores: real().notNull(),
+    memoryGb: real().notNull(),
+    gpu: boolean().notNull().default(false),
+    status: text().$type<QueueStatus>().notNull().default('waiting'),
+    computerId: uuid().references(() => clusterComputers.id, { onDelete: 'set null' }),
+    /** How many times it has been started; part of its name in the cluster. */
+    attempts: integer().notNull().default(0),
+    note: text(),
+    log: text().notNull().default(''),
+    createdAt: createdAt(),
+    startedAt: timestamp({ withTimezone: true }),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.status, t.createdAt)],
 )

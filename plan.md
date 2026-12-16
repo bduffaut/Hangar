@@ -513,6 +513,12 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 
 ## Charter nodes: the PC as a part-time worker
 
+**Built on 2026-12-16 (D90), in a smaller shape than designed below.** The `cluster` module keeps
+the queue and runs jobs as Kubernetes Jobs on added computers only; apps stay on Docker, so there
+is no registry, volume or placement work. Still open from the design: Wake-on-LAN (the server and
+the PC are on different networks), saved recipes, `hangar queue`, computers in `hangar.yml`, the
+guided setup screens, live logs of a running job, and a real week away.
+
 Ben's goal, in his words: when the PC is idle it picks up jobs from the queue, and when he gets
 back on it those stop so he can use it as normal. He also wants to leave the PC for a week and
 keep queueing jobs to it the whole time from his Mac or iPhone, and jobs should be able to use all
@@ -750,4 +756,3 @@ Docker integration run only:
 - `hangar-doctor` is all clear.
 - Visitor tracking: public pages get the script. Umami had refused Hangar's stored password
   (cause not found); resetting its admin to the starting password let Hangar replace it again.
-

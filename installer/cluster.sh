@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Sets up the cluster that extra computers join (D90). Run once on the Hangar server:
+#   sudo hangar-cluster
+# Installs k3s on the server's private Tailscale address, gives Hangar a key that can only manage
+# nodes and queued jobs, and writes it beside hangar.yml. Safe to run again.
+# Undo with: sudo k3s-uninstall.sh
+set -euo pipefail
+
+K3S_VERSION="${HANGAR_K3S_VERSION:-v1.37.3+k3s1}"
+HANGAR_DIR="${HANGAR_DIR:-/opt/hangar}"
+
+die() { echo "✗ $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "Run it with sudo: sudo hangar-cluster"
+[ -d "$HANGAR_DIR/config" ] || die "Hangar is not installed here."
+IP="$(tailscale ip -4 2>/dev/null | head -1)" || true
+[ -n "$IP" ] || die "Tailscale is not connected. Extra computers reach the server over it."
+
+if ! command -v k3s >/dev/null 2>&1; then
+  echo "Installing k3s $K3S_VERSION…"
+  # No Traefik or load balancer of its own: ports 80 and 443 stay Hangar's.
+  curl -fsSL https://get.k3s.io | INSTALL_K3S_VERSION="$K3S_VERSION" sh -s - server \
+    --disable=traefik --disable=servicelb \
+    --node-ip="$IP" --advertise-address="$IP" --flannel-iface=tailscale0 \
+    --tls-san="$IP" --write-kubeconfig-mode=600
+fi
+
+if command -v ufw >/dev/null 2>&1 && ufw status | grep -q '^Status: active'; then
+  ufw allow from 10.42.0.0/16 to any comment 'k3s pods' >/dev/null
+  ufw allow from 10.43.0.0/16 to any comment 'k3s services' >/dev/null
+  ufw route allow from 10.42.0.0/16 comment 'k3s pods out' >/dev/null
+  # Hangar's own container reaches the cluster's API from a Docker network.
+  ufw allow from 172.16.0.0/12 to any port 6443 proto tcp comment 'Hangar to k3s' >/dev/null
+fi
+
+echo "Waiting for the cluster…"
+for _ in $(seq 1 60); do k3s kubectl get nodes >/dev/null 2>&1 && break; sleep 3; done
+
+k3s kubectl apply -f - <<'YAML' >/dev/null
+apiVersion: v1
+kind: Namespace
+metadata: { name: hangar-jobs }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: hangar-core, namespace: hangar-jobs }
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hangar-core-token
+  namespace: hangar-jobs
+  annotations: { kubernetes.io/service-account.name: hangar-core }
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: hangar-nodes }
+rules:
+  - { apiGroups: [''], resources: [nodes], verbs: [get, list, patch, delete] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: hangar-nodes }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: hangar-nodes }
+subjects: [{ kind: ServiceAccount, name: hangar-core, namespace: hangar-jobs }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: hangar-queue, namespace: hangar-jobs }
+rules:
+  - { apiGroups: [batch], resources: [jobs], verbs: [get, list, create, delete] }
+  - { apiGroups: [''], resources: [pods, pods/log], verbs: [get, list] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: hangar-queue, namespace: hangar-jobs }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: hangar-queue }
+subjects: [{ kind: ServiceAccount, name: hangar-core, namespace: hangar-jobs }]
+---
+# Jobs reach the internet and nothing private: not the home network, the tailnet or other apps.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: internet-only, namespace: hangar-jobs }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } } }]
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+YAML
+
+for _ in $(seq 1 20); do
+  TOKEN="$(k3s kubectl -n hangar-jobs get secret hangar-core-token -o jsonpath='{.data.token}' | base64 -d)"
+  [ -n "$TOKEN" ] && break
+  sleep 1
+done
+[ -n "$TOKEN" ] || die "The cluster did not make Hangar's key. Run this again."
+
+install -d -m 0700 "$HANGAR_DIR/config/cluster"
+umask 077
+python3 - "$HANGAR_DIR/config/cluster/connection.json" "https://$IP:6443" "$TOKEN" "$K3S_VERSION" <<'PY'
+import json, sys
+path, server, token, version = sys.argv[1:]
+with open('/var/lib/rancher/k3s/server/tls/server-ca.crt') as ca, \
+     open('/var/lib/rancher/k3s/server/node-token') as join:
+    data = {'server': server, 'token': token, 'ca': ca.read(),
+            'joinToken': join.read().strip(), 'version': version}
+with open(path, 'w') as out:
+    json.dump(data, out)
+PY
+echo "✓ The cluster is ready. In Hangar: Settings → System → Modules → Computers, then Add a computer."

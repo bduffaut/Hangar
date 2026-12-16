@@ -164,7 +164,14 @@ export const MANUAL_ORDER = [
   },
   {
     title: 'Running the server',
-    slugs: ['people-and-teams', 'alerts', 'backups-and-moves', 'modules', 'server-settings'],
+    slugs: [
+      'people-and-teams',
+      'alerts',
+      'backups-and-moves',
+      'computers',
+      'modules',
+      'server-settings',
+    ],
   },
   { title: 'Reference', slugs: ['command-line', 'account', 'under-the-hood'] },
 ]

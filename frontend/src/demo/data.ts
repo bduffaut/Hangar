@@ -10,6 +10,7 @@ import {
   type InstrumentsOverview,
   type ModuleList,
   type RadarOverview,
+  type ClusterOverview,
   isAppWidgetKind,
   findAddon,
   nextCronRun,
@@ -1393,8 +1394,61 @@ export const demoModules = (): ModuleList => ({
       pages: [{ path: '/m/radar', title: 'Radar', icon: 'radar' }],
       services: [],
     },
+    {
+      id: 'cluster',
+      name: 'Computers',
+      description:
+        'Lets another computer, such as a gaming PC, run queued jobs while nobody is using it.',
+      enabled: true,
+      pages: [{ path: '/m/cluster', title: 'Computers', icon: 'deployment' }],
+      services: [{ name: 'queue', running: true }],
+    },
   ],
 })
+
+/** The tour's Computers page (D90): a gaming PC that is free, with a job or two. */
+export function demoCluster(): ClusterOverview {
+  const at = (ms: number) => new Date(now() - ms).toISOString()
+  const job = (
+    n: number,
+    name: string,
+    status: ClusterOverview['jobs'][number]['status'],
+    note: string | null = null,
+  ): ClusterOverview['jobs'][number] => ({
+    id: `00000000-0000-4000-8000-00000000000${n}`,
+    name,
+    image: 'python:3.13',
+    command: 'python /data/work.py',
+    cores: 8,
+    memoryGb: 16,
+    gpu: n === 1,
+    status,
+    computer: status === 'waiting' ? null : 'gaming-pc',
+    note,
+    log: status === 'succeeded' ? 'Done: 1200 photos sorted.' : '',
+    createdAt: at(n * 40 * 60_000),
+    startedAt: status === 'waiting' ? null : at(n * 30 * 60_000),
+    finishedAt: status === 'succeeded' ? at(10 * 60_000) : null,
+  })
+  return {
+    ready: true,
+    computers: [
+      {
+        id: '00000000-0000-4000-8000-000000000009',
+        name: 'gaming-pc',
+        state: 'working',
+        cores: 32,
+        memoryGb: 27,
+        gpu: 'NVIDIA GeForce RTX 4080 SUPER',
+        lastSeenAt: at(2000),
+        awayUntil: null,
+        paused: false,
+        idleMinutes: 10,
+      },
+    ],
+    jobs: [job(1, 'train-model', 'running'), job(2, 'sort-photos', 'succeeded')],
+  }
+}
 
 /** Findings the tour can ignore and watch again; kept for the visit. */
 const demoRadarIgnored = new Set<string>()
