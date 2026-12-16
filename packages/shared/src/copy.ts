@@ -712,48 +712,14 @@ export const setupCopy = {
 
 /** The guide page and the first-visit tour. */
 export const guideCopy = {
-  title: 'How Hangar works',
-  intro:
-    'A short tour of what happens when you deploy, and where to look when something goes wrong.',
-  pipelineTitle: 'What happens when you deploy',
-  pipeline: [
-    { title: 'Download', body: 'Fetch exactly the commit being deployed.' },
-    {
-      title: 'Build',
-      body: 'Turn the code into an image, using your Dockerfile or by detecting the framework.',
-    },
-    { title: 'Start', body: 'Run the new version next to the old one. Nobody sees it yet.' },
-    { title: 'Check', body: 'Wait up to a minute for the app to answer on its port.' },
-    { title: 'Switch', body: 'Point the address at the new version, then stop the old one.' },
-  ],
-  pipelineNote:
-    'If any step fails, the previous version keeps serving and nothing changes for visitors.',
-  sections: [
-    {
-      title: 'Projects',
-      body: 'A project is one app from one repository branch. Its name becomes its address: a project called blog is served at blog.<your address>.',
-    },
-    {
-      title: 'Deployments',
-      body: "Each deployment builds and runs one commit. A project's page lists them, newest first, with the build log of each.",
-    },
-    {
-      title: 'Logs',
-      body: 'The Flight Recorder shows the build log of a deployment. Radio shows what the running app prints, live.',
-    },
-    {
-      title: 'Rollback',
-      body: 'Every successful deployment keeps its image. Roll back to restart an earlier version in seconds without rebuilding.',
-    },
-    {
-      title: 'Environment variables',
-      body: 'Settings your app reads, like API keys. They are encrypted on disk, available to the build as secrets, and applied on the next deploy.',
-    },
-    {
-      title: 'Automatic deploys',
-      body: 'By default Hangar checks your branch every minute and deploys new commits. With public access set up, GitHub can notify Hangar instantly instead.',
-    },
-  ],
+  title: 'Guide',
+  intro: 'How to do everything in Hangar, step by step. Search it, or read it chapter by chapter.',
+  showTour: 'Show the tour again',
+  searchLabel: 'Search the guide',
+  searchPlaceholder: 'Search, like backups or domain',
+  resultCount: (n: number) =>
+    n === 0 ? 'Nothing found' : `${n}${n === 20 ? '+' : ''} ${n === 1 ? 'place' : 'places'} found`,
+  noResults: 'Try fewer words, or another word for the same thing.',
   tour: [
     {
       target: 'deck',
@@ -780,7 +746,11 @@ export const guideCopy = {
       title: 'Make it yours',
       body: 'Move, resize, and remove the boxes below the deck, or add others like temperature and battery. Your layout is saved to your account.',
     },
-    { target: 'guide', title: 'Guide', body: 'How deploys work, and what each status means.' },
+    {
+      target: 'guide',
+      title: 'Guide',
+      body: 'How to do everything in Hangar, step by step, with a search across all of it.',
+    },
   ],
   tourNext: 'Next',
   tourDone: 'Done',

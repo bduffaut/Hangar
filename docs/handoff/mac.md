@@ -88,3 +88,6 @@ locally, so pictures of a page come from `pnpm test:site` (or
 - Every word users read lives in `packages/shared/src/copy.ts`. Every change in how something
   works gets a decision row in `docs/ARCHITECTURE.md` and a line in the CHANGELOG.
 - New endpoints need a demo answer in `frontend/src/demo/` so the public tour keeps working.
+- Keep the Guide current: a change to what a user can do updates its chapter in `docs/manual/` in
+  the same pull request. `frontend/src/lib/guides.test.ts` fails when a new tab, panel, page,
+  Settings section or module has no section in the manual (D88).

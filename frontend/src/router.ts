@@ -102,7 +102,7 @@ const dashboard: RouteRecordRaw[] = [
     meta: { shell: true },
   },
   {
-    path: '/guide',
+    path: '/guide/:slug?',
     name: 'guide',
     component: () => import('./views/GuideView.vue'),
     meta: { shell: true },

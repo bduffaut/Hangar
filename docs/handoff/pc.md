@@ -113,6 +113,13 @@ section: the k3s agent joining as a tainted worker over Tailscale, the GPU in k3
 with cordon and evict, away mode, Wake-on-LAN from the server, `hangar charter check`, and a real
 week away with jobs queued from the iPhone.
 
+## Keep the Guide current
+
+Charter nodes are new things a user does, so they get their own chapter in `docs/manual/` (adding a
+computer, away mode, what runs when, taking the PC back) in the same pull request as the feature,
+and a place in `frontend/src/lib/guides.test.ts`. Ben asked for full, easy guides for this; the
+manual's chapters are the model (D88).
+
 ## Safety
 
 - Changes to Windows (BIOS, power plan, Windows Update, Task Scheduler, the firewall) are Ben's to

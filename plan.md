@@ -21,6 +21,10 @@ real machine, so it continues in Claude Code sessions on Ben's own computers:
 Each note says what is done, what is left for that machine, how to set it up, how to run the
 checks, and the first tasks. Keep this file and both notes current as work lands.
 
+**Every feature change updates the Guide in the same pull request.** The dashboard's Guide tab is
+the manual in `docs/manual/` (decision 23 below). Whatever a pull request adds or changes for a
+user, its chapter says how to do it, step by step, before the pull request merges.
+
 ## Read this first: decisions to look at
 
 Ben asked for the work to go ahead without waiting, so each fork below took the recommended option.
@@ -186,6 +190,17 @@ Each one is easy to find again here if you want it changed.
     guard the router already had for pages); any other failure tries again by itself when the tab is
     visible again, gets focus, or comes back online. A browser test aborts every widget file and
     checks the frames and that nothing overlaps.
+
+23. **The Guide tab is the whole manual, kept with the code (D88, Dec 16).** Ben asked for the Guide
+    after sign-in to be an extensive operations guide for everything Hangar does, and kept up to
+    date. It reads `docs/manual/` (15 chapters: the home screen, catalog apps, publishing code, an
+    app's page and settings, jobs, previews, people and teams, alerts, backups and moves, the
+    modules, server settings, the command line and `hangar.yml`, your account, and under the hood),
+    then the setup and app guides, with a search across all of it. The old Guide (the deploy steps,
+    the statuses and six short notes) is now the manual's first chapter. A test maps every tab,
+    panel, page, Settings section and module to its section, so a feature with no instructions
+    fails CI; the rule is in CLAUDE.md, CONTRIBUTING.md, the pull request template and both
+    handoff notes.
 
 ## Where the spec and the repo disagreed
 
