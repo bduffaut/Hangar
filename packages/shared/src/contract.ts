@@ -936,6 +936,13 @@ export const contract = {
     params: clu.clusterIdParams,
     response: clu.clusterOverview,
   }),
+  endTerminalSession: endpoint({
+    method: 'DELETE',
+    path: '/api/m/cluster/computers/:id/sessions/:name',
+    access: 'admin',
+    params: clu.terminalSessionParams,
+    response: clu.clusterOverview,
+  }),
   queueJob: endpoint({
     method: 'POST',
     path: '/api/m/cluster/jobs',

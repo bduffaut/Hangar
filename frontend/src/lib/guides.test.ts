@@ -74,6 +74,7 @@ const VIEWS: Record<string, Place | null> = {
   SettingsView: ['server-settings'],
   SetupView: ['getting-started'],
   StartView: ['manual', 'where-things-are'],
+  TerminalView: ['computers', 'terminal'],
   UsersView: ['people-and-teams', 'people'],
 }
 

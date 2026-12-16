@@ -2,17 +2,27 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { CHARTER_FILES, CLUSTER_MODULE_ID, contract } from '@hangar/shared'
+import {
+  CHARTER_FILES,
+  CLUSTER_MODULE_ID,
+  clusterIdParams,
+  contract,
+  TERMINAL_CLOSE,
+  terminalQuery,
+} from '@hangar/shared'
 import { z } from 'zod'
 import type { Ctx } from '../../context.ts'
 import { defineModule } from '../../core/modules/types.ts'
 import { UserError } from '../../errors.ts'
-import { route } from '../../http/server.ts'
+import { authenticate, isTailscaleRequest, parseInput, route } from '../../http/server.ts'
+import { acceptWebSocket } from '../../http/websocket.ts'
+import { isSessionCurrent } from '../auth/service.ts'
 import { availability, cameHome, isAway } from './availability.ts'
 import { readConnection } from './connection.ts'
 import { fits } from './plan.ts'
 import { nodeName, overview, removeNode, stopEverything, stopJob, syncQueue } from './service.ts'
 import * as store from './store.ts'
+import { terminals } from './terminal.ts'
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 
@@ -61,7 +71,10 @@ export const clusterModule = defineModule({
     {
       name: 'queue',
       ensure: async () => {},
-      stop: (ctx) => stopEverything(ctx),
+      stop: async (ctx) => {
+        terminals.closeAll()
+        await stopEverything(ctx)
+      },
       running: async (ctx) => (await readConnection(ctx.config.configDir)) !== null,
     },
   ],
@@ -69,6 +82,8 @@ export const clusterModule = defineModule({
   tasks: [{ name: 'queue', everyMinutes: 1, run: (ctx) => syncQueue(ctx) }],
   routes(http) {
     const { ctx } = http
+    terminals.useLog(ctx.log)
+    http.app.addHook('onClose', async () => terminals.closeAll())
 
     route(http, contract.clusterOverview, () => overview(ctx))
 
@@ -98,7 +113,13 @@ export const clusterModule = defineModule({
         ...away,
         ...(body.paused === undefined ? {} : { paused: body.paused }),
         ...(body.idleMinutes === undefined ? {} : { idleMinutes: body.idleMinutes }),
+        ...(body.terminal === undefined ? {} : { terminal: body.terminal }),
+        ...(body.kept === undefined ? {} : { kept: body.kept }),
       })
+      if (body.terminal === false) {
+        terminals.closeBrowsers(params.id, TERMINAL_CLOSE.off, 'The terminal was switched off.')
+      }
+      if (body.kept) terminals.setKept(params.id, body.kept)
       later(ctx)
       return overview(ctx)
     })
@@ -111,8 +132,69 @@ export const clusterModule = defineModule({
         await store.moveJob(ctx.db, job.id, 'running', { status: 'waiting', startedAt: null })
       }
       await removeNode(ctx, computer)
+      terminals.detach(computer.id, TERMINAL_CLOSE.notFound, 'That computer was removed.')
       await store.deleteComputer(ctx.db, computer.id)
       return overview(ctx)
+    })
+
+    route(http, contract.endTerminalSession, async ({ params }) => {
+      const computer = await found(store.getComputer(ctx.db, params.id))
+      if (!terminals.endSession(computer.id, params.name)) {
+        throw new UserError(409, 'offline', 'The computer is not connected, so nothing was ended.')
+      }
+      return overview(ctx)
+    })
+
+    // The computer's terminal agent: one connection, over which core opens terminals (D91).
+    http.app.get('/api/m/cluster/agent/link', async (request, reply) => {
+      const computer = await computerOf(ctx, request.headers.authorization)
+      const agent = acceptWebSocket(request, reply)
+      terminals.attachAgent(computer.id, agent, computer.kept)
+    })
+
+    // A terminal in the browser: admins only, over Tailscale only (D91).
+    http.app.get('/api/m/cluster/computers/:id/terminal', async (request, reply) => {
+      // A WebSocket is a GET, which the request gate does not check the origin of; another site
+      // must never be able to open one with the admin's cookie.
+      const origin = request.headers.origin
+      if (!origin || !(await http.access.get()).origins.has(origin)) {
+        throw new UserError(403, 'bad_origin', 'This request did not come from the Control Tower.')
+      }
+      const session = await authenticate(ctx, request, reply)
+      if (session.user.role !== 'admin') {
+        throw new UserError(403, 'admin_only', 'Only an admin can do this.')
+      }
+      const { id } = parseInput(clusterIdParams, request.params)
+      const query = parseInput(terminalQuery, request.query)
+      const browser = acceptWebSocket(request, reply)
+      if (!isTailscaleRequest(request, ctx.config.isProduction)) {
+        return browser.close(
+          TERMINAL_CLOSE.notPrivate,
+          'The terminal opens only over Tailscale. Open Hangar at its Tailscale address.',
+        )
+      }
+      const computer = await store.getComputer(ctx.db, id)
+      if (!computer) return browser.close(TERMINAL_CLOSE.notFound, 'That computer is gone.')
+      if (!computer.terminal) {
+        return browser.close(
+          TERMINAL_CLOSE.off,
+          'The terminal is switched off for this computer. Switch it on under Computers.',
+        )
+      }
+      if (!terminals.open(computer.id, browser, query)) return
+      ctx.log.info(
+        { computer: computer.name, session: query.session, user: session.user.id },
+        'A terminal was opened',
+      )
+      // Signing out, a password change or a lost admin role ends the terminal too.
+      const recheck = setInterval(() => {
+        isSessionCurrent(ctx, session)
+          .then((current) => {
+            if (!current) browser.close(TERMINAL_CLOSE.forbidden, 'You were signed out.')
+          })
+          .catch(() => {})
+      }, 60_000)
+      browser.onClose(() => clearInterval(recheck))
     })
 
     route(http, contract.queueJob, async ({ body }) => {

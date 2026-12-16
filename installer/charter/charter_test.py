@@ -39,5 +39,31 @@ class Activity(unittest.TestCase):
         self.assertFalse(charter.present(seen))
 
 
+class Health(unittest.TestCase):
+    def setUp(self):
+        handle, self.uptime = tempfile.mkstemp()
+        with os.fdopen(handle, "w") as f:
+            f.write("3600.5 100.0\n")
+
+    def test_reports_when_linux_and_windows_started(self):
+        handle, boot = tempfile.mkstemp()
+        with os.fdopen(handle, "w", encoding="utf-8-sig") as f:
+            json.dump({"windowsStartedAt": "2026-12-16T08:00:00Z", "keeper": True}, f)
+        seen = charter.health(now=NOW.timestamp(), wsl=True, boot=boot, uptime=self.uptime)
+        self.assertEqual(seen["linuxStartedAt"], "2026-12-16T10:59:59Z")
+        self.assertEqual(seen["windowsStartedAt"], "2026-12-16T08:00:00Z")
+        self.assertTrue(seen["startsWithWindows"])
+        self.assertEqual([s["name"] for s in seen["services"]], list(charter.SERVICES))
+
+    def test_no_keeper_means_wsl_does_not_start_with_windows(self):
+        seen = charter.health(now=NOW.timestamp(), wsl=True, boot="/no/such/file", uptime=self.uptime)
+        self.assertFalse(seen["startsWithWindows"])
+        self.assertIsNone(seen["windowsStartedAt"])
+
+    def test_plain_linux_has_no_windows_answers(self):
+        seen = charter.health(now=NOW.timestamp(), wsl=False, uptime=self.uptime)
+        self.assertIsNone(seen["startsWithWindows"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,461 @@
+#!/usr/bin/env python3
+"""Hangar's terminal on this computer (D91).
+
+Keeps one WebSocket open to Hangar. Through it Hangar opens terminals in the browser, each a tmux
+session of the person who set this computer up, so work keeps running when a tab closes or a
+phone loses signal. It also keeps chosen programs running in their own sessions, such as
+`claude remote-control`, and starts them again when they stop.
+
+Runs as that person (the systemd unit's User=), never as root. Standard library only.
+"""
+import base64
+import hashlib
+import json
+import os
+import pty
+import pwd
+import select
+import shlex
+import signal
+import socket
+import ssl
+import struct
+import subprocess
+import sys
+import termios
+import fcntl
+import time
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
+
+GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+LINK_PATH = "/api/m/cluster/agent/link"
+# Hangar pings every 25 seconds, so this much silence means the connection is gone.
+SILENT_SECONDS = 90
+KEEP_EVERY = 10
+MAX_MESSAGE = 1024 * 1024
+# A kept program that stops this soon after starting, this many times in a row, is failing.
+QUICK_SECONDS = 60
+QUICK_TIMES = 3
+FAILING_WAIT = 300
+SESSION_NAME = "abcdefghijklmnopqrstuvwxyz0123456789-"
+
+
+class Closed(Exception):
+    """Hangar closed the connection."""
+
+
+# ---- WebSocket frames (RFC 6455). A client masks what it sends; a server never does. ----
+
+
+def encode(opcode, payload, mask=True):
+    length = len(payload)
+    head = bytes([0x80 | opcode])
+    bit = 0x80 if mask else 0
+    if length < 126:
+        head += bytes([bit | length])
+    elif length < 65536:
+        head += bytes([bit | 126]) + struct.pack(">H", length)
+    else:
+        head += bytes([bit | 127]) + struct.pack(">Q", length)
+    if not mask:
+        return head + payload
+    key = os.urandom(4)
+    return head + key + bytes(b ^ key[i & 3] for i, b in enumerate(payload))
+
+
+def decode(buffer):
+    """One whole frame from the front of buffer: (fin, opcode, payload, rest), or None for more."""
+    if len(buffer) < 2:
+        return None
+    fin, opcode = buffer[0] & 0x80, buffer[0] & 0x0F
+    masked, length, offset = buffer[1] & 0x80, buffer[1] & 0x7F, 2
+    if length == 126:
+        if len(buffer) < 4:
+            return None
+        length, offset = struct.unpack(">H", buffer[2:4])[0], 4
+    elif length == 127:
+        if len(buffer) < 10:
+            return None
+        length, offset = struct.unpack(">Q", buffer[2:10])[0], 10
+    if length > MAX_MESSAGE:
+        raise ConnectionError("Hangar sent a message that is too large")
+    key = b""
+    if masked:
+        key, offset = buffer[offset : offset + 4], offset + 4
+    if len(buffer) < offset + length:
+        return None
+    payload = buffer[offset : offset + length]
+    if masked:
+        payload = bytes(b ^ key[i & 3] for i, b in enumerate(payload))
+    return bool(fin), opcode, payload, buffer[offset + length :]
+
+
+class Link:
+    """The WebSocket to Hangar."""
+
+    def __init__(self, sock, buffered=b""):
+        self.sock = sock
+        self.buffer = buffered
+        self.parts = []
+        self.heard = time.monotonic()
+
+    @classmethod
+    def connect(cls, url, key, timeout=15):
+        parts = urlsplit(url)
+        secure = parts.scheme == "https"
+        port = parts.port or (443 if secure else 80)
+        sock = socket.create_connection((parts.hostname, port), timeout=timeout)
+        if secure:
+            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=parts.hostname)
+        nonce = base64.b64encode(os.urandom(16)).decode()
+        sock.sendall(
+            (
+                f"GET {LINK_PATH} HTTP/1.1\r\nHost: {parts.netloc}\r\nUpgrade: websocket\r\n"
+                f"Connection: Upgrade\r\nSec-WebSocket-Key: {nonce}\r\nSec-WebSocket-Version: 13\r\n"
+                f"Authorization: Bearer {key}\r\nOrigin: {url}\r\nUser-Agent: hangar-terminal\r\n\r\n"
+            ).encode()
+        )
+        head = b""
+        while b"\r\n\r\n" not in head:
+            chunk = sock.recv(4096)
+            if not chunk or len(head) > 65536:
+                raise ConnectionError("Hangar closed the connection before answering")
+            head += chunk
+        head, rest = head.split(b"\r\n\r\n", 1)
+        lines = head.decode("latin-1").split("\r\n")
+        if lines[0].split(" ")[1:2] != ["101"]:
+            raise ConnectionError("Hangar answered: " + lines[0])
+        headers = {
+            name.strip().lower(): value.strip()
+            for name, value in (line.split(":", 1) for line in lines[1:] if ":" in line)
+        }
+        expected = base64.b64encode(hashlib.sha1((nonce + GUID).encode()).digest()).decode()
+        if headers.get("sec-websocket-accept") != expected:
+            raise ConnectionError("Hangar's answer did not match")
+        sock.settimeout(SILENT_SECONDS)
+        return cls(sock, rest)
+
+    def fileno(self):
+        return self.sock.fileno()
+
+    def send(self, opcode, payload):
+        self.sock.sendall(encode(opcode, payload))
+
+    def send_json(self, message):
+        self.send(1, json.dumps(message).encode())
+
+    def close(self):
+        try:
+            self.send(8, struct.pack(">H", 1000))
+        except OSError:
+            pass
+        self.sock.close()
+
+    def read(self):
+        """Reads what has arrived and returns whole messages as (binary, payload)."""
+        chunk = self.sock.recv(65536)
+        if not chunk:
+            raise Closed()
+        self.heard = time.monotonic()
+        self.buffer += chunk
+        # TLS may already hold more than select saw.
+        while isinstance(self.sock, ssl.SSLSocket) and self.sock.pending():
+            self.buffer += self.sock.recv(65536)
+        messages = []
+        while True:
+            frame = decode(self.buffer)
+            if frame is None:
+                return messages
+            fin, opcode, payload, self.buffer = frame
+            if opcode == 9:
+                self.send(10, payload)
+            elif opcode == 8:
+                raise Closed()
+            elif opcode in (0, 1, 2):
+                if opcode:
+                    self.parts = [(opcode == 2, payload)]
+                elif self.parts:
+                    self.parts.append((self.parts[0][0], payload))
+                if fin and self.parts:
+                    messages.append((self.parts[0][0], b"".join(p for _, p in self.parts)))
+                    self.parts = []
+
+
+# ---- Terminals ----
+
+
+def user_env():
+    """The environment a terminal starts with: this person's, with the usual places for tools."""
+    me = pwd.getpwuid(os.getuid())
+    home = me.pw_dir
+    extra = [os.path.join(home, p) for p in (".local/bin", "bin", ".npm-global/bin")]
+    path = os.environ.get("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+    return {
+        "HOME": home,
+        "USER": me.pw_name,
+        "LOGNAME": me.pw_name,
+        "SHELL": me.pw_shell or "/bin/bash",
+        "PATH": ":".join(extra + [path]),
+        "TERM": "xterm-256color",
+        "COLORTERM": "truecolor",
+        "LANG": os.environ.get("LANG", "C.UTF-8"),
+    }
+
+
+def terminal_command(session):
+    """What a terminal runs. TERMINAL_COMMAND replaces tmux, for tests."""
+    override = os.environ.get("TERMINAL_COMMAND")
+    if override:
+        return shlex.split(override)
+    return ["tmux", "new-session", "-A", "-s", session]
+
+
+def set_size(fd, cols, rows):
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+
+class Channel:
+    def __init__(self, number, session, cols, rows):
+        self.number = number
+        self.paused = False
+        env = user_env()
+        pid, fd = pty.fork()
+        if pid == 0:
+            try:
+                os.chdir(env["HOME"])
+                command = terminal_command(session)
+                os.execvpe(command[0], command, env)
+            finally:
+                os._exit(127)
+        self.pid, self.fd = pid, fd
+        set_size(fd, cols, rows)
+
+    def write(self, data):
+        while data:
+            data = data[os.write(self.fd, data) :]
+
+    def close(self):
+        try:
+            os.close(self.fd)
+        except OSError:
+            pass
+        try:
+            # tmux detaches on a hang-up and leaves the session running.
+            os.kill(self.pid, signal.SIGHUP)
+        except OSError:
+            pass
+
+
+def tmux(*args):
+    try:
+        done = subprocess.run(["tmux", *args], capture_output=True, text=True, timeout=10, env=user_env())
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def list_sessions():
+    listed = tmux("list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_created}")
+    sessions = []
+    for line in (listed or "").splitlines():
+        name, attached, created = (line.split("\t") + ["", "", ""])[:3]
+        if not name or any(c not in SESSION_NAME for c in name) or len(name) > 31:
+            continue
+        when = None
+        if created.isdigit():
+            when = datetime.fromtimestamp(int(created), timezone.utc).isoformat().replace("+00:00", "Z")
+        sessions.append({"name": name, "attached": int(attached or 0), "createdAt": when})
+    return sessions
+
+
+def kept_command(entry):
+    """The kept program, run by a login shell so it finds what ~/.profile adds to PATH."""
+    shell = user_env()["SHELL"]
+    note = f"[Hangar] {entry['name']} stopped. Hangar starts it again shortly."
+    script = f"{entry['command']}; echo; echo {shlex.quote(note)}; sleep 15"
+    return f"{shlex.quote(shell)} -lc {shlex.quote(script)}"
+
+
+class Keeper:
+    """Keeps the programs Hangar lists running, each in its own tmux session."""
+
+    def __init__(self):
+        self.entries = []
+        self.status = {}
+
+    def set(self, entries):
+        self.entries = [e for e in entries if isinstance(e, dict) and e.get("name") and e.get("command")]
+
+    def tick(self, now=None, running=None):
+        now = time.monotonic() if now is None else now
+        names = {s["name"] for s in (list_sessions() if running is None else running)}
+        for entry in self.entries:
+            name = entry["name"]
+            state = self.status.setdefault(
+                name, {"state": "starting", "restarts": 0, "startedAt": None, "since": None, "quick": 0, "wait": 0}
+            )
+            if name in names:
+                if state["state"] != "failing" or now - (state["since"] or now) > QUICK_SECONDS:
+                    state["state"] = "running"
+                continue
+            if state["since"] is not None:
+                state["quick"] = state["quick"] + 1 if now - state["since"] < QUICK_SECONDS else 0
+                if state["quick"] >= QUICK_TIMES:
+                    state["state"], state["wait"], state["quick"] = "failing", now + FAILING_WAIT, 0
+            if now < state["wait"]:
+                continue
+            folder = os.path.expanduser(entry.get("folder") or "~")
+            if not os.path.isdir(folder):
+                state["state"] = "failing"
+                continue
+            started = tmux("new-session", "-d", "-s", name, "-c", folder, kept_command(entry))
+            if started is None:
+                state["state"] = "failing"
+                continue
+            if state["since"] is not None:
+                state["restarts"] += 1
+            state["since"] = now
+            state["startedAt"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            if state["state"] != "failing":
+                state["state"] = "starting"
+
+    def report(self):
+        return [
+            {"name": e["name"], **{k: self.status[e["name"]][k] for k in ("state", "restarts", "startedAt")}}
+            for e in self.entries
+            if e["name"] in self.status
+        ]
+
+
+class Agent:
+    def __init__(self, link):
+        self.link = link
+        self.channels = {}
+        self.keeper = Keeper()
+        self.next_keep = 0.0
+
+    def report(self):
+        self.link.send_json({"type": "sessions", "sessions": list_sessions(), "kept": self.keeper.report()})
+
+    def handle(self, binary, payload):
+        if binary:
+            if len(payload) >= 2:
+                channel = self.channels.get(struct.unpack(">H", payload[:2])[0])
+                if channel:
+                    try:
+                        channel.write(payload[2:])
+                    except OSError:
+                        self.end(channel)
+            return
+        try:
+            message = json.loads(payload)
+        except ValueError:
+            return
+        kind = message.get("type")
+        number = message.get("channel")
+        channel = self.channels.get(number)
+        if kind == "kept":
+            self.keeper.set(message.get("kept") or [])
+            self.next_keep = 0.0
+        elif kind == "open" and isinstance(number, int) and number not in self.channels:
+            session = str(message.get("session") or "main")
+            if any(c not in SESSION_NAME for c in session) or len(session) > 31:
+                self.link.send_json({"type": "closed", "channel": number, "reason": "That session name is not allowed."})
+                return
+            try:
+                self.channels[number] = Channel(number, session, int(message["cols"]), int(message["rows"]))
+            except (OSError, KeyError, ValueError) as error:
+                self.link.send_json({"type": "closed", "channel": number, "reason": f"Could not start: {error}"[:100]})
+        elif kind == "resize" and channel:
+            try:
+                set_size(channel.fd, int(message["cols"]), int(message["rows"]))
+            except (OSError, KeyError, ValueError):
+                pass
+        elif kind == "close" and channel:
+            del self.channels[number]
+            channel.close()
+        elif kind == "pause" and channel:
+            channel.paused = True
+        elif kind == "resume" and channel:
+            channel.paused = False
+        elif kind == "end":
+            session = str(message.get("session") or "")
+            if session and all(c in SESSION_NAME for c in session):
+                tmux("kill-session", "-t", "=" + session)
+                self.report()
+
+    def end(self, channel, reason="The session ended."):
+        if self.channels.pop(channel.number, None) is not None:
+            channel.close()
+            self.link.send_json({"type": "closed", "channel": channel.number, "reason": reason})
+
+    def reap(self):
+        while True:
+            try:
+                pid, _ = os.waitpid(-1, os.WNOHANG)
+            except ChildProcessError:
+                return
+            if not pid:
+                return
+
+    def run(self):
+        while True:
+            now = time.monotonic()
+            if now >= self.next_keep:
+                self.keeper.tick()
+                self.report()
+                self.next_keep = now + KEEP_EVERY
+            if now - self.link.heard > SILENT_SECONDS:
+                raise Closed()
+            readers = [self.link] + [c.fd for c in self.channels.values() if not c.paused]
+            ready, _, _ = select.select(readers, [], [], max(0.1, self.next_keep - now))
+            for source in ready:
+                if source is self.link:
+                    for binary, payload in self.link.read():
+                        self.handle(binary, payload)
+                    continue
+                channel = next((c for c in self.channels.values() if c.fd == source), None)
+                if not channel:
+                    continue
+                try:
+                    data = os.read(channel.fd, 65536)
+                except OSError:
+                    data = b""
+                if data:
+                    self.link.send(2, struct.pack(">H", channel.number) + data)
+                else:
+                    self.end(channel)
+                    self.report()
+            self.reap()
+
+    def close(self):
+        for channel in list(self.channels.values()):
+            channel.close()
+        self.channels.clear()
+        self.link.close()
+
+
+def main():
+    url = os.environ["HANGAR_URL"].rstrip("/")
+    key = os.environ["HANGAR_KEY"]
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    wait = 1
+    while True:
+        agent = None
+        try:
+            agent = Agent(Link.connect(url, key))
+            print("Connected to Hangar.", flush=True)
+            wait = 1
+            agent.run()
+        except (OSError, ConnectionError, Closed) as error:
+            print("Not connected to Hangar:", error or "closed", flush=True)
+        finally:
+            if agent:
+                agent.close()
+        time.sleep(wait)
+        wait = min(wait * 2, 30)
+
+
+if __name__ == "__main__":
+    main()
