@@ -41,6 +41,12 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Docker Hub refuses these runners' anonymous pulls at times; Google's mirror of it does not.
+      - name: Pull through a mirror of Docker Hub
+        run: |
+          current=$(sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}')
+          echo "$current" | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
       - name: Start the dev stack
         run: |
           docker network create hangar

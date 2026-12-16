@@ -6,6 +6,13 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Fixed (computers)
+
+- **Kept programs get the terminal's protections.** Changing them needs Tailscale, and switching the
+  terminal off stops keeping them running.
+- Where Hangar has HTTPS on its Tailscale name, only that address counts as Tailscale.
+- `keeper.ps1` can update the Windows start time it reports.
+
 ### Added (computers)
 
 - **Run jobs on another computer while it is idle (D90).** Run `sudo hangar-cluster` once, turn on

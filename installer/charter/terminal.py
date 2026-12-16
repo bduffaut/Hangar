@@ -287,6 +287,13 @@ class Keeper:
     def set(self, entries):
         self.entries = [e for e in entries if isinstance(e, dict) and e.get("name") and e.get("command")]
 
+    def stop(self, names):
+        """Ends programs that were being kept, for when the terminal is switched off."""
+        for name in names:
+            if isinstance(name, str) and name and all(c in SESSION_NAME for c in name):
+                tmux("kill-session", "-t", "=" + name)
+                self.status.pop(name, None)
+
     def tick(self, now=None, running=None):
         now = time.monotonic() if now is None else now
         names = {s["name"] for s in (list_sessions() if running is None else running)}
@@ -357,6 +364,7 @@ class Agent:
         channel = self.channels.get(number)
         if kind == "kept":
             self.keeper.set(message.get("kept") or [])
+            self.keeper.stop(message.get("stop") or [])
             self.next_keep = 0.0
         elif kind == "open" and isinstance(number, int) and number not in self.channels:
             session = str(message.get("session") or "main")

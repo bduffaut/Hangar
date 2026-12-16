@@ -4,6 +4,12 @@ For a Claude Code session on Ben's Windows PC, run inside WSL2. Read [CLAUDE.md]
 and the top of [plan.md](../../plan.md) first, then this file. The Mac has its own note,
 [mac.md](mac.md).
 
+## Update (Dec 16)
+
+Computers is built and deployed (D90): follow `docs/manual/computers.md` to add this PC. WSL2 keeps
+its default NAT networking, and Tailscale runs inside Ubuntu as its own device. The notes below
+that differ from the manual are from before it was built.
+
 ## What this machine is for
 
 Two jobs:
@@ -41,16 +47,18 @@ him the exact steps and checks the result.
 1. **WSL2 with Ubuntu 24.04:** `wsl --install -d Ubuntu-24.04` in an admin PowerShell, then
    restart. `wsl --version` should show WSL 2.x.
 2. **`%UserProfile%\.wslconfig`**, so WSL2 can use the whole machine (WSL2 takes half the RAM by
-   default) and shares Windows's network and Tailscale address:
+   default):
 
    ```ini
    [wsl2]
    # The PC's RAM minus about 4 GB for Windows, and every logical core
    memory=28GB
-   processors=16
-   networkingMode=mirrored
+   processors=32
    # Never shut the VM down on its own
    vmIdleTimeout=-1
+   [general]
+   # Nor the Ubuntu distro once no window is open
+   instanceIdleTimeout=-1
    [experimental]
    # Hand memory back to Windows when jobs stop
    autoMemoryReclaim=gradual
