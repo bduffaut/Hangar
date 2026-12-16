@@ -14,9 +14,10 @@ real machine, so it continues in Claude Code sessions on Ben's own computers:
 - **On the Mac:** [docs/handoff/mac.md](docs/handoff/mac.md). Day-to-day development, the checks
   that need the real server (reached over Tailscale and SSH), k3s on the server, the `cluster`
   module, the last clean-up, and the v0.5.0 release.
-- **On the Windows PC:** [docs/handoff/pc.md](docs/handoff/pc.md). WSL2 setup, then charter
-  nodes, designed in [Charter nodes](#charter-nodes-the-pc-as-a-part-time-worker) below. Charter
-  work starts once the `cluster` module from the Mac note is in.
+- **On the Windows PC:** [docs/handoff/pc.md](docs/handoff/pc.md). Charter nodes (D90) and the
+  terminal, Claude Code and self-recovery (D91) are built; the note lists what only the real PC
+  can check: setup, the GPU, the terminal from the iPhone, a restart with nobody signed in, and a
+  real week away.
 
 Each note says what is done, what is left for that machine, how to set it up, how to run the
 checks, and the first tasks. Keep this file and both notes current as work lands.
@@ -716,6 +717,25 @@ be tried on the public site before installing anything.
 8. The five guides, with pictures from the tour.
 9. A real week: away mode on, jobs queued from the iPhone, a forced Windows Update restart.
 
+### Terminal, Claude Code and coming back by itself (D91, built Dec 16)
+
+Ben wants to use the PC's power from his Mac or iPhone for a week away, including Claude Code
+sessions and plain terminals, and the PC must come back by itself after a crash, update, restart
+or power cut.
+
+- **Terminal:** the agent (`installer/charter/terminal.py`, a `hangar-terminal` service running as
+  the person who ran setup) dials out to Hangar over one WebSocket; Hangar relays browser
+  terminals over it. Nothing listens on the PC. Admin only, opened only over Tailscale, sessions
+  in tmux. The browser end is xterm.js, loaded only on the terminal page.
+- **Kept programs:** Hangar sends the list (such as `claude remote-control`); the agent starts each
+  in its own tmux session and again when it stops, backing off after three quick stops.
+- **Coming back:** every Linux service restarts forever (`Restart=always`,
+  `StartLimitIntervalSec=0`), Tailscale included; `keeper.ps1` starts WSL at Windows start with no
+  password stored and keeps it from idling out; the PC does not sleep on AC power. BIOS power-on
+  after a power cut is Ben's to set (Guide).
+- **Health:** each report carries when Windows and Linux started and each service's state and
+  restart count, shown on the Computers page.
+
 ## What could not be tested here
 
 Kept current as phases land. This session has no fresh Linux machine, no public DNS name for
@@ -743,6 +763,10 @@ Docker integration run only:
 - Traefik's health check leaving out a copy that stopped answering, on a live proxy. CI checks
   that visits reach both copies of a two-copy app and that the number of copies changes at once;
   unit tests check the routing file it writes.
+- The terminal, kept programs and `keeper.ps1` on the real PC (D91): unit tests run the relay, a
+  fake agent and the Python agent against a fake Hangar with `cat` in place of tmux. Not checked:
+  real tmux, `claude remote-control` under the keeper, the S4U task starting WSL before sign-in,
+  and a restart or power cut with nobody there. The PC note's "First tasks" lists them.
 - The Kubernetes runtime against a real k3s, including exec over its WebSocket, followed logs,
   metrics-server and NetworkPolicies being enforced. There is no cluster here, so unit tests run
   the conformance suite against a fake API, and `HANGAR_K8S_TESTS=1` runs it against k3s once

@@ -11,6 +11,8 @@ export const CHARTER_FILES = [
   'charter.py',
   'watcher.ps1',
   'install-watcher.ps1',
+  'terminal.py',
+  'keeper.ps1',
 ] as const
 
 export const COMPUTER_STATES = [
@@ -36,6 +38,62 @@ const computerName = z
   .trim()
   .regex(/^[a-z][a-z0-9-]{1,30}$/, 'Use 2 to 31 lowercase letters, numbers and dashes.')
 
+/** A terminal session on a computer: a tmux session of the person who set it up (D91). */
+export const terminalSessionName = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9][a-z0-9-]{0,30}$/, 'Use up to 31 lowercase letters, numbers and dashes.')
+
+/** A program Hangar keeps running in a terminal session, such as Claude Code (D91). */
+export const keptSession = z.object({
+  name: terminalSessionName,
+  /** Where it starts: a folder in that person's home, like ~/code/hangar. */
+  folder: z
+    .string()
+    .trim()
+    .min(1, 'Say which folder it runs in.')
+    .max(200)
+    .regex(/^(~|\/)[^\0\n'"`$\\]*$/, 'Start the folder with ~ or /, like ~/code/hangar.'),
+  command: z.string().trim().min(1, 'Say what to run.').max(500),
+})
+export type KeptSession = z.infer<typeof keptSession>
+
+/** What Hangar keeps running for Claude Code, by default in the home folder. */
+export const CLAUDE_KEPT_SESSION: KeptSession = {
+  name: 'claude',
+  folder: '~',
+  command: 'claude remote-control',
+}
+
+export const KEPT_STATES = ['running', 'starting', 'failing', 'unknown'] as const
+
+export const terminalSessionView = z.object({
+  name: z.string(),
+  /** Browser tabs and terminals showing it now. */
+  attached: z.number(),
+  createdAt: z.string().nullable(),
+})
+
+export const keptSessionView = keptSession.extend({
+  state: z.enum(KEPT_STATES),
+  /** Times Hangar started it again since the computer's agent started. */
+  restarts: z.number(),
+  startedAt: z.string().nullable(),
+})
+
+/** What keeps the computer reachable while you are away, as it last reported (D91). */
+export const computerHealth = z.object({
+  /** When Windows last started; null on Linux or when not known. */
+  windowsStartedAt: z.string().nullable(),
+  /** When Linux (WSL) last started. */
+  linuxStartedAt: z.string().nullable(),
+  /** Whether WSL is set to start with Windows, before anyone signs in. */
+  startsWithWindows: z.boolean().nullable(),
+  /** Each part Hangar needs, and whether it is running. */
+  services: z.array(z.object({ name: z.string(), running: z.boolean(), restarts: z.number() })),
+})
+export type ComputerHealth = z.infer<typeof computerHealth>
+
 export const computerView = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -48,6 +106,15 @@ export const computerView = z.object({
   awayUntil: z.string().nullable(),
   paused: z.boolean(),
   idleMinutes: z.number(),
+  health: computerHealth.nullable(),
+  terminal: z.object({
+    /** Allowed in Hangar for this computer. */
+    enabled: z.boolean(),
+    /** Its terminal agent is connected now. */
+    connected: z.boolean(),
+    sessions: z.array(terminalSessionView),
+    kept: z.array(keptSessionView),
+  }),
 })
 export type ComputerView = z.infer<typeof computerView>
 
@@ -89,8 +156,44 @@ export const computerUpdate = z.object({
   /** Null ends away mode. */
   awayUntil: z.iso.datetime().nullable().optional(),
   idleMinutes: z.number().int().min(1).max(240).optional(),
+  terminal: z.boolean().optional(),
+  kept: z
+    .array(keptSession)
+    .max(8, 'Keep at most 8 programs running.')
+    .refine((list) => new Set(list.map((k) => k.name)).size === list.length, {
+      message: 'Give each kept program its own session name.',
+    })
+    .optional(),
 })
+export type ComputerUpdate = z.infer<typeof computerUpdate>
 export const clusterIdParams = z.object({ id: z.uuid() })
+export const terminalSessionParams = z.object({ id: z.uuid(), name: terminalSessionName })
+/** What the browser asks for when it opens a terminal. */
+export const terminalQuery = z.object({
+  session: terminalSessionName.default('main'),
+  cols: z.coerce.number().int().min(10).max(500).default(80),
+  rows: z.coerce.number().int().min(4).max(300).default(24),
+})
+
+/**
+ * Why a terminal closed, as WebSocket close codes from 4000 up, so the page can say what to do.
+ * The reason sent with the code is shown as it is.
+ */
+export const TERMINAL_CLOSE = {
+  /** The browser is not signed in as an admin. */
+  forbidden: 4403,
+  /** Not over Tailscale. */
+  notPrivate: 4405,
+  notFound: 4404,
+  /** The terminal is switched off for that computer. */
+  off: 4406,
+  /** The computer's terminal agent is not connected. */
+  offline: 4503,
+  /** The session ended on the computer (exit, or ended from Hangar). */
+  ended: 4000,
+  /** The agent reconnected or went away mid-session. */
+  lost: 4502,
+} as const
 
 export const queueJobCreate = z.object({
   name: z.string().trim().min(1, 'Give the job a name.').max(60),
@@ -121,6 +224,8 @@ export const agentReport = z.object({
   memoryGb: z.number().positive(),
   gpu: z.string().max(100).nullable(),
   joined: z.boolean(),
+  /** Sent by agents from D91 on. */
+  health: computerHealth.optional(),
 })
 export type AgentReport = z.infer<typeof agentReport>
 

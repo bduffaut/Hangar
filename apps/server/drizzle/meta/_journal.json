@@ -246,6 +246,13 @@
       "when": 1797449491971,
       "tag": "0034_cluster",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797454802537,
+      "tag": "0035_terminal",
+      "breakpoints": true
     }
   ]
 }

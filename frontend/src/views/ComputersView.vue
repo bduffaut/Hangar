@@ -2,6 +2,8 @@
 import type { ClusterOverview, ComputerState, ComputerView, QueueJobView } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { api, messageOf } from '../api/client.ts'
+import ComputerHealth from '../components/cluster/ComputerHealth.vue'
+import ComputerTerminal from '../components/cluster/ComputerTerminal.vue'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
@@ -108,6 +110,12 @@ const goAway = (c: ComputerView) => {
   const days = Math.min(60, Math.max(1, Number(awayDays.value) || 7))
   return change(c, { awayUntil: new Date(Date.now() + days * 86_400_000).toISOString() })
 }
+const endSession = (c: ComputerView, name: string) =>
+  act(
+    c.id,
+    () => api('endTerminalSession', { params: { id: c.id, name } }),
+    `Ended the session ${name}.`,
+  )
 async function remove(c: ComputerView) {
   const ok = await confirm({
     title: `Remove ${c.name}?`,
@@ -215,6 +223,15 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
               @click="remove(c)"
             />
           </div>
+          <h4>Health</h4>
+          <ComputerHealth :computer="c" />
+          <h4>Terminal</h4>
+          <ComputerTerminal
+            :computer="c"
+            :busy="busy === c.id"
+            @update="(body) => change(c, body)"
+            @end="(name) => endSession(c, name)"
+          />
         </li>
       </ul>
       <BaseField v-if="data.computers.length" label="Days for away mode" for="away-days">
@@ -222,10 +239,30 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
       </BaseField>
     </HgPanel>
 
-    <HgPanel
-      title="Add a computer"
-      description="On Windows, first install WSL2 with Ubuntu. Then run the command Hangar gives you inside it."
-    >
+    <HgPanel title="Add a computer">
+      <ol class="hg-computers-steps">
+        <li>
+          On Windows, open PowerShell as administrator and run
+          <code>wsl --install -d Ubuntu-24.04</code>. Restart if it asks.
+        </li>
+        <li>Type a name below and press <strong>Add</strong>.</li>
+        <li>Run the command Hangar shows inside Ubuntu. Open the Tailscale link if it asks.</li>
+        <li>
+          Run the two PowerShell commands it prints, as administrator. They tell Hangar when you are
+          using the PC, and bring Linux back by itself after a restart.
+        </li>
+      </ol>
+      <p class="hg-muted">
+        Leaving it for a while? Read
+        <RouterLink
+          :to="{
+            name: 'guide',
+            params: { slug: 'computers' },
+            hash: '#how-to-leave-your-pc-for-a-week',
+          }"
+          >how to leave your PC for a week</RouterLink
+        >.
+      </p>
       <form class="hg-form" @submit.prevent="add">
         <BaseField label="Name" for="computer-name" help="Lowercase, like gaming-pc.">
           <BaseInput id="computer-name" v-model="newName" autocomplete="off" />
@@ -265,7 +302,10 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
         <BaseField label="Memory (GB)" for="job-memory">
           <BaseInput id="job-memory" v-model="form.memoryGb" inputmode="numeric" />
         </BaseField>
-        <BaseSwitch id="job-gpu" v-model="form.gpu" label="Use the graphics card" />
+        <div class="hg-switch-row">
+          <BaseSwitch id="job-gpu" v-model="form.gpu" />
+          <label for="job-gpu">Use the graphics card</label>
+        </div>
         <BaseButton
           type="submit"
           label="Queue it"
@@ -360,6 +400,24 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
   flex-wrap: wrap;
   gap: var(--hg-space-2);
   margin-top: var(--hg-space-2);
+}
+.hg-computers-list h4 {
+  margin: var(--hg-space-4) 0 var(--hg-space-2);
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.hg-computers-steps {
+  margin: 0 0 var(--hg-space-3);
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--hg-space-2);
+}
+.hg-switch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--hg-space-2);
 }
 .hg-computers-command {
   display: grid;

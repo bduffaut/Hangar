@@ -220,6 +220,7 @@ export async function demoCall(
     case 'clusterOverview':
     case 'updateComputer':
     case 'removeComputer':
+    case 'endTerminalSession':
     case 'queueJob':
     case 'cancelQueueJob':
     case 'retryQueueJob':

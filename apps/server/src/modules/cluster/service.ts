@@ -9,6 +9,7 @@ import { type ClusterConnection, readConnection } from './connection.ts'
 import { GRACE_SECONDS, jobManifest, kubeJobName, NAMESPACE } from './manifest.ts'
 import { type PlanComputer, type PlanJob, plan } from './plan.ts'
 import * as store from './store.ts'
+import { terminals } from './terminal.ts'
 
 const LOG_LINES = 200
 
@@ -249,6 +250,8 @@ export async function overview(ctx: Ctx, now = new Date()): Promise<ClusterOverv
         awayUntil: c.awayUntil && c.awayUntil > now ? c.awayUntil.toISOString() : null,
         paused: c.paused,
         idleMinutes: c.idleMinutes,
+        health: c.report?.health ?? null,
+        terminal: terminals.view(c.id, c.terminal, c.kept),
       }
     }),
     jobs: jobs.map((j): QueueJobView => ({

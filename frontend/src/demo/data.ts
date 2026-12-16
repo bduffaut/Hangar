@@ -1444,6 +1444,35 @@ export function demoCluster(): ClusterOverview {
         awayUntil: null,
         paused: false,
         idleMinutes: 10,
+        health: {
+          windowsStartedAt: at(3 * 86_400_000),
+          linuxStartedAt: at(3 * 86_400_000 - 60_000),
+          startsWithWindows: true,
+          services: [
+            { name: 'tailscaled', running: true, restarts: 0 },
+            { name: 'k3s-agent', running: true, restarts: 1 },
+            { name: 'hangar-charter', running: true, restarts: 0 },
+            { name: 'hangar-terminal', running: true, restarts: 0 },
+          ],
+        },
+        terminal: {
+          enabled: true,
+          connected: true,
+          sessions: [
+            { name: 'main', attached: 0, createdAt: at(2 * 3_600_000) },
+            { name: 'claude', attached: 0, createdAt: at(3 * 86_400_000) },
+          ],
+          kept: [
+            {
+              name: 'claude',
+              folder: '~/code/hangar',
+              command: 'claude remote-control --name "Gaming PC"',
+              state: 'running',
+              restarts: 0,
+              startedAt: at(3 * 86_400_000),
+            },
+          ],
+        },
       },
     ],
     jobs: [job(1, 'train-model', 'running'), job(2, 'sort-photos', 'succeeded')],

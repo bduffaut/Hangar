@@ -1,0 +1,74 @@
+#Requires -RunAsAdministrator
+# Keeps this PC ready for Hangar while you are away (D91): Linux (WSL) starts when Windows starts,
+# before anyone signs in, and comes back after an update, a restart or a power cut. Run it yourself,
+# from PowerShell opened as administrator:
+#   powershell -ExecutionPolicy Bypass -File C:\ProgramData\hangar-charter\keeper.ps1
+# Take it out again with:
+#   powershell -ExecutionPolicy Bypass -File C:\ProgramData\hangar-charter\keeper.ps1 -Remove
+#
+# It adds one scheduled task, runs as you without a stored password, and stops this PC from sleeping
+# while it is plugged in. It also writes boot.json, so Hangar can show when Windows last started.
+param([switch]$Remove, [string]$Distro, [switch]$KeepSleep)
+
+$ErrorActionPreference = 'Stop'
+$task = 'Hangar keeps Linux running'
+$folder = "$env:ProgramData\hangar-charter"
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+
+if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
+    Stop-ScheduledTask -TaskName $task
+    Unregister-ScheduledTask -TaskName $task -Confirm:$false
+}
+if ($Remove) {
+    Remove-Item "$folder\boot.json", "$folder\boot.ps1" -Force -ErrorAction SilentlyContinue
+    Write-Host 'Removed. Linux now starts only when you open it, and sleep settings are as you left them.'
+    return
+}
+
+if (-not $Distro) {
+    $lxss = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss'
+    $default = (Get-ItemProperty $lxss -ErrorAction SilentlyContinue).DefaultDistribution
+    if ($default) { $Distro = (Get-ItemProperty "$lxss\$default").DistributionName }
+}
+if (-not $Distro) { throw 'No Linux (WSL) distribution was found. Install one first, then run this again.' }
+
+New-Item -ItemType Directory -Force $folder | Out-Null
+# Written at every start, so Hangar can tell a restart from a computer that went quiet.
+@'
+$started = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+@{ windowsStartedAt = $started; keeper = $true } | ConvertTo-Json | Set-Content -Encoding utf8 "$env:ProgramData\hangar-charter\boot.json"
+'@ | Set-Content -Encoding utf8 "$folder\boot.ps1"
+& "$PSHOME\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$folder\boot.ps1"
+
+$hidden = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass'
+$register = @{
+    TaskName    = $task
+    Description = "Starts Linux ($Distro) with Windows and keeps it running, so Hangar can reach this PC."
+    Trigger     = @(
+        (New-ScheduledTaskTrigger -AtStartup),
+        (New-ScheduledTaskTrigger -AtLogOn -User $me)
+    )
+    # S4U: runs whether or not you are signed in, with no password stored.
+    Principal   = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited
+    Action      = @(
+        (New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" -Argument "$hidden -File `"$folder\boot.ps1`""),
+        # A process that never ends keeps WSL from shutting itself down when idle.
+        (New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\wsl.exe" -Argument "-d `"$Distro`" --exec sleep infinity")
+    )
+    Settings    = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit 0 `
+        -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable `
+        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -DontStopOnIdleEnd
+}
+Register-ScheduledTask @register -Force | Out-Null
+Start-ScheduledTask -TaskName $task
+
+if (-not $KeepSleep) {
+    # Only while plugged in. Use -KeepSleep to leave these alone.
+    powercfg /change standby-timeout-ac 0
+    powercfg /change hibernate-timeout-ac 0
+    Write-Host 'This PC no longer sleeps or hibernates while plugged in.'
+}
+
+Write-Host "Done. Linux ($Distro) now starts with Windows, even before you sign in, and comes back by itself."
+Write-Host 'Two settings only you can change are in the Guide, under Computers: restore power after a power cut'
+Write-Host '(in the BIOS), and letting Windows finish updates without you.'

@@ -126,6 +126,12 @@ const dashboard: RouteRecordRaw[] = [
     component: () => import('./views/ComputersView.vue'),
     meta: { shell: true },
   },
+  {
+    path: '/m/cluster/:id/terminal/:session?',
+    name: 'terminal',
+    component: () => import('./views/TerminalView.vue'),
+    meta: { shell: true },
+  },
 ]
 
 /** Signing in on a person's own Hangar. */
