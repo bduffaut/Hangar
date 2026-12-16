@@ -1400,7 +1400,7 @@ export const demoModules = (): ModuleList => ({
       description:
         'Lets another computer, such as a gaming PC, run queued jobs while nobody is using it.',
       enabled: true,
-      pages: [{ path: '/m/cluster', title: 'Computers', icon: 'deployment' }],
+      pages: [{ path: '/m/cluster', title: 'Computers', icon: 'monitor' }],
       services: [{ name: 'queue', running: true }],
     },
   ],

@@ -72,18 +72,29 @@ const state = computed(() => {
 
 <style scoped>
 .hg-banner {
-  position: sticky;
-  top: 0;
-  z-index: 6;
+  /* A floating pill at the bottom, so it never covers the page's own top bars or headings. */
+  position: fixed;
+  left: 50%;
+  bottom: var(--hg-space-5);
+  z-index: 40;
+  translate: -50% 0;
+  max-width: calc(100vw - 2 * var(--hg-space-4));
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: var(--hg-space-2);
   padding: var(--hg-space-2) var(--hg-space-4);
+  border-radius: 999px;
   font-size: var(--hg-size-sm);
-  border-bottom: 1px solid var(--hg-line);
+  border: 1px solid var(--hg-line);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
+}
+/* Above the menu along the bottom of a phone. */
+@media (max-width: 44rem) {
+  .hg-banner {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 .hg-banner.is-warn {
   background: color-mix(in srgb, var(--hg-status-building) 16%, var(--hg-canvas));
@@ -109,7 +120,7 @@ const state = computed(() => {
 }
 .hg-banner-enter-from,
 .hg-banner-leave-to {
-  transform: translateY(-100%);
+  transform: translateY(1rem);
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {

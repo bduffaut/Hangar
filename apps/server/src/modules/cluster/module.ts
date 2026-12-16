@@ -66,7 +66,7 @@ export const clusterModule = defineModule({
     'Lets another computer, such as a gaming PC, run queued jobs while nobody is using it. Needs `sudo hangar-cluster` on the server once.',
   settings: z.object({}),
   defaultEnabled: false,
-  pages: [{ path: '/m/cluster', title: 'Computers', icon: 'deployment' }],
+  pages: [{ path: '/m/cluster', title: 'Computers', icon: 'monitor' }],
   services: [
     {
       name: 'queue',
