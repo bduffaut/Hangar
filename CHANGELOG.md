@@ -6,6 +6,11 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Changed
+
+- **Fewer heat alerts (D89).** Admins hear that the computer is running hot only after it has been
+  at 90 °C or more for 10 minutes. Before, a single reading of 85 °C was enough.
+
 ### Added
 
 - **The Guide is the whole manual (D88).** The Guide tab now explains everything Hangar does, step

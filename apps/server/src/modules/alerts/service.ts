@@ -6,6 +6,7 @@ import {
   type AlertSettings,
   DISK_ALERT_PERCENT,
   TEMPERATURE_ALERT_CELSIUS,
+  TEMPERATURE_ALERT_MINUTES,
   inQuietHours,
 } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
@@ -269,10 +270,29 @@ export async function checkAppsUp(
   }
 }
 
-/** Worker, each minute: tells admins when the disk is nearly full or the computer runs hot. */
-export async function checkComputer(ctx: Ctx): Promise<void> {
+/** Since when every reading has been hot (kept by the worker between minutes). */
+let hotSince: number | null = null
+
+/**
+ * Whether the computer has now been hot for long enough to tell someone. Short peaks are normal,
+ * so one cooler reading, or none at all, starts the count again.
+ */
+export function sustainedHeat(celsius: number | null, now: number): boolean {
+  if (celsius === null || celsius < TEMPERATURE_ALERT_CELSIUS) {
+    hotSince = null
+    return false
+  }
+  hotSince ??= now
+  return now - hotSince >= TEMPERATURE_ALERT_MINUTES * 60_000
+}
+
+/** Worker, each minute: tells admins when the disk is nearly full or the computer stays hot. */
+export async function checkComputer(ctx: Ctx, now = Date.now()): Promise<void> {
   const host = await ctx.hostMetrics.sample().catch(() => null)
-  if (!host) return
+  if (!host) {
+    sustainedHeat(null, now)
+    return
+  }
   const admins = await repo.adminIds(ctx.db)
   const percent = host.diskTotalBytes > 0 ? (host.diskUsedBytes / host.diskTotalBytes) * 100 : 0
   if (percent >= DISK_ALERT_PERCENT) {
@@ -287,12 +307,12 @@ export async function checkComputer(ctx: Ctx): Promise<void> {
     })
   }
   const hottest = Math.max(0, ...host.temperatures.map((t) => t.celsius))
-  if (hottest >= TEMPERATURE_ALERT_CELSIUS) {
+  if (sustainedHeat(hottest, now)) {
     await raise(ctx, {
       userIds: admins,
       kind: 'temperature_high',
       title: `The computer is running hot (${Math.round(hottest)} °C)`,
-      body: 'Check that its vents are clear. Busy apps on the dashboard may be the cause.',
+      body: `It has been at ${TEMPERATURE_ALERT_CELSIUS} °C or more for ${TEMPERATURE_ALERT_MINUTES} minutes. Check that its vents are clear. Busy apps on the dashboard may be the cause.`,
       dedupeKey: 'temperature',
       repeatAfterMinutes: 6 * 60,
     })

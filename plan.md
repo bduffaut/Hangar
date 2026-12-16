@@ -741,3 +741,13 @@ Docker integration run only:
   metrics-server and NetworkPolicies being enforced. There is no cluster here, so unit tests run
   the conformance suite against a fake API, and `HANGAR_K8S_TESTS=1` runs it against k3s once
   one is there.
+
+### Checked on the real server (2026-12-16, `db39361`)
+
+- `hangar status` and `hangar modules` over a real SSH session work.
+- `hangar radar sweep` runs on real hardware and reads the SSH settings (it found password
+  sign-in on). The port readings and the proxy's log fields were not checked separately.
+- `hangar-doctor` is all clear.
+- Visitor tracking: public pages get the script. Umami had refused Hangar's stored password
+  (cause not found); resetting its admin to the starting password let Hangar replace it again.
+
