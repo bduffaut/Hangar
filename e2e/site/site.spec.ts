@@ -165,7 +165,7 @@ test('widgets that cannot load keep their spots on the home screen', async ({ pa
   if (await skip.isVisible().catch(() => false)) await skip.click()
 
   // Each one says so inside its own frame, under its own title, and offers a fresh page.
-  const failed = page.locator('[data-widget-error]')
+  const failed = page.locator('.hg-widget').filter({ has: page.locator('[data-widget-error]') })
   await expect(failed.first()).toBeVisible()
   await expect(failed.filter({ hasText: 'Departures' })).toContainText('Hangar was updated.')
   await expect(failed.first().getByRole('button', { name: 'Reload page' })).toBeVisible()

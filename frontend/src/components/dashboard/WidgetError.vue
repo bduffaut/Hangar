@@ -34,7 +34,7 @@ function act() {
 </script>
 
 <template>
-  <div class="hg-widget-error" role="status">
+  <div class="hg-widget-error" role="status" data-widget-error>
     <p class="hg-widget-error-title">{{ stale ? copy.updatedTitle : copy.title }}</p>
     <p class="hg-widget-error-detail">{{ stale ? copy.updatedDetail : copy.detail }}</p>
     <BaseButton size="sm" variant="ghost" :label="stale ? copy.reload : copy.retry" @click="act" />

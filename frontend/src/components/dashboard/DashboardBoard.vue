@@ -11,6 +11,7 @@ import { allWidgets, GRID, useDashboardData, widgetById, widgetFor } from '../..
 import { useMetricsStore } from '../../stores/metrics.ts'
 import WidgetError from './WidgetError.vue'
 import WidgetFrame from './WidgetFrame.vue'
+import WidgetGuard from './WidgetGuard.vue'
 
 // The home screen: registered widgets on the owner's grid. While customizing, widgets can be
 // dragged, resized, removed, and added from the list above the grid; every change is saved.
@@ -99,14 +100,16 @@ defineExpose({
           :data-widget="widget.id"
           @remove="remove"
         >
-          <component
-            :is="widgetById(widget.id)!.component"
-            v-bind="widgetById(widget.id)!.props"
-            :data="data"
-          />
+          <WidgetGuard>
+            <component
+              :is="widgetById(widget.id)!.component"
+              v-bind="widgetById(widget.id)!.props"
+              :data="data"
+            />
+          </WidgetGuard>
         </WidgetFrame>
       </template>
-      <!-- A widget that failed to load keeps its frame and its spot, so the board never shifts. -->
+      <!-- The last resort, if a widget's frame itself fails: WidgetGuard catches the rest. -->
       <template #error="{ widget, error, retry }">
         <WidgetFrame
           :title="titleOf(widget)"
@@ -114,7 +117,6 @@ defineExpose({
           :fit="!!widget.sizeToContent"
           :surface="widgetById(widget.id)?.surface ?? 'glass'"
           :data-widget="widget.id"
-          data-widget-error
           @remove="grid?.removeWidget(widget.id)"
         >
           <WidgetError :error="error" :retry="retry" />
