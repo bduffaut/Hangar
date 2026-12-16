@@ -34,7 +34,8 @@ def is_wsl():
 def signed_in_windows():
     """True unless Windows says plainly that nobody has a desktop open."""
     listed = run("/mnt/c/Windows/System32/tasklist.exe", "/FI", "IMAGENAME eq explorer.exe", "/NH")
-    return listed is None or "explorer.exe" in listed.lower()
+    # Silence is not an answer either: only a reply that leaves it out means nobody is there.
+    return not (listed or "").strip() or "explorer.exe" in listed.lower()
 
 
 def read(path, attempts=3):

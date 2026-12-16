@@ -972,6 +972,10 @@ describe('accounts', () => {
   it('keeps every admin endpoint from members', async () => {
     const admin = Object.values(contract).filter((e) => e.access === 'admin')
     expect(admin.length).toBeGreaterThan(8)
+    // A module that is off answers 404 to everyone, so its gate only shows while it is on.
+    const computers = (enabled: boolean) =>
+      call({ method: 'PUT', url: '/api/modules/cluster', body: { enabled }, cookie, csrf })
+    expect((await computers(true)).status).toBe(200)
     for (const endpoint of admin) {
       const res = await call({
         method: endpoint.method as 'GET',
@@ -982,6 +986,44 @@ describe('accounts', () => {
       })
       expect([endpoint.path, res.status]).toEqual([endpoint.path, 403])
     }
+    expect((await computers(false)).status).toBe(200)
+  })
+
+  it('takes reports from an added computer and from nobody else (D90)', async () => {
+    const send = (method: 'PUT' | 'POST', url: string, body: object) =>
+      call({ method, url, body, cookie, csrf })
+    await send('PUT', '/api/modules/cluster', { enabled: true })
+    const added = await send('POST', '/api/m/cluster/computers', { name: 'gaming-pc' })
+    expect(added.status).toBe(200)
+    const key = String(added.json().command).split(' ').at(-1)
+    const report = (authorization: string) =>
+      call({
+        method: 'POST',
+        url: '/api/m/cluster/agent/report',
+        headers: { authorization },
+        body: {
+          idleSeconds: 5,
+          signedIn: true,
+          fullScreen: false,
+          signedInAt: null,
+          cores: 32,
+          memoryGb: 27,
+          gpu: null,
+          joined: true,
+        },
+      })
+    expect((await report('Bearer not-the-key-of-any-computer')).status).toBe(401)
+    expect((await report(`Bearer ${key}`)).json()).toEqual({ state: 'in_use', keepAwake: false })
+
+    const tooBig = await send('POST', '/api/m/cluster/jobs', {
+      name: 'big',
+      image: 'alpine:3',
+      memoryGb: 64,
+    })
+    expect(tooBig.json().error.code).toBe('too_big')
+    const queued = await send('POST', '/api/m/cluster/jobs', { name: 'ok', image: 'alpine:3' })
+    expect(queued.json().jobs[0]).toMatchObject({ name: 'ok', status: 'waiting' })
+    await send('PUT', '/api/modules/cluster', { enabled: false })
   })
 
   it('does not show one account another account deployments on the live stream', async () => {
