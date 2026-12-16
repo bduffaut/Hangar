@@ -213,8 +213,9 @@ export class Terminals {
   }
 
   /** Tells the computer how many programs to keep running, after a change in the dashboard. */
-  setKept(computerId: string, kept: KeptSession[]) {
-    this.links.get(computerId)?.agent.send(JSON.stringify({ type: 'kept', kept }))
+  setKept(computerId: string, kept: KeptSession[], stop: KeptSession[] = []) {
+    const names = stop.map((k) => k.name)
+    this.links.get(computerId)?.agent.send(JSON.stringify({ type: 'kept', kept, stop: names }))
   }
 
   /** Ends a tmux session on the computer, with everything running in it. */

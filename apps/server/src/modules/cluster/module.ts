@@ -138,7 +138,7 @@ export const clusterModule = defineModule({
       // Switching the terminal off also stops keeping programs running; the list is remembered.
       if (body.kept !== undefined || body.terminal !== undefined) {
         const on = body.terminal ?? computer.terminal
-        terminals.setKept(params.id, on ? (body.kept ?? computer.kept) : [])
+        terminals.setKept(params.id, on ? (body.kept ?? computer.kept) : [], on ? [] : computer.kept)
       }
       later(ctx)
       return overview(ctx)
@@ -170,6 +170,8 @@ export const clusterModule = defineModule({
       const computer = await computerOf(ctx, request.headers.authorization)
       const agent = acceptWebSocket(request, reply)
       terminals.attachAgent(computer.id, agent, computer.terminal ? computer.kept : [])
+      // Switched off while it was away: what it was keeping is ended now.
+      if (!computer.terminal) terminals.setKept(computer.id, [], computer.kept)
     })
 
     // A terminal in the browser: admins only, over Tailscale only (D91).
