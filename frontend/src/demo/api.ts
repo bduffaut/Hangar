@@ -13,6 +13,7 @@ import {
   demoInsight,
   demoInstruments,
   demoModules,
+  demoCluster,
   demoRadar,
   demoRadarIgnore,
   demoJobs,
@@ -216,6 +217,19 @@ export async function demoCall(
       return demoModules()
     case 'instrumentsOverview':
       return demoInstruments((input.query?.range as '1h' | '24h' | '7d') ?? '1h')
+    case 'clusterOverview':
+    case 'updateComputer':
+    case 'removeComputer':
+    case 'queueJob':
+    case 'cancelQueueJob':
+    case 'retryQueueJob':
+    case 'removeQueueJob':
+      return demoCluster()
+    case 'addComputer':
+      return {
+        command: 'This is the tour: a real Hangar shows the setup command here.',
+        overview: demoCluster(),
+      }
     case 'radarOverview':
     case 'radarSweep':
       return demoRadar()

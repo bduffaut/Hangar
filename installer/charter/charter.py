@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 WINDOWS = "/mnt/c/ProgramData/hangar-charter"
 ACTIVITY = os.path.join(WINDOWS, "activity.json")
 KEEP_AWAKE = os.path.join(WINDOWS, "keep-awake")
-FRESH_SECONDS = 5
+FRESH_SECONDS = 10
 
 
 def run(*command):
@@ -37,14 +37,25 @@ def signed_in_windows():
     return listed is None or "explorer.exe" in listed.lower()
 
 
+def read(path, attempts=3):
+    """The watcher replaces the file every second, so one failed open is worth another try."""
+    for attempt in range(attempts):
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.1)
+
+
 def activity(path=ACTIVITY, now=None, wsl=None, signed_in=signed_in_windows):
     """What to report about the person at the computer."""
     nobody = {"idleSeconds": None, "signedIn": False, "fullScreen": False, "signedInAt": None}
     if not (is_wsl() if wsl is None else wsl):
         return nobody  # A spare Linux machine has no one at it.
     try:
-        with open(path, encoding="utf-8-sig") as f:
-            seen = json.load(f)
+        seen = read(path)
         at = datetime.fromisoformat(seen["at"].replace("Z", "+00:00"))
         age = ((now or datetime.now(timezone.utc)) - at).total_seconds()
         if age <= FRESH_SECONDS:

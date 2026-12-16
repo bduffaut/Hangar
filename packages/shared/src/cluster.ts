@@ -6,7 +6,12 @@ import { z } from 'zod'
 export const CLUSTER_MODULE_ID = 'cluster'
 
 /** Where the command-line setup on a new computer finds its files. Public, and hold no secrets. */
-export const CHARTER_FILES = ['setup.sh', 'charter.py', 'watcher.ps1', 'install-watcher.ps1'] as const
+export const CHARTER_FILES = [
+  'setup.sh',
+  'charter.py',
+  'watcher.ps1',
+  'install-watcher.ps1',
+] as const
 
 export const COMPUTER_STATES = [
   'never',

@@ -24,6 +24,7 @@ jobs:
         run: pnpm catalog --check
       - run: pnpm typecheck
       - run: pnpm test
+      - run: python3 -I installer/charter/charter_test.py
       # Traefik runs this from source (D59); the runner's own Go checks and tests it.
       - name: Test the proxy's visitor tracking middleware
         working-directory: installer/plugins-local/src/github.com/bduffaut/hangarvisits

@@ -25,7 +25,11 @@ export function jobManifest(job: ManifestJob, node: string) {
   return {
     apiVersion: 'batch/v1',
     kind: 'Job',
-    metadata: { name: kubeJobName(job), namespace: NAMESPACE, labels: { 'hangar.dev/job': job.id } },
+    metadata: {
+      name: kubeJobName(job),
+      namespace: NAMESPACE,
+      labels: { 'hangar.dev/job': job.id },
+    },
     spec: {
       backoffLimit: 0,
       template: {

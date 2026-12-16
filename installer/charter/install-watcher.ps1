@@ -26,7 +26,8 @@ if ($Remove) {
 
 # The task runs this copy, so moving or editing the original changes nothing until you reinstall.
 New-Item -ItemType Directory -Force $folder | Out-Null
-Copy-Item "$PSScriptRoot\watcher.ps1" "$folder\watcher.ps1" -Force
+# Hangar's setup may have put it there already, and a file cannot be copied onto itself.
+if ($PSScriptRoot -ne $folder) { Copy-Item "$PSScriptRoot\watcher.ps1" "$folder\watcher.ps1" -Force }
 
 $register = @{
     TaskName    = $task

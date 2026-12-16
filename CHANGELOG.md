@@ -6,6 +6,12 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Added (computers)
+
+- **Run jobs on another computer while it is idle (D90).** Run `sudo hangar-cluster` once, turn on
+  Computers, and add a PC. Queued jobs, with its graphics card if you like, run while nobody is
+  using it and stop when someone sits down. Away mode keeps it working.
+
 ### Changed
 
 - **Fewer heat alerts (D89).** Admins hear that the computer is running hot only after it has been

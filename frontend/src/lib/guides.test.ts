@@ -45,6 +45,7 @@ const SETTINGS: Record<string, Place> = {
 const MODULES: Record<string, Place> = {
   instruments: ['modules', 'instruments'],
   radar: ['modules', 'radar'],
+  cluster: ['computers'],
 }
 
 /** The dashboard's pages. `null` for pages that are not part of a signed-in dashboard. */
@@ -52,6 +53,7 @@ const VIEWS: Record<string, Place | null> = {
   AccountView: ['account'],
   AppInstallView: ['catalog-apps', 'how-to-install-an-app'],
   AppsView: ['catalog-apps'],
+  ComputersView: ['computers'],
   ComposeImportView: ['catalog-apps', 'how-to-import-a-compose-file'],
   DeploymentView: ['publish-code', 'how-to-read-a-build-log'],
   DocsView: null,

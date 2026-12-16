@@ -63,6 +63,7 @@ if docker cp "$container:/app/installer/." "$staging" >/dev/null 2>&1; then
     install -m 0755 "$staging/tailscale.sh" "$HANGAR_DIR/tailscale.sh"
     ln -sf "$HANGAR_DIR/tailscale.sh" /usr/local/bin/hangar-tailscale
     install -m 0755 "$staging/doctor.sh" /usr/local/bin/hangar-doctor
+    [ -f "$staging/cluster.sh" ] && install -m 0755 "$staging/cluster.sh" /usr/local/bin/hangar-cluster
   fi
   # Settings of the central site, which no longer exists (D40).
   sed -i '/^HANGAR_CENTRAL_URL=/d; /^HANGAR_PAIRING_CODE=/d' "$HANGAR_DIR/.env"

@@ -120,6 +120,12 @@ const dashboard: RouteRecordRaw[] = [
     component: () => import('./views/RadarView.vue'),
     meta: { shell: true },
   },
+  {
+    path: '/m/cluster',
+    name: 'cluster',
+    component: () => import('./views/ComputersView.vue'),
+    meta: { shell: true },
+  },
 ]
 
 /** Signing in on a person's own Hangar. */
