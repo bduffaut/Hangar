@@ -250,7 +250,10 @@ export async function verifyArchive(
   } catch (error) {
     // Noise from a wrong passphrase can by chance look like an entry with another name. Reading to
     // the tag tells the two apart: it throws about the passphrase, or this really is damage.
-    if (error instanceof ArchiveError) for await (const _ of plaintext(file, passphrase));
+    if (error instanceof ArchiveError) {
+      const source = plaintext(file, passphrase)
+      while (!(await source.next()).done);
+    }
     throw error
   }
 }
