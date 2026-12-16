@@ -199,6 +199,16 @@ export const dashboardCopy = {
     action: 'Reset layout',
   },
   categories: { traffic: 'Traffic', instruments: 'Instruments', machine: 'Machine', apps: 'Apps' },
+  /** A widget that could not load, shown in its own spot on the board. */
+  widgetError: {
+    title: "This didn't load.",
+    detail: 'It tries again when you come back to this tab.',
+    retry: 'Try again',
+    /** Hangar was updated while the tab was open and the page needs the new files. */
+    updatedTitle: 'Hangar was updated.',
+    updatedDetail: 'Reload the page to see this widget.',
+    reload: 'Reload page',
+  },
   launcher: {
     empty: 'Apps you install show up here, one tile each.',
     browse: 'Browse apps',

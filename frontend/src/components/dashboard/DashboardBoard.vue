@@ -9,6 +9,7 @@ import 'custom-dashboard-grid/style.css'
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { allWidgets, GRID, useDashboardData, widgetById, widgetFor } from '../../dashboard/index.ts'
 import { useMetricsStore } from '../../stores/metrics.ts'
+import WidgetError from './WidgetError.vue'
 import WidgetFrame from './WidgetFrame.vue'
 
 // The home screen: registered widgets on the owner's grid. While customizing, widgets can be
@@ -103,6 +104,20 @@ defineExpose({
             v-bind="widgetById(widget.id)!.props"
             :data="data"
           />
+        </WidgetFrame>
+      </template>
+      <!-- A widget that failed to load keeps its frame and its spot, so the board never shifts. -->
+      <template #error="{ widget, error, retry }">
+        <WidgetFrame
+          :title="titleOf(widget)"
+          :editable="editing"
+          :fit="!!widget.sizeToContent"
+          :surface="widgetById(widget.id)?.surface ?? 'glass'"
+          :data-widget="widget.id"
+          data-widget-error
+          @remove="grid?.removeWidget(widget.id)"
+        >
+          <WidgetError :error="error" :retry="retry" />
         </WidgetFrame>
       </template>
     </DashboardGrid>

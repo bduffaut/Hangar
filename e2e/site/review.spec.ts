@@ -70,3 +70,20 @@ test('review pictures', async ({ page }, info) => {
     await page.screenshot({ path: path.join(dir, `${name}.jpg`), quality: 70, fullPage: true })
   }
 })
+
+// The home screen when its widgets fail to load, as a tab left open across an update sees it.
+test('review pictures: widgets that fail to load', async ({ page }, info) => {
+  const dir = path.join(OUT, info.project.name)
+  await page.route(/\/assets\/[A-Za-z]+Widget-[^/]+\.js$/, (route) => route.abort())
+  await page.goto('/tour')
+  const skip = page.getByRole('button', { name: 'Skip tour' })
+  if (await skip.isVisible().catch(() => false)) await skip.click()
+  await settle(page)
+  await page.waitForTimeout(1500)
+  await settle(page)
+  await page.screenshot({
+    path: path.join(dir, 'home-widgets-failed.jpg'),
+    quality: 70,
+    fullPage: true,
+  })
+})
