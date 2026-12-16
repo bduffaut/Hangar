@@ -4,6 +4,7 @@ import { z } from 'zod'
 import * as b from './backups.ts'
 import * as cat from './catalog-schema.ts'
 import * as clu from './cluster.ts'
+import * as cfg from './config-editor.ts'
 import * as rad from './radar.ts'
 import * as ins from './instruments.ts'
 import * as m from './mail.ts'
@@ -983,6 +984,32 @@ export const contract = {
     path: '/api/m/cluster/agent/join',
     access: 'public',
     response: clu.agentJoin,
+  }),
+  getConfigFile: endpoint({
+    method: 'GET',
+    path: '/api/config',
+    access: 'admin',
+    response: cfg.configFile,
+  }),
+  checkConfig: endpoint({
+    method: 'POST',
+    path: '/api/config/check',
+    access: 'admin',
+    body: cfg.configText,
+    response: cfg.configCheck,
+  }),
+  saveConfig: endpoint({
+    method: 'PUT',
+    path: '/api/config',
+    access: 'admin',
+    body: cfg.configSave,
+    response: cfg.configApplied,
+  }),
+  configHistory: endpoint({
+    method: 'GET',
+    path: '/api/config/history',
+    access: 'admin',
+    response: cfg.configHistory,
   }),
   setModuleEnabled: endpoint({
     method: 'PUT',

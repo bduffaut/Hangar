@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppShell from './components/AppShell.vue'
 import ChartBackdrop from './components/fx/ChartBackdrop.vue'
 import { setShowAdminWidgets } from './dashboard/index.ts'
+import { setFaultReporter } from './lib/faults.ts'
 import { IS_SITE, TOUR_BASE } from './demo/mode.ts'
 import { useLiveStore } from './stores/live.ts'
 import { useProjectsStore } from './stores/projects.ts'
@@ -17,6 +18,8 @@ const session = useSessionStore()
 const live = useLiveStore()
 const projects = useProjectsStore()
 const notify = useNotify()
+setFaultReporter(notify.error)
+onBeforeUnmount(() => setFaultReporter(null))
 
 watch(() => session.isAdmin, setShowAdminWidgets, { immediate: true })
 

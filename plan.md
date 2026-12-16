@@ -19,6 +19,12 @@ real machine, so it continues in Claude Code sessions on Ben's own computers:
   can check: setup, the GPU, the terminal from the iPhone, a restart with nobody signed in, and a
   real week away.
 
+The browser is the place to run Hangar (D92): every setting, `hangar.yml` included, can be read
+and changed in the Control Tower, and search everywhere (Ctrl/⌘K) reaches every page, app, setting
+and Guide section. Only recovering a lost admin password, the first setup code and switching
+public HTTPS to Let's Encrypt still need the server's command line, because each changes the
+server itself.
+
 Each note says what is done, what is left for that machine, how to set it up, how to run the
 checks, and the first tasks. Keep this file and both notes current as work lands.
 

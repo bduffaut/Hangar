@@ -40,6 +40,8 @@ const PAGES: [string, string][] = [
   ['settings-backups', '/tour/settings/backups'],
   ['settings-visitors', '/tour/settings/visitors'],
   ['settings-system', '/tour/settings/system'],
+  ['settings-config', '/tour/settings/config'],
+  ['computers', '/tour/m/cluster'],
   ['people', '/tour/people'],
   ['account', '/tour/account'],
   ['guide', '/tour/guide'],
@@ -86,4 +88,38 @@ test('review pictures: widgets that fail to load', async ({ page }, info) => {
     quality: 70,
     fullPage: true,
   })
+})
+
+// Search everywhere, the Configuration page with a mistake in it, and the bar shown while offline.
+test('review pictures: search, configuration and connection', async ({ page, context }, info) => {
+  const dir = path.join(OUT, info.project.name)
+  await page.goto('/tour')
+  const skip = page.getByRole('button', { name: 'Skip tour' })
+  if (await skip.isVisible().catch(() => false)) await skip.click()
+  await settle(page)
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type('back')
+  await settle(page)
+  await page.screenshot({ path: path.join(dir, 'search.jpg'), quality: 70 })
+  await page.keyboard.press('Escape')
+
+  await page.goto('/tour/settings/config')
+  await settle(page)
+  const editor = page.getByRole('textbox').first()
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.type('\n  broken: [')
+  await page.waitForTimeout(1200)
+  await settle(page)
+  await page.screenshot({
+    path: path.join(dir, 'settings-config-mistake.jpg'),
+    quality: 70,
+    fullPage: true,
+  })
+
+  await context.setOffline(true)
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: path.join(dir, 'offline.jpg'), quality: 70 })
+  await context.setOffline(false)
 })

@@ -2,7 +2,7 @@
 // The app frame: a cockpit side rail on the left (a bottom bar and a slim top bar on phones), and
 // the page on the chart to its right. Each navigation is one moment: the page fades in while a
 // magenta course line draws across the top of it (the chart itself pans in ChartBackdrop).
-import { alertsCopy, navCopy } from '@hangar/shared'
+import { alertsCopy, navCopy, paletteCopy } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../brand/BrandMark.vue'
@@ -13,9 +13,13 @@ import { MODULE_ROUTES, useModulesStore } from '../stores/modules.ts'
 import { useProjectsStore } from '../stores/projects.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { type ThemePreference, useTheme } from '../theme/useTheme.ts'
+import type { Command } from '../lib/palette.ts'
 import { BaseIcon, type IconName } from '../ui/index.ts'
 import DemoSignUp from './DemoSignUp.vue'
 import AlertsDialog from './alerts/AlertsDialog.vue'
+import CommandPalette from './CommandPalette.vue'
+import ConnectionBanner from './ConnectionBanner.vue'
+import PageErrorBoundary from './PageErrorBoundary.vue'
 import TourOverlay from './TourOverlay.vue'
 
 const session = useSessionStore()
@@ -40,6 +44,56 @@ onMounted(() => {
 })
 onBeforeUnmount(() => alertsState.stop())
 const alertsLabel = computed(() => alertsCopy.open(alertsState.unread.value))
+
+// The command palette (Ctrl K or ⌘K): every page, app, setting and Guide chapter by name.
+const paletteOpen = ref(false)
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+const paletteShortcut = paletteCopy.shortcut(isMac)
+function onShortcut(event: KeyboardEvent) {
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    paletteOpen.value = !paletteOpen.value
+  }
+}
+onMounted(() => window.addEventListener('keydown', onShortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
+const paletteActions = computed<Command[]>(() => [
+  {
+    id: 'action-add',
+    label: paletteCopy.actions.addApp,
+    group: paletteCopy.groups.actions,
+    keywords: 'publish deploy new project github',
+    to: { name: 'publish' },
+  },
+  {
+    id: 'action-install',
+    label: paletteCopy.actions.installApp,
+    group: paletteCopy.groups.actions,
+    keywords: 'catalog jellyfin immich',
+    to: { name: 'apps' },
+  },
+  {
+    id: 'action-alerts',
+    label: paletteCopy.actions.alerts,
+    group: paletteCopy.groups.actions,
+    keywords: 'notifications bell',
+    run: () => (alertsOpen.value = true),
+  },
+  {
+    id: 'action-theme',
+    label: paletteCopy.actions.theme,
+    group: paletteCopy.groups.actions,
+    keywords: 'dark light mode appearance',
+    run: cycleTheme,
+  },
+  {
+    id: 'action-signout',
+    label: paletteCopy.actions.signOut,
+    group: paletteCopy.groups.actions,
+    keywords: 'log out logout',
+    run: () => void signOut(),
+  },
+])
 
 interface NavItem {
   to: string
@@ -135,6 +189,17 @@ async function signOut() {
       </nav>
 
       <div class="hg-rail-tools">
+        <button
+          type="button"
+          class="hg-rail-item"
+          :aria-label="`${paletteCopy.open} (${paletteShortcut})`"
+          aria-haspopup="dialog"
+          @click="paletteOpen = true"
+        >
+          <BaseIcon name="search" :size="19" />
+          <span class="hg-rail-label" aria-hidden="true">{{ paletteCopy.open }}</span>
+          <kbd class="hg-rail-kbd" aria-hidden="true">{{ paletteShortcut }}</kbd>
+        </button>
         <span
           v-hint.right="liveLabel"
           class="hg-rail-item hg-rail-status"
@@ -186,6 +251,7 @@ async function signOut() {
     </aside>
 
     <div class="hg-shell-body">
+      <ConnectionBanner />
       <DemoSignUp v-if="session.demo" />
       <main id="main" class="hg-shell-main" tabindex="-1">
         <div :key="courseKey" class="hg-course" aria-hidden="true">
@@ -193,13 +259,14 @@ async function signOut() {
           <span class="hg-course-track"><span class="hg-course-head" /></span>
         </div>
         <div :key="pageKey" class="hg-page">
-          <slot />
+          <PageErrorBoundary><slot /></PageErrorBoundary>
         </div>
       </main>
     </div>
   </div>
   <TourOverlay />
   <AlertsDialog v-model:visible="alertsOpen" />
+  <CommandPalette v-model:visible="paletteOpen" :nav="nav" :actions="paletteActions" />
 </template>
 
 <style scoped>
@@ -332,6 +399,16 @@ async function signOut() {
 }
 .hg-rail-tools .hg-rail-item.router-link-active {
   color: var(--hg-ink);
+}
+.hg-rail-kbd {
+  margin-left: auto;
+  padding: 0 0.4em;
+  border: 1px solid var(--hg-line);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: var(--hg-size-xs);
+  line-height: 1.5;
+  color: var(--hg-ink-muted);
 }
 .hg-rail-bell {
   position: relative;
@@ -475,6 +552,12 @@ async function signOut() {
   }
   .hg-page {
     animation: none;
+  }
+}
+
+@media (max-width: 72rem) {
+  .hg-rail-kbd {
+    display: none;
   }
 }
 

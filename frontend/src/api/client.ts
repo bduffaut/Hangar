@@ -11,6 +11,7 @@ import type { z } from 'zod'
 import endpoints from 'virtual:hangar-endpoints'
 import { demoCall } from '../demo/api.ts'
 import { isDemo } from '../demo/mode.ts'
+import { request, RequestFailed, RESTARTING_STATUSES } from '../lib/request.ts'
 
 type Schema<N extends EndpointName, K extends 'params' | 'query' | 'body'> = Contract[N] extends {
   [P in K]: infer S extends z.ZodType
@@ -92,13 +93,19 @@ export async function api<N extends EndpointName>(
 
   let response: Response
   try {
-    response = await fetch(buildUrl(endpoint.path, params, query), {
-      method: endpoint.method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: 'same-origin',
-    })
-  } catch {
+    response = await request(
+      buildUrl(endpoint.path, params, query),
+      {
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: 'same-origin',
+      },
+      { method: endpoint.method },
+    )
+  } catch (e) {
+    if (e instanceof RequestFailed && e.reason === 'timeout') {
+      throw new ApiError(0, 'timeout', errorCopy.timeout, errorCopy.timeoutHint)
+    }
     throw new ApiError(0, 'network', errorCopy.network)
   }
 
@@ -108,6 +115,10 @@ export async function api<N extends EndpointName>(
       ?.error
     if (response.status === 401 && endpoint.access !== 'public') {
       for (const listener of unauthorizedListeners) listener()
+    }
+    // A proxy's own error page has no message of ours: Hangar is restarting or updating.
+    if (!error && RESTARTING_STATUSES.has(response.status)) {
+      throw new ApiError(response.status, 'restarting', errorCopy.restarting)
     }
     throw new ApiError(
       response.status,

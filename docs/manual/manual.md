@@ -17,12 +17,43 @@ The Control Tower has a menu down the left side (along the bottom on a phone).
 | **Instruments** | History of the computer and each app. Shows once the module is on.              |
 | **Radar**       | Weak spots Hangar found, most serious first.                                    |
 | **People**      | Accounts, invites, teams and limits. Admins only.                               |
-| **Settings**    | The server: network, public access, storage, backups, visitors, system.         |
+| **Settings**    | The server: network, public access, storage, backups, visitors, system, config. |
 | **Account**     | Your password, GitHub, sessions, and where your alerts go.                      |
 | **Guide**       | This manual.                                                                    |
 
 The bell at the top opens your alerts. Each app has its own page, opened from its row on the home
 screen.
+
+## How to find anything fast
+
+Press **Ctrl K** (**⌘ K** on a Mac), or the search button at the top of the menu. Start typing and
+pick a result with the arrow keys and **Enter**, or tap it.
+
+- **Pages**: every page in the menu, and your account.
+- **Actions**: add an app, install one from the catalog, open your alerts, switch light and dark,
+  sign out.
+- **Your apps**: jump straight to an app's page.
+- **Settings**: each part of Settings, for admins.
+- **Guide**: every chapter and section of this manual. With no match, **Enter** searches the manual
+  for what you typed.
+
+**Esc** closes it.
+
+## When something goes wrong
+
+Hangar tells you what happened and what you can do, in the place you are looking.
+
+- **A button you press** shows that it is working, then turns into a tick when it is done. If it
+  fails, it shakes and a message says what went wrong and what to try.
+- **A part of a page that does not load** shows a message with **Try again** in its place. The rest
+  of the page keeps working.
+- **A page that breaks** shows **This page hit a problem**, with **Reload** and **Go to the
+  overview**. The menu stays usable.
+- **Losing your connection** shows a bar along the top: _You are offline_ when your device has no
+  network, or _Reconnecting to the server_ when the server stops answering, for example while
+  Hangar updates. It says _Back online_ when it comes back. You do not need to reload.
+- **A request that takes too long** stops after 30 seconds (two minutes for a save) and says so,
+  instead of spinning forever. Reading something is tried once more by itself.
 
 ## What happens when you deploy
 

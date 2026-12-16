@@ -60,6 +60,7 @@ const config = loadConfig({
   // Routing for this throwaway instance goes nowhere near the dev stack's Traefik.
   HANGAR_TRAEFIK_DYNAMIC_DIR: mkdtempSync(path.join(tmpdir(), 'hangar-api-test-')),
   HANGAR_STATE_DIR: mkdtempSync(path.join(tmpdir(), 'hangar-api-state-')),
+  HANGAR_CONFIG_DIR: mkdtempSync(path.join(tmpdir(), 'hangar-api-config-')),
   HANGAR_MIGRATIONS_DIR: path.join(REPO_ROOT, 'apps/server/drizzle'),
   LOG_LEVEL: 'warn',
 })
@@ -710,6 +711,76 @@ describe('hangar.yml follows the worker (D76)', () => {
       scheduled.mockRestore()
     }
     await call({ method: 'DELETE', url: `/api/projects/${id}`, cookie, csrf })
+  })
+})
+
+describe('hangar.yml in Settings → Configuration', () => {
+  it('reads, checks, saves and lists the file without a terminal', async () => {
+    await configSync(ctx).exportNow()
+    const file = (await call({ url: '/api/config', cookie })).json()
+    expect(file).toMatchObject({ available: true, pending: false })
+    expect(file.text).toContain('version:')
+
+    const broken = await call({
+      method: 'POST',
+      url: '/api/config/check',
+      body: { text: `${file.text}\nnot valid: [` },
+      cookie,
+      csrf,
+    })
+    expect(broken.json().problems.length).toBeGreaterThan(0)
+
+    const same = await call({
+      method: 'POST',
+      url: '/api/config/check',
+      body: { text: file.text },
+      cookie,
+      csrf,
+    })
+    // Unchanged text changes nothing. Apps made earlier in this file build from a local test
+    // repository that the file's rules would refuse, so the text may come back with problems
+    // here; on a real server every repository is an https:// address.
+    const unchanged = same.json()
+    expect(unchanged.changes).toEqual([])
+    expect(unchanged.problems.every((p: { path: string }) => p.path.endsWith('source.repo'))).toBe(
+      true,
+    )
+    const clean = unchanged.problems.length === 0
+
+    const stale = await call({
+      method: 'PUT',
+      url: '/api/config',
+      body: { text: file.text, hash: 'not-the-hash' },
+      cookie,
+      csrf,
+    })
+    expect(stale.status).toBe(409)
+    expect(stale.json().error.code).toBe('config_changed')
+
+    const refused = await call({
+      method: 'PUT',
+      url: '/api/config',
+      body: { text: 'version: [', hash: file.hash },
+      cookie,
+      csrf,
+    })
+    expect(refused.json()).toMatchObject({ ok: false })
+    // A text with problems is never written.
+    expect((await call({ url: '/api/config', cookie })).json().hash).toBe(file.hash)
+
+    const saved = await call({
+      method: 'PUT',
+      url: '/api/config',
+      body: { text: file.text, hash: file.hash },
+      cookie,
+      csrf,
+    })
+    expect(saved.json()).toMatchObject(
+      clean ? { ok: true, changes: [], failures: [] } : { ok: false },
+    )
+
+    const history = (await call({ url: '/api/config/history', cookie })).json()
+    expect(history.revisions.length).toBeGreaterThan(0)
   })
 })
 

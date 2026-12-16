@@ -144,9 +144,9 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
     return parsed.config
   }
 
-  /** The plan for the file as it stands. Assumes the lock is held. */
-  async function planFile(full: boolean, accounts: Account[]): Promise<PlanOutcome> {
-    const file = await store.read()
+  /** The plan for the file as it stands, or for `text` in its place. Assumes the lock is held. */
+  async function planFile(full: boolean, accounts: Account[], text?: string): Promise<PlanOutcome> {
+    const file = text === undefined ? await store.read() : { text }
     if (!file)
       return {
         ok: false,
@@ -180,7 +180,10 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
   }
 
   /** Applies the file. Assumes the lock is held. */
-  async function applyFile(source: 'file' | 'cli', full: boolean): Promise<ApplyOutcome> {
+  async function applyFile(
+    source: 'file' | 'cli' | 'editor',
+    full: boolean,
+  ): Promise<ApplyOutcome> {
     const accounts = await listAccounts(ctx)
     const outcome = await planFile(full, accounts)
     const file = await store.read()
@@ -318,6 +321,71 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
         }
       }
       return problems
+    },
+
+    /** For Settings → Configuration: the file as it is on disk, and whether it is all applied. */
+    async read(): Promise<{
+      available: boolean
+      text: string | null
+      hash: string | null
+      pending: boolean
+    }> {
+      const available = await usable()
+      const file = await store.read()
+      if (!file) return { available, text: null, hash: null, pending: false }
+      const latest = await latestRevision(ctx)
+      const pending = latest?.hash !== file.hash || (latest !== null && !latest.text)
+      return { available, text: file.text, hash: file.hash, pending }
+    },
+
+    /**
+     * What saving `text` from the editor would do: its problems, or the changes. Only what differs
+     * from the file Hangar last wrote counts, as for an edit saved on disk. Changes nothing.
+     */
+    async preview(
+      text: string,
+    ): Promise<{ problems: FileProblem[]; changes: string[]; warnings: string[] }> {
+      const problems = this.validate(text)
+      if (problems.length) return { problems, changes: [], warnings: [] }
+      return locked(async () => {
+        const outcome = await planFile(false, await listAccounts(ctx), text)
+        if (!outcome.ok) return { problems: outcome.problems, changes: [], warnings: [] }
+        return {
+          problems: [],
+          changes: outcome.lines,
+          warnings: outcome.plan.problems.map((p) =>
+            p.app ? `${p.app}: ${p.message}` : p.message,
+          ),
+        }
+      })
+    },
+
+    /**
+     * Saves `text` from the editor and applies it. `hash` is the file the edit started from: if the
+     * file changed since (an edit on disk, a click elsewhere), nothing is written and `conflict` is
+     * returned so the person can look again. A text with problems is never written.
+     */
+    async save(
+      text: string,
+      hash: string | null,
+    ): Promise<{ conflict: true } | ({ conflict: false } & ApplyOutcome)> {
+      if (!(await usable())) {
+        return {
+          conflict: false,
+          ok: false,
+          problems: [{ path: '', line: null, message: `Hangar cannot write ${store.file}.` }],
+        }
+      }
+      // A file that moved since it was read is said first: its mistakes may be someone else's.
+      if (((await store.read())?.hash ?? null) !== hash) return { conflict: true }
+      const problems = this.validate(text)
+      if (problems.length) return { conflict: false, ok: false, problems }
+      return locked(async () => {
+        const now = await store.read()
+        if ((now?.hash ?? null) !== hash) return { conflict: true as const }
+        await store.write(text)
+        return { conflict: false as const, ...(await applyFile('editor', false)) }
+      })
     },
 
     /** The file as Hangar would write it now, for `hangar config show`. */

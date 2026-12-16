@@ -630,8 +630,9 @@ export const configRevisions = pgTable(
     hash: text().notNull(),
     text: text().notNull(),
     /** file: an edit to the file. dashboard: written after a change in the dashboard or API. cli:
-     * `hangar config apply`. export: written by Hangar on its own, like the first file. */
-    source: text().$type<'file' | 'dashboard' | 'cli' | 'export'>().notNull(),
+     * `hangar config apply`. export: written by Hangar on its own, like the first file. editor:
+     * saved from Settings → Configuration. */
+    source: text().$type<'file' | 'dashboard' | 'cli' | 'export' | 'editor'>().notNull(),
     /** One line per change, as `hangar config plan` prints them. Never holds a value. */
     changes: jsonb().$type<string[]>().notNull().default([]),
     /** Why the file, or part of it, was not applied. Empty when all of it was. */

@@ -20,6 +20,28 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   `keeper.ps1` starts Linux with Windows before anyone signs in. Each computer shows its health:
   when it last started and whether each part is running.
 
+### Added (finding and fixing things in the browser)
+
+- **Search everything (D92).** Press Ctrl K (⌘ K on a Mac) or the search button in the menu to jump
+  to any page, app, part of Settings or section of the Guide, or to add an app, open your alerts or
+  switch light and dark.
+- **Edit hangar.yml in Settings (D92).** Settings → Configuration shows the whole server as one
+  file. It is checked as you type, lists what saving would change, points at the line of any
+  mistake, applies on **Save and apply**, and keeps a history. No terminal needed.
+- **Buttons answer every press (D92).** Buttons show they are working, then a tick when done; a
+  failed press shakes and says what went wrong and what to try.
+
+### Changed (errors)
+
+- **Errors are shown where they happen (D92).** A page that breaks offers Reload and Go to the
+  overview with the menu still working; a bar along the top says when you are offline or the server
+  is restarting, and when it is back. Requests stop after 30 seconds instead of spinning forever,
+  and reads are tried once more by themselves.
+- **The server explains its failures (D92).** When the database or Docker cannot be reached, the
+  dashboard says so in plain words instead of "Something went wrong". Hangar waits for the database
+  after a reboot, logs a failed background step and keeps serving, and restarts cleanly after an
+  unexpected error.
+
 ### Changed
 
 - **Fewer heat alerts (D89).** Admins hear that the computer is running hot only after it has been

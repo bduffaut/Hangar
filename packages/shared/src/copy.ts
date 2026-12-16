@@ -163,6 +163,32 @@ export const navCopy = {
   notPaired: 'Waiting to connect',
 } as const
 
+/** The command palette (Ctrl K or ⌘K): every place and action by name. */
+export const paletteCopy = {
+  open: 'Search Hangar',
+  shortcut: (mac: boolean) => (mac ? '⌘K' : 'Ctrl K'),
+  placeholder: 'Go to a page, an app, a setting or a guide…',
+  nothing: (query: string) => `Nothing matches “${query}”.`,
+  nothingHint: 'Try fewer words, or search the Guide.',
+  searchGuide: (query: string) => `Search the Guide for “${query}”`,
+  loadingGuide: 'Reading the Guide…',
+  groups: {
+    pages: 'Pages',
+    actions: 'Actions',
+    apps: 'Apps',
+    settings: 'Settings',
+    guide: 'Guide',
+  },
+  actions: {
+    addApp: 'Add an app',
+    installApp: 'Install an app from the catalog',
+    alerts: 'Open alerts',
+    theme: 'Switch theme',
+    signOut: 'Sign out',
+  },
+  keys: { move: 'to move', open: 'to open', close: 'to close' },
+} as const
+
 export const instrumentsCopy = {
   title: 'Instruments',
   cpu: 'CPU',
@@ -768,6 +794,17 @@ export const errorCopy = {
   memory: 'Enter a whole number of megabytes from 64 to 65536.',
   network: 'Hangar did not respond. Check that the server is running and reachable.',
   unexpected: 'Hangar could not do that just now. Try again in a moment.',
+  timeout: 'Hangar is taking longer than usual to answer.',
+  timeoutHint: 'It may still finish. Look again in a moment before trying it a second time.',
+  restarting: 'Hangar is restarting or updating. Try again in a few seconds.',
+  offline: 'You are offline. Hangar will catch up when your connection is back.',
+  reconnecting: 'Lost touch with Hangar. Reconnecting…',
+  backOnline: 'Back in touch with Hangar.',
+  pageBroke: 'This page ran into a problem',
+  pageBrokeHint:
+    'Nothing was lost. Reload the page, or go back to the overview. If it keeps happening, the details are in your browser’s console.',
+  reload: 'Reload page',
+  goHome: 'Go to the overview',
 } as const
 
 /** The public site's front page (hangar.benduffaut.com). */
@@ -1169,7 +1206,58 @@ export const settingsCopy = {
     },
     visitors: { label: 'Visitors', description: 'Who opens your public sites, counted by Umami.' },
     system: { label: 'System', description: 'The machine and the Hangar running on it.' },
+    config: {
+      label: 'Configuration',
+      description: 'hangar.yml: the whole server as one file you can read, edit and apply.',
+    },
   },
+} as const
+
+/** Settings → Configuration: hangar.yml in the browser. */
+export const configEditorCopy = {
+  intro:
+    'Everything on this page and the rest of Settings is also written here, in one file. Edit it, look at what would change, then apply it. Anything you change elsewhere in Hangar shows up here within a second.',
+  where: (path: string) => `On the server: ${path}`,
+  unavailable:
+    'Hangar cannot write hangar.yml on this server, so editing it is off. The folder is missing or read-only.',
+  unavailableHint: 'Running Hangar’s installer again creates it.',
+  none: 'Hangar writes the first hangar.yml within a few seconds of starting. Reload this page in a moment.',
+  pending:
+    'The file on the server has an edit that is not applied yet, or was not applied in full. What you see is that edit; saving here applies it.',
+  editorLabel: 'hangar.yml',
+  checking: 'Checking…',
+  valid: 'The file is valid.',
+  unchanged: 'Nothing has changed yet.',
+  noChanges: 'Valid. Saving would change nothing on the server.',
+  willChange: (n: number) => `Saving would make ${n} ${n === 1 ? 'change' : 'changes'}:`,
+  problems: (n: number) => `${n} ${n === 1 ? 'problem' : 'problems'} to fix before saving:`,
+  line: (n: number) => `Line ${n}`,
+  goToLine: (n: number) => `Go to line ${n}`,
+  warnings: 'Saving is allowed, but look at these first:',
+  save: 'Save and apply',
+  saved: 'Applied',
+  savedToast: 'hangar.yml applied',
+  savedNothing: 'Saved. Nothing needed to change.',
+  failures: 'Saved, but some steps did not finish:',
+  undo: 'Undo my edits',
+  download: 'Download',
+  reload: 'Load the latest',
+  conflict:
+    'Someone (or something) changed hangar.yml while you were editing. Your edit is still here: copy it, load the latest, and make it again.',
+  historyTitle: 'What was applied',
+  historyDescription: 'The last 20 changes to hangar.yml, from here, the file, the command line or the rest of Hangar.',
+  historyEmpty: 'Nothing has been applied from hangar.yml yet.',
+  noChangeLines: 'No changes',
+  notApplied: 'Not applied in full',
+  sources: {
+    file: 'Edited on the server',
+    dashboard: 'Changed in Hangar',
+    cli: 'hangar config apply',
+    export: 'Written by Hangar',
+    editor: 'Saved here',
+  },
+  leaveWarning: 'You have edits to hangar.yml that are not saved. Leave anyway?',
+  guide: 'What each setting does',
 } as const
 
 /** The home screen's top: the chosen server's live readings and the week's numbers. */

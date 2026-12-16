@@ -64,6 +64,38 @@ each app's settings. See [Count your visitors](../guides/visitors.md).
 - **On the command line**: the commands for the server itself. See
   [The command line and hangar.yml](command-line.md).
 
+## Configuration
+
+The whole server as one file, `hangar.yml`, that you can read, change and apply from the browser.
+Everything you set up elsewhere in the Control Tower is written here too: every app and how it runs,
+your domains, how HTTPS is served, and which modules are on. See
+[The command line and hangar.yml](command-line.md#hangaryml) for what each part means.
+
+### How to change the server from its file
+
+1. Open **Settings**, then **Configuration**. The file is shown with line numbers.
+2. Make your change. **Tab** indents by two spaces.
+3. Read the panel under the file. Half a second after you stop typing, Hangar checks the file and
+   lists what applying it would change. A mistake is listed with its line: press **Line N** to jump
+   to it. The line number turns red.
+4. Press **Save and apply**. The button turns into a tick and the changes are applied at once.
+   Changes that could not be applied are listed, and the last good setup keeps running.
+
+**Undo** puts back the file as it was when you opened it. **Download** saves a copy to your device,
+for example to keep in git.
+
+If the file changed while you were editing, from the server's own command line or another
+browser, saving is refused so nothing is overwritten. Press **Load the latest** and make your change
+again.
+
+Type a variable's value in plain text and Hangar encrypts it when it applies, replacing it with
+`sealed:v1.…`. Leaving the page with unsaved changes asks first.
+
+### History
+
+The last 20 times the file changed, newest first: when, where from (this page, the dashboard, the
+file on the server, the command line), and what it changed.
+
 ## Updating Hangar
 
 Run `sudo hangar-update` on the server. Apps keep running while Hangar updates. See

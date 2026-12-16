@@ -2,6 +2,7 @@ import { buildApp } from './app.ts'
 import { ConfigError, loadConfig } from './config.ts'
 import { createContext } from './context.ts'
 import { runMigrations } from './db/migrate.ts'
+import { waitForDatabase } from './db/wait.ts'
 import { createLogger } from './logger.ts'
 import { seedSettings } from './modules/settings/service.ts'
 import { startWorker } from './worker/jobs.ts'
@@ -11,6 +12,7 @@ async function main() {
   const log = createLogger(config)
   const { ctx, close } = createContext(config, log)
 
+  await waitForDatabase(ctx.db.$client, log)
   await runMigrations(ctx.db.$client, config.migrationsDir)
   log.info('Database is up to date')
   await seedSettings(ctx)
@@ -29,10 +31,22 @@ async function main() {
     await app?.close()
     await worker?.stop()
     await close()
-    process.exit(0)
+    process.exit(signal === 'uncaughtException' ? 1 : 0)
   }
   process.once('SIGTERM', shutdown)
   process.once('SIGINT', shutdown)
+
+  // A promise nobody awaited is logged with its stack and Hangar keeps serving: one failed
+  // background step must not take the dashboard and every app's builds down.
+  process.on('unhandledRejection', (reason) => {
+    log.error({ err: reason }, 'A background task failed and nothing handled it')
+  })
+  // A throw nothing caught may leave things half done, so Hangar logs it and starts over cleanly;
+  // Docker's restart policy (unless-stopped) brings it back within seconds.
+  process.on('uncaughtException', (error, origin) => {
+    log.fatal({ err: error, origin }, 'An unexpected error reached the top; restarting')
+    void shutdown('uncaughtException').finally(() => process.exit(1))
+  })
 }
 
 main().catch((error: unknown) => {
