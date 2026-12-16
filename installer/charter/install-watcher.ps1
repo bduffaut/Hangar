@@ -11,6 +11,8 @@ $ErrorActionPreference = 'Stop'
 $task = 'Hangar charter watcher'
 $folder = "$env:ProgramData\hangar-charter"
 $programs = "$env:ProgramFiles\Hangar"
+# Windows' own PowerShell, whichever one this runs in: PowerShell 7 has none beside it.
+$powershell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $rights = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $rights.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -36,6 +38,7 @@ Invoke-WebRequest -UseBasicParsing "$($Hangar.TrimEnd('/'))/api/m/cluster/files/
 # What the watcher sees is kept here. Only you, Windows itself and administrators may touch it.
 New-Item -ItemType Directory -Force $folder | Out-Null
 icacls $folder /setowner $me /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Could not take ownership of $folder." }
 icacls $folder /inheritance:r /grant:r "${me}:(OI)(CI)M" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Could not set who may use $folder." }
 # Scripts an earlier version kept there.
@@ -47,7 +50,7 @@ $register = @{
     Description = 'Tells Hangar when this PC is in use, so its jobs stop. Writes activity.json; no network.'
     Trigger     = New-ScheduledTaskTrigger -AtLogOn -User $me
     Principal   = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited
-    Action      = New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" -Argument (
+    Action      = New-ScheduledTaskAction -Execute $powershell -Argument (
         "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$programs\watcher.ps1`"")
     Settings    = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit 0 `
         -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `

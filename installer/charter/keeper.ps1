@@ -12,6 +12,8 @@ $ErrorActionPreference = 'Stop'
 $task = 'Hangar keeps Linux running'
 $folder = "$env:ProgramData\hangar-charter"
 $programs = "$env:ProgramFiles\Hangar"
+# Windows' own PowerShell, whichever one this runs in: PowerShell 7 has none beside it.
+$powershell = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $rights = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $rights.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -23,7 +25,7 @@ if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
     Unregister-ScheduledTask -TaskName $task -Confirm:$false
 }
 if ($Remove) {
-    Remove-Item "$folder\boot.json", "$programs\boot.ps1" -Force -ErrorAction SilentlyContinue
+    Remove-Item "$folder\boot.json", "$programs\boot.ps1", "$programs\linux.ps1" -Force -ErrorAction SilentlyContinue
     Write-Host 'Removed. Linux now starts only when you open it, and sleep settings are as you left them.'
     return
 }
@@ -45,6 +47,15 @@ $started = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTim
 # the task, which runs without those rights, could never update it.
 Remove-Item "$folder\boot.json" -Force -ErrorAction SilentlyContinue
 
+# A program that never ends keeps WSL from shutting itself down when idle. When WSL stops all the
+# same (a crash, an update of WSL, `wsl --shutdown`), it is started again half a minute later.
+@"
+while (`$true) {
+    & "`$env:SystemRoot\System32\wsl.exe" -d '$($Distro.Replace("'", "''"))' --exec sleep infinity
+    Start-Sleep -Seconds 30
+}
+"@ | Set-Content -Encoding utf8 "$programs\linux.ps1"
+
 $hidden = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass'
 $register = @{
     TaskName    = $task
@@ -56,12 +67,11 @@ $register = @{
     # S4U: runs whether or not you are signed in, with no password stored.
     Principal   = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited
     Action      = @(
-        (New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" -Argument "$hidden -File `"$programs\boot.ps1`""),
-        # A process that never ends keeps WSL from shutting itself down when idle.
-        (New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\wsl.exe" -Argument "-d `"$Distro`" --exec sleep infinity")
+        (New-ScheduledTaskAction -Execute $powershell -Argument "$hidden -File `"$programs\boot.ps1`""),
+        (New-ScheduledTaskAction -Execute $powershell -Argument "$hidden -File `"$programs\linux.ps1`"")
     )
     Settings    = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit 0 `
-        -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable `
+        -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable `
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -DontStopOnIdleEnd
 }
 Register-ScheduledTask @register -Force | Out-Null
