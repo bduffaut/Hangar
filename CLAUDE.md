@@ -6,10 +6,15 @@ survives. One private Hangar per person, reachable only over Tailscale (D40).
 
 ## Where to pick up
 
-- **Plan and status:** [docs/ROADMAP.md](docs/ROADMAP.md), section "Where things stand". It lists
-  what each phase delivered, the open items, and the first steps of the next phase. Update it
-  when a phase or an open item changes.
-- **Why things are the way they are:** the Decisions table (D1 … D42) in
+- **Plan and status:** [plan.md](plan.md), starting with "Where to pick up". It holds the platform
+  plan, the decisions behind it, the phase checklists, the charter nodes design, and what has not
+  run on real hardware yet. Update it when work lands.
+- **Handoff notes for Ben's own computers:** [docs/handoff/mac.md](docs/handoff/mac.md) and
+  [docs/handoff/pc.md](docs/handoff/pc.md): what is done, what is left on each machine, setup,
+  checks, and the first tasks.
+- **Earlier phases:** [docs/ROADMAP.md](docs/ROADMAP.md) covers the app-platform phases 1 to 6
+  (apps with storage, the catalog, smart home, students, monitoring, bring your own setup).
+- **Why things are the way they are:** the Decisions table (D1 … D87) in
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Code comments cite these numbers. A change to how
   something works gets a new row.
 - **How the code fits together, in plain language:** [docs/GUIDE.md](docs/GUIDE.md).
@@ -24,7 +29,11 @@ survives. One private Hangar per person, reachable only over Tailscale (D40).
 - `apps/server`: Fastify API and worker. `src/modules/<feature>/{repo,service,routes}.ts`,
   `src/platform/` adapters (Docker, git, Traefik, the host probe), `src/worker/` (the deploy
   pipeline, reconciler, cleanup, poller, and `stack.ts` for a stack's supporting services, D44).
-  Migrations in `drizzle/`.
+  `src/core/`: `config/` (`hangar.yml`: schema, sealed values, export and apply, D76),
+  `modules/` (the module registry, D77; Instruments, Radar and friends live in `src/modules/`),
+  `runtime/` (the runtime interface with Docker and Kubernetes implementations, D78, D86), and
+  `security/`. The `hangar` CLI is `src/hangar.ts`. Migrations in `drizzle/`.
+- `catalog/apps/`: one YAML manifest per catalog app, checked by `pnpm catalog --check`.
 - `frontend`: Vue 3 dashboard. UI primitives are the `Base*` wrappers in `src/ui/` (PrimeVue is
   imported only there). `VITE_HANGAR_SITE=1` builds the public site, whose tour answers every
   API call from `src/demo/`: new endpoints need a demo answer there.

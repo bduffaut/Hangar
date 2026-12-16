@@ -36,7 +36,8 @@ Each one is easy to find again here if you want it changed.
    file would make it unreadable, leak-prone, and constantly rewritten by things nobody edits.
 2. **Env vars in `hangar.yml` are sealed, never plain.** A value someone types into the file
    (`DATABASE_URL: postgres://…`) is encrypted with the instance key on the next apply and written
-   back as `sealed:v1.…` (a plain string prefix, so any YAML tool can read the file), so the file is safe to keep in git or a backup. The dashboard and the
+   back as `sealed:v1.…` (a plain string prefix, so any YAML tool can read the file), so the
+   file is safe to keep in git or a backup. The dashboard and the
    CLI write sealed values directly.
 3. **Every dashboard and CLI change goes through the file.** The dashboard's routes keep their
    services, but any change to desired state ends by re-writing `hangar.yml` from Postgres in the
@@ -176,14 +177,15 @@ Each one is easy to find again here if you want it changed.
     every write path for no visible difference. Any new write outside the API should call
     `scheduleExport` the same way.
 
-22. **A widget that fails to load keeps its frame and its spot (Dec 16).** A tab left open across
-    an update asks for widget code files that no longer exist, and the grid library's own error
-    box (red, dashed, unframed) took the widget's place and broke the board. Each widget now fails
-    inside its own frame, at its own size, with a calm line and a button. A missing code file
-    loads the page fresh once (the same guard the router already had for pages); any other
-    failure tries again by itself when the tab is visible again, gets focus, or comes back
-    online. A browser test aborts every widget file and checks the frames and that nothing
-    overlaps.
+22. **A widget that fails to load keeps its frame and its spot (D87, Dec 16).** A tab left open
+    across an update asks for widget code files that no longer exist, and the grid library's own
+    error box (red, dashed, unframed) took the widget's place and broke the board. Each widget now
+    fails inside its own frame, at its own size, with a calm line and a button. The library's catch
+    replaced the element it measures, so widgets sized to their content shrank to nothing; the catch
+    now happens inside the frame instead. A missing code file loads the page fresh once (the same
+    guard the router already had for pages); any other failure tries again by itself when the tab is
+    visible again, gets focus, or comes back online. A browser test aborts every widget file and
+    checks the frames and that nothing overlaps.
 
 ## Where the spec and the repo disagreed
 
@@ -499,8 +501,10 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 Ben's goal, in his words: when the PC is idle it picks up jobs from the queue, and when he gets
 back on it those stop so he can use it as normal. He also wants to leave the PC for a week and
 keep queueing jobs to it the whole time from his Mac or iPhone, and jobs should be able to use all
-of its hardware: the GPU, every CPU core and all the RAM. Nothing here is built yet. It needs the
-`cluster` module (k3s on the home server, see the Mac note) and the PC itself.
+of its hardware: the GPU, every CPU core and all the RAM. All of it is set up and changed in the
+Control Tower, with a guided setup and full guides, simple enough for someone new to home
+servers. Nothing here is built yet. It needs the `cluster` module (k3s on the home server, see
+the Mac note) and the PC itself.
 
 On "t3": this plan reads it as **k3s**, the small Kubernetes that Hangar's Kubernetes runtime
 (D86) targets. The home server runs the k3s server; the PC joins it as a k3s agent inside WSL2.
@@ -607,6 +611,77 @@ everything below is built on it. If "t3" meant something else, this is the place
   lets the job reach the internet and its own services. The GPU is the one device a job can
   get, and only through the device plugin.
 
+- **C12. All of it lives in the Control Tower, set up and changed there.** Nothing about charter
+  nodes needs a config file or a terminal for an ordinary user. Every setting below is a control
+  on a page, stored in `hangar.yml` like the rest (so the CLI and the file can change it too),
+  and pushed to the PC: `hangar-charter` fetches its settings from the server, so a change in the
+  dashboard reaches the PC within a minute, with no visit to the PC. Settings that only apply when
+  WSL2 restarts (its memory and core caps) say so next to the control and offer "Apply now".
+
+### Screens and the setup flow
+
+**Settings → Computers** (new). The home server, plus one card per extra computer: its name, a
+state line in plain words ("Taking work", "In use by Ben", "Asleep", "Away until Dec 23",
+"Offline since 2:10 PM"), what it has (GPU model and memory, cores, RAM), and what it is running.
+An **Add a computer** button starts the guided setup. Each card opens the computer's page.
+
+**Add a computer** (a guided setup, one step per screen, with a progress line, and every step
+linked to its guide):
+
+1. **What is it?** "A Windows PC I also use" (the charter flow) or "A spare Linux machine" (a
+   plain worker, later). Says in one sentence what will happen: the PC helps when you're away,
+   and stops the moment you sit down.
+2. **Check the PC.** A short checklist with a picture for each: Windows 11 or 10 22H2, an NVIDIA
+   card (optional), plugged in with a network cable (for waking it up). Each item says why it
+   matters and what happens without it.
+3. **Run one command on the PC.** A copy button for a single PowerShell command, run as
+   administrator, that downloads Hangar's charter setup from this Hangar (not from the
+   internet), shows what it will change, and asks before each part: WSL2 and Ubuntu if missing,
+   the `.wslconfig` built from the limits chosen in step 5 (with defaults until then), Tailscale
+   if missing, the NVIDIA container pieces inside WSL2 if there is a GPU, the small Windows
+   watcher, and the startup task. It ends by joining with a one-time code shown on this screen,
+   good for 30 minutes. The screen watches for the PC and moves on by itself when it appears.
+4. **Wake-up check.** "Put the PC to sleep now." Hangar then tries to wake it and says whether it
+   worked. If not, the guide for the PC's BIOS and network card opens, with what to look for by
+   brand, and a **Try again** button. Skippable: without it, the PC simply takes work only while
+   it is on.
+5. **How much can jobs use?** Sliders for RAM and CPU cores (defaults: all but 4 GB and all
+   cores), a GPU switch, and how long the PC must be idle before taking work (default 10 minutes).
+   A one-line preview: "Jobs can use 28 GB, 16 cores and the RTX 4080 after 10 minutes away."
+6. **Test job.** Runs a two-minute sample job (with the GPU if there is one) and shows it live,
+   then asks Ben to move the mouse, and shows the job stopping and going back to the queue. Done.
+
+**The computer's page** (every setting editable at any time):
+
+- **When it works:** idle time before taking work; "Only between" hours (optional); what counts
+  as being at the PC (mouse and keyboard, a game running, signed in); how long a job gets to save
+  its work when stopped (default 10 seconds).
+- **Away mode:** on or off, "until" a date, keep awake while jobs wait, let it sleep when the
+  queue is empty, wake it when work arrives. The same switch sits on the Queue page, so it is one
+  tap from the phone.
+- **Limits:** RAM, cores, GPU on or off, and whether one GPU job or several may share the card.
+  Changing RAM or cores says that WSL2 restarts to apply it, and does that only when no job is
+  running.
+- **Health:** last seen, last wake, last restart, the agent's version with an update button,
+  and its log. **Check this computer** runs `hangar charter check`: a restart test, a wake test
+  and a sample job, with each result in a sentence.
+- **Remove this computer:** drains it, takes it out of the cluster, and shows the one command
+  that removes the charter pieces from Windows.
+
+**Queue** (in the sidebar once a second computer or the queue exists): C9's list, the away
+switch, and **Queue a job**: pick a saved recipe or fill in image, command, resources and where
+it may run, with every field explained and optional except the image.
+
+**Remote access** is the same Tailscale the Control Tower already uses, so the Mac and iPhone
+need no new setup. Settings → Computers links the existing "Open Hangar on your other devices"
+guide, and checks that at least one phone or laptop besides the PC is on the tailnet.
+
+**Guides** (on the public site's /docs and in the Guide page, with pictures from the tour):
+"Use your PC as a helper" (the whole flow above), "Wake your PC from far away" (BIOS and network
+card, by brand), "Leave it running for a week" (away mode, Windows Update, power cuts), "Run a
+GPU job", and "Queue jobs from your phone". The tour gets a sample charter PC, so the screens can
+be tried on the public site before installing anything.
+
 ### Order of work (on the PC, after the `cluster` module)
 
 1. WSL2 set-up from the PC note: mirrored networking, systemd, `.wslconfig`, Tailscale.
@@ -615,7 +690,10 @@ everything below is built on it. If "t3" meant something else, this is the place
 4. The Windows watcher and `hangar-charter`: idle, return, cordon and evict, with tests.
 5. The queue (C1, C4) and the Queue page (C9), with a demo answer for the tour.
 6. Away mode, the boot task, Wake-on-LAN, `hangar charter check` (C5 to C7).
-7. A real week: away mode on, jobs queued from the iPhone, a forced Windows Update restart.
+7. Settings → Computers, the computer's page and the Add a computer setup (C12), with the
+   charter setup command served by Hangar, and the sample charter PC in the tour.
+8. The five guides, with pictures from the tour.
+9. A real week: away mode on, jobs queued from the iPhone, a forced Windows Update restart.
 
 ## What could not be tested here
 
