@@ -100,6 +100,26 @@ const isLoopback = (address: string) =>
 
 const entrypoint = (request: FastifyRequest) => request.headers[ENTRYPOINT_HEADER.toLowerCase()]
 
+/** Tailscale gives each device an address in 100.64.0.0/10 and fd7a:115c:a1e0::/48. */
+export function isTailscaleAddress(address: string): boolean {
+  const plain = address.replace(/^::ffff:/, '').toLowerCase()
+  const v4 = plain.match(/^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/)
+  if (v4) return Number(v4[1]) >= 64 && Number(v4[1]) <= 127
+  return plain.startsWith('fd7a:115c:a1e0:')
+}
+
+/**
+ * The request came over the owner's Tailscale network: HTTPS on the Tailscale name (the
+ * `private` entrypoint, which only `tailscale serve` reaches), or plain HTTP from a Tailscale
+ * address. Never through the public tunnel. Development has no Tailscale, so anything goes there.
+ */
+export function isTailscaleRequest(request: FastifyRequest, production: boolean): boolean {
+  if (!production) return true
+  const via = entrypoint(request)
+  if (via === 'private') return true
+  return via === 'web' && isTailscaleAddress(request.ip)
+}
+
 /**
  * True for traffic from the public entrypoint, which is always HTTPS at Cloudflare. Traefik sets
  * this header on every request to core and sees plain HTTP from the tunnel, so the usual

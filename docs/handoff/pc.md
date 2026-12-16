@@ -21,12 +21,17 @@ guided setup with one command to run on the PC, every setting editable on the co
 and step-by-step guides (plan C12). The manual steps below are how the first PC gets built and
 tested; each one becomes a step of that setup, so note anything that was hard to explain.
 
-## Where things stand (Dec 16)
+## Where things stand (Dec 16, evening)
 
 - Everything in the Mac note's "Where things stand" is merged and applies here too.
-- **Charter nodes: designed, nothing built.** The PC joins a k3s cluster, and Hangar's `cluster`
-  module, which sets that cluster up, is not built yet (Mac note, step 4). The queue and the Queue
-  page may land from the Mac first (Mac note, step 6).
+- **Charter nodes are built (D90):** the `cluster` module, the queue, the Computers page, the setup
+  script (`installer/charter/setup.sh`), the Windows watcher and `hangar-charter`.
+- **Terminal, Claude Code and coming back by itself are built (D91):** a terminal in the browser
+  (admin only, Tailscale only, each session in tmux), programs kept running such as `claude
+remote-control`, a health report on the Computers page, and `keeper.ps1`, which starts WSL with
+  Windows before anyone signs in.
+- **None of it has run on this PC yet.** Unit tests, a fake agent and CI cover the code. The list
+  under "First tasks" is what only this machine can check.
 
 ## Set up the PC for development
 
@@ -88,30 +93,28 @@ For the GPU (step 1 below): `nvidia-smi` inside Ubuntu should list the card.
 
 ## First tasks on this machine
 
-Start with what does not need the `cluster` module, so the PC is ready the day it lands:
+Everything below runs on the real PC. Write what you find in plan.md under "What could not be
+tested here", and fix what breaks.
 
-1. **GPU in WSL2.** The NVIDIA driver goes on Windows only; nothing NVIDIA is installed as a
-   driver inside Ubuntu (CUDA on WSL uses the Windows driver). Check `nvidia-smi` in Ubuntu. Then
-   install the NVIDIA Container Toolkit inside Ubuntu and run a CUDA container that prints
-   `nvidia-smi`. Write down the driver, CUDA and toolkit versions in plan.md.
-2. **The Windows watcher, as a small tested program.** It reads keyboard and mouse idle time
-   (`GetLastInputInfo`), the session's lock and unlock, and whether a full-screen app or game holds
-   the GPU, and reports "idle", "in use" or "signed in just now" to WSL2 (a local socket or a small
-   file under `\\wsl$`). WSL2 cannot see Windows input, so this part has to run on Windows. Keep
-   it tiny and readable: Ben has to trust what runs at startup.
-3. **Power and wake.** With Ben: BIOS set to power on after an outage and to keep Wake-on-LAN on,
-   the network card's "Wake on magic packet" on, Windows Fast Startup off, and the PC on Ethernet.
-   Then wake it from the home server (`wakeonlan <mac address>`) and write down what worked.
-4. **Boot without signing in.** A Task Scheduler task "at startup, whether the user is signed in
-   or not" that starts the Ubuntu distro, so systemd services come up after a Windows Update
-   restart. Test it with a real restart and nobody signing in: `ssh` from the home server into
-   WSL2 over Tailscale should answer.
-
-Then, once the `cluster` module is merged, follow "Order of work" in plan.md's Charter nodes
-section: the k3s agent joining as a tainted worker over Tailscale, the GPU in k3s (RuntimeClass
-`nvidia` and the NVIDIA device plugin; check the plugin version supports WSL2), `hangar-charter`
-with cordon and evict, away mode, Wake-on-LAN from the server, `hangar charter check`, and a real
-week away with jobs queued from the iPhone.
+1. **Set up from the dashboard.** Follow the Guide's Computers chapter exactly as a new user would:
+   WSL2, **Add a computer**, the setup command from Ben's own account with `sudo`, then
+   `install-watcher.ps1` and `keeper.ps1` as administrator. Note every step that was unclear.
+2. **GPU in WSL2.** The NVIDIA driver goes on Windows only. Check `nvidia-smi` in Ubuntu, then queue
+   a CUDA job with the graphics card on and check its log.
+3. **The terminal.** From the Mac and from the iPhone, over Tailscale: open a session, run
+   something long, close the tab, open it again and see it still running. Check the extra keys
+   on the iPhone, then that the page refuses to open on a public address (close code 4405).
+4. **Claude Code.** Sign in with `claude` and `/login`, run `claude remote-control` once by hand,
+   then **Keep Claude Code running**. Check the session shows in the Claude app on the phone, and
+   that it comes back after `tmux kill-session -t claude`.
+5. **Coming back by itself.** Restart Windows and do not sign in: within a few minutes the
+   computer should show as connected, with every part running under **Health**. Then pull the
+   power (with the BIOS set to power on after a power cut) and check again. Check that
+   `keeper.ps1`'s S4U task really starts WSL before sign-in on this Windows build; if it does not,
+   try `-LogonType Password` in the script and say so in the Guide.
+6. **A real week.** Away mode on, jobs queued from the iPhone, a Windows Update restart in the
+   middle.
+7. **Wake-on-LAN** is still not built (C7). Only needed if the PC is ever allowed to sleep.
 
 ## Keep the Guide current
 

@@ -11,6 +11,14 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 - **Run jobs on another computer while it is idle (D90).** Run `sudo hangar-cluster` once, turn on
   Computers, and add a PC. Queued jobs, with its graphics card if you like, run while nobody is
   using it and stop when someone sits down. Away mode keeps it working.
+- **A terminal on your PC, from anywhere (D91).** Open a shell on an added computer from the
+  browser on your Mac or phone, over Tailscale. Sessions keep running in tmux when you close the
+  page, and a row of extra keys helps on a phone.
+- **Keep Claude Code running on your PC (D91).** One button keeps `claude remote-control` running
+  there, so its sessions show up in the Claude app and run on the PC's hardware.
+- **Your PC comes back by itself (D91).** Everything Hangar needs on it restarts when it stops, and
+  `keeper.ps1` starts Linux with Windows before anyone signs in. Each computer shows its health:
+  when it last started and whether each part is running.
 
 ### Changed
 

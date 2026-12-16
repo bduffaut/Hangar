@@ -15,6 +15,9 @@ from datetime import datetime, timezone
 WINDOWS = "/mnt/c/ProgramData/hangar-charter"
 ACTIVITY = os.path.join(WINDOWS, "activity.json")
 KEEP_AWAKE = os.path.join(WINDOWS, "keep-awake")
+# keeper.ps1 writes this when Windows starts, from the task that keeps WSL running.
+BOOT = os.path.join(WINDOWS, "boot.json")
+SERVICES = ("tailscaled", "k3s-agent", "hangar-charter", "hangar-terminal")
 FRESH_SECONDS = 10
 
 
@@ -109,6 +112,48 @@ def keep_awake(on):
         pass
 
 
+def iso(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def service(name):
+    shown = run("systemctl", "show", "-p", "ActiveState", "-p", "NRestarts", name) or ""
+    values = dict(line.split("=", 1) for line in shown.splitlines() if "=" in line)
+    restarts = values.get("NRestarts", "0")
+    return {
+        "name": name,
+        "running": values.get("ActiveState") == "active",
+        "restarts": int(restarts) if restarts.isdigit() else 0,
+    }
+
+
+def health(now=None, wsl=None, boot=BOOT, uptime="/proc/uptime"):
+    """When this computer last started and whether each part Hangar needs is running."""
+    now = time.time() if now is None else now
+    wsl = is_wsl() if wsl is None else wsl
+    linux = None
+    try:
+        with open(uptime) as f:
+            linux = iso(now - float(f.read().split()[0]))
+    except (OSError, ValueError, IndexError):
+        pass
+    windows, keeper = None, None
+    if wsl:
+        try:
+            seen = read(boot, attempts=1)
+        except (OSError, ValueError):
+            seen = {}
+        seen = seen if isinstance(seen, dict) else {}
+        windows = seen.get("windowsStartedAt") if isinstance(seen.get("windowsStartedAt"), str) else None
+        keeper = bool(seen.get("keeper"))
+    return {
+        "windowsStartedAt": windows,
+        "linuxStartedAt": linux,
+        "startsWithWindows": keeper,
+        "services": [service(name) for name in SERVICES],
+    }
+
+
 def send(url, key, report):
     request = urllib.request.Request(
         url + "/api/m/cluster/agent/report",
@@ -124,6 +169,7 @@ def main():
     key = os.environ["HANGAR_KEY"]
     machine = hardware()
     sent_at, last, reached_at = 0.0, None, time.monotonic()
+    checked_at, state = 0.0, None
     while True:
         seen = activity()
         joined = run("systemctl", "is-active", "k3s-agent") is not None
@@ -132,8 +178,10 @@ def main():
         if changed or time.monotonic() - sent_at >= 5:
             sent_at = time.monotonic()
             last = (present(seen), seen["signedIn"], seen["fullScreen"], joined)
+            if time.monotonic() - checked_at >= 30:
+                checked_at, state = time.monotonic(), health()
             try:
-                reply = send(url, key, {**seen, **machine, "joined": joined})
+                reply = send(url, key, {**seen, **machine, "joined": joined, "health": state})
                 reached_at = time.monotonic()
                 keep_awake(reply["keepAwake"])
             except (OSError, ValueError, KeyError) as error:

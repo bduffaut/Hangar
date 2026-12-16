@@ -23,6 +23,7 @@ import {
   BACKUP_RUN_KINDS,
   BACKUP_RUN_STATUSES,
   type AgentReport,
+  type KeptSession,
   type QueueStatus,
 } from '@hangar/shared'
 import { sql } from 'drizzle-orm'
@@ -709,6 +710,10 @@ export const clusterComputers = pgTable('cluster_computers', {
   awaySetAt: timestamp({ withTimezone: true }),
   paused: boolean().notNull().default(false),
   idleMinutes: integer().notNull().default(10),
+  /** Hangar's terminal may open sessions on it (D91). */
+  terminal: boolean().notNull().default(true),
+  /** Programs kept running in terminal sessions there, such as Claude Code (D91). */
+  kept: jsonb().$type<KeptSession[]>().notNull().default([]),
   createdAt: createdAt(),
 })
 
