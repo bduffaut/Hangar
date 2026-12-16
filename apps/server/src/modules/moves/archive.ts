@@ -245,6 +245,21 @@ export async function verifyArchive(
   passphrase: string,
   manifestMax: number,
 ): Promise<{ manifest: Buffer; entries: { name: string; bytes: number }[] }> {
+  try {
+    return await readThrough(file, passphrase, manifestMax)
+  } catch (error) {
+    // Noise from a wrong passphrase can by chance look like an entry with another name. Reading to
+    // the tag tells the two apart: it throws about the passphrase, or this really is damage.
+    if (error instanceof ArchiveError) for await (const _ of plaintext(file, passphrase));
+    throw error
+  }
+}
+
+async function readThrough(
+  file: string,
+  passphrase: string,
+  manifestMax: number,
+): Promise<{ manifest: Buffer; entries: { name: string; bytes: number }[] }> {
   let manifest: Buffer | null = null
   const entries: { name: string; bytes: number }[] = []
   for await (const entry of readArchive(file, passphrase)) {
