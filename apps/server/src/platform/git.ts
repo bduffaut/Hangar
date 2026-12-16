@@ -28,7 +28,11 @@ function isGithubHttpsUrl(repoUrl: string): boolean {
  * appears in a URL, on a command line, in .git/config, or in logs.
  */
 export function gitEnv(repoUrl: string, token: string | null): Record<string, string> {
-  const env: Record<string, string> = { GIT_TERMINAL_PROMPT: '0' }
+  const env: Record<string, string> = {
+    GIT_TERMINAL_PROMPT: '0',
+    // Also what a redirect may lead to. Local repositories are for development and tests.
+    GIT_ALLOW_PROTOCOL: process.env.NODE_ENV === 'production' ? 'https' : 'https:file',
+  }
   if (token && isGithubHttpsUrl(repoUrl)) {
     const basic = Buffer.from(`x-access-token:${token}`).toString('base64')
     env.GIT_CONFIG_COUNT = '1'

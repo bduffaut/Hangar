@@ -3,11 +3,12 @@
 // the page on the chart to its right. Each navigation is one moment: the page fades in while a
 // magenta course line draws across the top of it (the chart itself pans in ChartBackdrop).
 import { alertsCopy, navCopy, paletteCopy } from '@hangar/shared'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../brand/BrandMark.vue'
 import { IS_SITE } from '../demo/mode.ts'
 import { useAlerts } from '../composables/useAlerts.ts'
+import { useCurrentInView } from '../composables/useCurrentInView.ts'
 import { useLiveStore } from '../stores/live.ts'
 import { MODULE_ROUTES, useModulesStore } from '../stores/modules.ts'
 import { useProjectsStore } from '../stores/projects.ts'
@@ -34,6 +35,10 @@ const route = useRoute()
 const inProjects = computed(() => ['project', 'deployment'].includes(String(route.name)))
 const inPublish = computed(() => route.name === 'new-project')
 const theme = useTheme()
+const mainNav = ref<HTMLElement | null>(null)
+const showCurrent = useCurrentInView(mainNav)
+// Module pages join the menu once they are known.
+watch(() => modules.loaded, showCurrent)
 
 // Alerts (D66): a bell with the count of new ones, opening the list.
 const alertsState = useAlerts()
@@ -174,7 +179,7 @@ async function signOut() {
         <BrandMark :size="28" />
       </RouterLink>
 
-      <nav class="hg-rail-nav" aria-label="Main">
+      <nav ref="mainNav" class="hg-rail-nav" aria-label="Main">
         <RouterLink
           v-for="item in nav"
           :key="item.to"

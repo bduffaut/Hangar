@@ -35,6 +35,20 @@ confirm() {
   [ "$answer" = y ] || [ "$answer" = Y ]
 }
 
+# The same for deleting data, which an unattended run must ask for by name: HANGAR_DELETE_DATA=1.
+confirm_delete() {
+  if [ "${HANGAR_ASSUME_YES:-0}" = 1 ]; then
+    [ "${HANGAR_DELETE_DATA:-0}" = 1 ]
+    return
+  fi
+  confirm "$1"
+}
+
+# Keeps the newest `$2` files matching `$HANGAR_DIR/backups/$1-*.sql.gz`.
+prune_backups() {
+  ls -1t "$HANGAR_DIR/backups/$1"-*.sql.gz 2>/dev/null | tail -n +"$(($2 + 1))" | xargs -r rm -f
+}
+
 compose() {
   local files=(-f "$HANGAR_DIR/docker-compose.yml")
   # Public HTTPS on port 443 (D80), when the install asked for it.

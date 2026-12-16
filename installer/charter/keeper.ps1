@@ -1,10 +1,8 @@
-#Requires -RunAsAdministrator
 # Keeps this PC ready for Hangar while you are away (D91): Linux (WSL) starts when Windows starts,
-# before anyone signs in, and comes back after an update, a restart or a power cut. Run it yourself,
-# from PowerShell opened as administrator:
-#   powershell -ExecutionPolicy Bypass -File C:\ProgramData\hangar-charter\keeper.ps1
-# Take it out again with:
-#   powershell -ExecutionPolicy Bypass -File C:\ProgramData\hangar-charter\keeper.ps1 -Remove
+# before anyone signs in, and comes back after an update, a restart or a power cut. Hangar shows the
+# command for it; run it in PowerShell opened as administrator:
+#   & ([scriptblock]::Create((irm <hangar>/api/m/cluster/files/keeper.ps1)))
+# Take it out again by adding -Remove.
 #
 # It adds one scheduled task, runs as you without a stored password, and stops this PC from sleeping
 # while it is plugged in. It also writes boot.json, so Hangar can show when Windows last started.
@@ -13,14 +11,19 @@ param([switch]$Remove, [string]$Distro, [switch]$KeepSleep)
 $ErrorActionPreference = 'Stop'
 $task = 'Hangar keeps Linux running'
 $folder = "$env:ProgramData\hangar-charter"
+$programs = "$env:ProgramFiles\Hangar"
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+$rights = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $rights.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Open PowerShell as administrator, then run this again.'
+}
 
 if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask -TaskName $task
     Unregister-ScheduledTask -TaskName $task -Confirm:$false
 }
 if ($Remove) {
-    Remove-Item "$folder\boot.json", "$folder\boot.ps1" -Force -ErrorAction SilentlyContinue
+    Remove-Item "$folder\boot.json", "$programs\boot.ps1" -Force -ErrorAction SilentlyContinue
     Write-Host 'Removed. Linux now starts only when you open it, and sleep settings are as you left them.'
     return
 }
@@ -32,12 +35,12 @@ if (-not $Distro) {
 }
 if (-not $Distro) { throw 'No Linux (WSL) distribution was found. Install one first, then run this again.' }
 
-New-Item -ItemType Directory -Force $folder | Out-Null
+New-Item -ItemType Directory -Force $folder, $programs | Out-Null
 # Written at every start, so Hangar can tell a restart from a computer that went quiet.
 @'
 $started = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 @{ windowsStartedAt = $started; keeper = $true } | ConvertTo-Json | Set-Content -Encoding utf8 "$env:ProgramData\hangar-charter\boot.json"
-'@ | Set-Content -Encoding utf8 "$folder\boot.ps1"
+'@ | Set-Content -Encoding utf8 "$programs\boot.ps1"
 # The task writes boot.json itself, as you. A copy made here would belong to administrators, and
 # the task, which runs without those rights, could never update it.
 Remove-Item "$folder\boot.json" -Force -ErrorAction SilentlyContinue
@@ -53,7 +56,7 @@ $register = @{
     # S4U: runs whether or not you are signed in, with no password stored.
     Principal   = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited
     Action      = @(
-        (New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" -Argument "$hidden -File `"$folder\boot.ps1`""),
+        (New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" -Argument "$hidden -File `"$programs\boot.ps1`""),
         # A process that never ends keeps WSL from shutting itself down when idle.
         (New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\wsl.exe" -Argument "-d `"$Distro`" --exec sleep infinity")
     )

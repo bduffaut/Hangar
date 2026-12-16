@@ -60,6 +60,11 @@ onBeforeUnmount(stop)
 
 const reload = () => window.location.reload()
 
+/** An install form starts fresh for each app; every other page handles its own changes. */
+const pageInstance = computed(() =>
+  route.name === 'app-install' ? `install-${String(route.params.id)}` : undefined,
+)
+
 // The living chart: the person's apps are its waypoints; a deploy under way flies in magenta.
 const chartApps = computed(() =>
   receiving.value
@@ -91,7 +96,9 @@ const chartFocus = computed(() => {
     <BaseButton variant="primary" icon="restart" label="Try again" @click="reload" />
   </main>
   <AppShell v-else-if="route.meta.shell && session.signedIn">
-    <RouterView />
+    <RouterView v-slot="{ Component }">
+      <component :is="Component" :key="pageInstance" />
+    </RouterView>
   </AppShell>
   <RouterView v-else />
   <BaseToaster />

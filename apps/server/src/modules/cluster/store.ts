@@ -47,6 +47,10 @@ export const activeJobs = (db: Db) =>
 export const recentJobs = (db: Db) =>
   db.select().from(clusterJobs).orderBy(desc(clusterJobs.createdAt)).limit(QUEUE_JOBS_LISTED)
 
+export async function jobIds(db: Db): Promise<string[]> {
+  return (await db.select({ id: clusterJobs.id }).from(clusterJobs)).map((j) => j.id)
+}
+
 export async function getJob(db: Db, id: string): Promise<Job | null> {
   const [row] = await db.select().from(clusterJobs).where(eq(clusterJobs.id, id))
   return row ?? null

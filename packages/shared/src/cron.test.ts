@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { cronMatches, describeCron, isValidTimeZone, nextCronRun, parseCron } from './cron.ts'
+import {
+  cronDue,
+  cronMatches,
+  describeCron,
+  isValidTimeZone,
+  nextCronRun,
+  parseCron,
+} from './cron.ts'
 
 describe('cron', () => {
   it('reads common schedules and refuses broken ones', () => {
@@ -56,5 +63,26 @@ describe('cron', () => {
   it('knows real time zones', () => {
     expect(isValidTimeZone('Europe/Paris')).toBe(true)
     expect(isValidTimeZone('Mars/Olympus')).toBe(false)
+  })
+})
+
+describe('when the clocks change', () => {
+  const zone = 'America/New_York'
+  const runs = (schedule: string, from: string, hours: number) => {
+    const cron = parseCron(schedule)!
+    const start = new Date(from).getTime()
+    return Array.from({ length: hours * 60 }, (_, i) => new Date(start + i * 60_000))
+      .filter((at) => cronDue(cron, at, zone))
+      .map((at) => at.toISOString())
+  }
+
+  it('runs a nightly job once when an hour repeats', () => {
+    expect(runs('30 1 * * *', '2026-11-01T04:00:00Z', 6)).toEqual(['2026-11-01T05:30:00.000Z'])
+    expect(runs('0 * * * *', '2026-11-01T04:00:00Z', 4)).toHaveLength(4)
+  })
+
+  it('runs a job whose time is skipped right after the gap', () => {
+    expect(runs('30 2 * * *', '2026-03-08T05:00:00Z', 5)).toEqual(['2026-03-08T07:00:00.000Z'])
+    expect(runs('30 2 * * *', '2026-03-09T05:00:00Z', 5)).toEqual(['2026-03-09T06:30:00.000Z'])
   })
 })

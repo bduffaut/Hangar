@@ -70,6 +70,7 @@ import { cancelAllActive } from '../deployments/service.ts'
 import { deploymentView } from '../deployments/views.ts'
 import { getSettings } from '../settings/repo.ts'
 import { getGithubToken } from '../settings/secrets.ts'
+import { addressesOf, isPrivateAddress } from '../../platform/addresses.ts'
 import { adoptTracker, forgetTracker, notTrackedReason } from '../visitors/service.ts'
 import { forgetSecrets, keepSecrets, keptSecretsFor } from '../env-vars/kept.ts'
 import { getEnv, setEnv } from '../env-vars/service.ts'
@@ -302,6 +303,12 @@ export async function createProject(
       "Enter the repository's HTTPS address, like https://github.com/you/app.",
       'Hangar clones over HTTPS. For a private repository, connect your GitHub token under Account.',
     )
+  }
+  // A public-looking name can still lead home, so for members it is looked up as well.
+  if (owner.role !== 'admin' && repoUrl.startsWith('https://')) {
+    if ((await addressesOf(new URL(repoUrl).hostname)).some(isPrivateAddress)) {
+      throw new ProjectError('Only an admin can deploy from a server on the local network.')
+    }
   }
   const settings = cleanSettings(input)
   const current = await getSettings(ctx.db)

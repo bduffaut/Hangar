@@ -38,10 +38,14 @@ if ! grep -qs '^agent-token:' "$CONFIG"; then
 fi
 
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q '^Status: active'; then
-  ufw allow from 10.42.0.0/16 to any comment 'k3s pods' >/dev/null
-  ufw allow from 10.43.0.0/16 to any comment 'k3s services' >/dev/null
+  # By interface, not by address: anyone could claim an address.
+  ufw allow in on cni0 comment 'k3s pods here' >/dev/null
+  ufw allow in on flannel.1 comment 'k3s pods on other computers' >/dev/null
+  ufw delete allow from 10.42.0.0/16 to any >/dev/null 2>&1 || true
+  ufw delete allow from 10.43.0.0/16 to any >/dev/null 2>&1 || true
   ufw route allow from 10.42.0.0/16 comment 'k3s pods out' >/dev/null
   # Hangar's own container reaches the cluster's API from a Docker network.
+  # It still needs Hangar's key.
   ufw allow from 172.16.0.0/12 to any port 6443 proto tcp comment 'Hangar to k3s' >/dev/null
 fi
 
@@ -104,6 +108,39 @@ spec:
         - ipBlock:
             cidr: 0.0.0.0/0
             except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+---
+# What Hangar never asks for, the cluster never gives, whoever holds Hangar's key.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: { name: hangar-jobs-confined }
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - { apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+  validations:
+    - expression: >-
+        !(has(object.spec.hostNetwork) && object.spec.hostNetwork) &&
+        !(has(object.spec.hostPID) && object.spec.hostPID) &&
+        !(has(object.spec.hostIPC) && object.spec.hostIPC)
+      message: A job may not use the computer's own network or processes.
+    - expression: >-
+        !has(object.spec.initContainers) && object.spec.containers.all(c,
+        !(has(c.securityContext) && has(c.securityContext.privileged) && c.securityContext.privileged))
+      message: A job may not be privileged.
+    - expression: >-
+        !has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath) ||
+        (v.hostPath.path.startsWith('/var/lib/hangar-jobs/') && !v.hostPath.path.contains('..')))
+      message: A job may only use its own folder.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: { name: hangar-jobs-confined }
+spec:
+  policyName: hangar-jobs-confined
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: hangar-jobs } }
 YAML
 
 for _ in $(seq 1 20); do
@@ -115,9 +152,12 @@ done
 
 install -d -m 0700 "$HANGAR_DIR/config/cluster"
 umask 077
-python3 - "$HANGAR_DIR/config/cluster/connection.json" "https://$IP:6443" "$TOKEN" "$K3S_VERSION" <<'PY'
-import json, sys
-path, server, token, version = sys.argv[1:]
+# The version that runs, not the one this script would install: others must not be newer than it.
+RUNNING="$(k3s --version | awk 'NR==1 {print $3}')"
+HANGAR_TOKEN="$TOKEN" python3 - "$HANGAR_DIR/config/cluster/connection.json" "https://$IP:6443" "${RUNNING:-$K3S_VERSION}" <<'PY'
+import json, os, sys
+path, server, version = sys.argv[1:]
+token = os.environ['HANGAR_TOKEN']
 with open('/var/lib/rancher/k3s/server/tls/server-ca.crt') as ca, \
      open('/var/lib/rancher/k3s/server/agent-token') as join, \
      open('/var/lib/rancher/k3s/server/token') as own:

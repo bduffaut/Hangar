@@ -213,6 +213,7 @@ if [ "$proxy_config_changed" = 1 ]; then
 fi
 wait_for_core || fail "Hangar did not become healthy within 3 minutes." "See what went wrong: docker logs hangar-core"
 ok "All systems running"
+prune_backups pre-install 5
 
 install -m 0755 "$SCRIPT_DIR/update.sh" /usr/local/bin/hangar-update
 install -m 0755 "$SCRIPT_DIR/uninstall.sh" /usr/local/bin/hangar-uninstall

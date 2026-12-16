@@ -1,6 +1,7 @@
 import { ENV_KEY_PATTERN } from '@hangar/shared'
 import { createHash } from 'node:crypto'
 import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { totalmem } from 'node:os'
 import path from 'node:path'
 import { CommandError, type LineHandler, run, runChecked } from './process.ts'
 import { findEscapingSymlink } from './symlinks.ts'
@@ -39,6 +40,7 @@ export type BuildMethod = 'dockerfile' | 'railpack'
 
 // `railpack prepare` exits with 75 for transient problems (e.g. a download failed) worth one retry.
 const RAILPACK_RETRYABLE_EXIT = 75
+const GB = 1024 ** 3
 
 // Pinned by digest; upgrade deliberately.
 const BUILDKIT_IMAGE =
@@ -166,19 +168,26 @@ export function createBuilder(options: { railpackFrontend: string | null }) {
     /** Creates the builder if needed. Its record lives in core, so an update may have lost it. */
     async ensureBuilder(name: string, network: string): Promise<void> {
       const known = await run('docker', ['buildx', 'inspect', name])
-      if (known.code === 0) return
-      await runChecked('docker', [
-        'buildx',
-        'create',
-        '--name',
-        name,
-        '--driver',
-        'docker-container',
-        '--driver-opt',
-        `network=${network}`,
-        '--driver-opt',
-        `image=${BUILDKIT_IMAGE}`,
-      ])
+      if (known.code !== 0)
+        await runChecked('docker', [
+          'buildx',
+          'create',
+          '--name',
+          name,
+          '--driver',
+          'docker-container',
+          '--driver-opt',
+          `network=${network}`,
+          '--driver-opt',
+          `image=${BUILDKIT_IMAGE}`,
+        ])
+      // Half the memory, and less say over the CPU than running apps, so a runaway build fails
+      // instead of taking the computer with it. Set on the container, which may be older than
+      // this; `--bootstrap` starts it if needed.
+      const memory = String(Math.max(2 * GB, Math.floor(totalmem() / 2)))
+      await run('docker', ['buildx', 'inspect', '--bootstrap', name])
+      const limits = ['--memory', memory, '--memory-swap', memory, '--cpu-shares', '512']
+      await run('docker', ['update', ...limits, `buildx_buildkit_${name}0`])
     },
 
     /** Removes an account's builder with its cache. A missing builder is fine. */
@@ -194,6 +203,8 @@ export function createBuilder(options: { railpackFrontend: string | null }) {
       name: string,
       options: { unusedForHours: number; maxBytes: number },
     ): Promise<void> {
+      // After an update core does not know its builders until the next build; nothing to trim yet.
+      if ((await run('docker', ['buildx', 'inspect', name])).code !== 0) return
       const prune = ['buildx', 'prune', '--builder', name, '--force']
       await runChecked('docker', [...prune, '--filter', `until=${options.unusedForHours}h`])
       await runChecked('docker', [...prune, '--max-used-space', String(options.maxBytes)])

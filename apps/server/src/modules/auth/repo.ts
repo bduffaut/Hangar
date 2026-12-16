@@ -1,6 +1,6 @@
 import { and, eq, gt, lt, sql } from 'drizzle-orm'
 import type { Db } from '../../db/client.ts'
-import { sessions, settings, users } from '../../db/schema.ts'
+import { accessLinks, sessions, settings, users } from '../../db/schema.ts'
 
 export type User = typeof users.$inferSelect
 
@@ -54,6 +54,10 @@ export async function updatePassword(db: Db, userId: string, passwordHash: strin
 export async function replacePassword(tx: Db, userId: string, passwordHash: string) {
   await tx.update(users).set({ passwordHash }).where(eq(users.id, userId))
   await tx.delete(sessions).where(eq(sessions.userId, userId))
+  // A reset link handed out earlier would undo this change.
+  await tx
+    .delete(accessLinks)
+    .where(and(eq(accessLinks.userId, userId), eq(accessLinks.kind, 'reset')))
 }
 
 /** Stores a stronger hash of the same password, without touching any session. */

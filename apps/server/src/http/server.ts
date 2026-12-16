@@ -19,7 +19,12 @@ import {
   resolveSession,
 } from '../modules/auth/service.ts'
 import { isPendingCheck } from '../modules/settings/reachability.ts'
-import { ADDRESS_CHECK_PATH, ENTRYPOINT_HEADER } from '../platform/proxy.ts'
+import {
+  ADDRESS_CHECK_PATH,
+  ENTRYPOINT_HEADER,
+  FLOW_COOKIE,
+  SESSION_COOKIE,
+} from '../platform/proxy.ts'
 import {
   type AccessPolicyCache,
   classifyRequest,
@@ -29,7 +34,7 @@ import {
 import { describeFault } from './faults.ts'
 import { type EventStream, openEventStream } from './sse.ts'
 
-export const SESSION_COOKIE = 'hangar_session'
+export { SESSION_COOKIE }
 // Over HTTPS the browser only accepts a __Host- cookie from this exact host, so an app on a sibling
 // name (blog.example.com) cannot plant a session cookie for hangar.example.com.
 const SECURE_SESSION_COOKIE = `__Host-${SESSION_COOKIE}`
@@ -131,7 +136,8 @@ export function isTailscaleRequest(
  * this header on every request to core and sees plain HTTP from the tunnel, so the usual
  * X-Forwarded-Proto says http here.
  */
-const isPublicRequest = (request: FastifyRequest) => entrypoint(request) === 'public'
+const isPublicRequest = (request: FastifyRequest) =>
+  entrypoint(request) === 'public' || entrypoint(request) === 'websecure'
 
 /**
  * The browser used HTTPS: Cloudflare for public traffic, or `tailscale serve` for the private
@@ -147,7 +153,8 @@ export const isSecureRequest = (request: FastifyRequest) =>
  */
 export function clientAddress(request: FastifyRequest): string {
   const forwarded = request.headers['cf-connecting-ip']
-  return isPublicRequest(request) && typeof forwarded === 'string' ? forwarded : request.ip
+  // Only the tunnel's entrypoint: straight to port 443, anyone can send this header.
+  return entrypoint(request) === 'public' && typeof forwarded === 'string' ? forwarded : request.ip
 }
 
 export function createHttpServer(ctx: Ctx): Http {
@@ -160,6 +167,11 @@ export function createHttpServer(ctx: Ctx): Http {
     bodyLimit: 1024 * 1024,
     // Live streams (SSE) never end on their own; close them on shutdown instead of waiting.
     forceCloseConnections: true,
+    // Refused before any route or error handler is found, such as a malformed address.
+    frameworkErrors: (_error, _request, reply) => {
+      const answer = { error: { code: 'bad_request', message: 'That address is not valid.' } }
+      void (reply as FastifyReply).code(400).send(answer)
+    },
   })
   const access = createAccessPolicy(ctx)
 
@@ -326,7 +338,6 @@ export function clearSessionCookie(request: FastifyRequest, reply: FastifyReply)
 }
 
 // Ties a sign-in with GitHub to the browser that started it (the OAuth state).
-const FLOW_COOKIE = 'hangar_github_flow'
 const flowCookieName = (request: FastifyRequest) =>
   isSecureRequest(request) ? `__Host-${FLOW_COOKIE}` : FLOW_COOKIE
 
@@ -492,6 +503,8 @@ export function eventStream<P extends z.ZodType, T>(
   params: P,
   prepare: (params: z.output<P>, request: FastifyRequest) => Promise<T>,
   run: (stream: EventStream, prepared: T, request: FastifyRequest) => Promise<void>,
+  /** Whether the person may still see this, asked with each session check; a throw means no. */
+  stillAllowed?: (prepared: T, userId: string) => Promise<unknown>,
 ) {
   app.get(path, async (request, reply) => {
     const session = await authenticate(ctx, request, reply)
@@ -507,10 +520,14 @@ export function eventStream<P extends z.ZodType, T>(
     // account, or a changed role must also end it.
     const recheck = setInterval(() => {
       isSessionCurrent(ctx, session)
-        .then((current) => {
-          if (!current) stream.close()
+        .then(async (current) => {
+          if (!current) return stream.close()
+          await stillAllowed?.(prepared, userId)
         })
-        .catch(() => {})
+        .catch((error: unknown) => {
+          // "Not found" is the answer when an app is no longer shared; a hiccup is not.
+          if (error instanceof UserError) stream.close()
+        })
     }, STREAM_RECHECK_MS)
     stream.onClose(() => {
       clearInterval(recheck)

@@ -21,7 +21,7 @@ services:
     networks: [hangar]
 
   hangar-proxy:
-    image: traefik:v3.5
+    image: traefik:v3.7.18
     container_name: hangar-proxy
     command: ['--configFile=/etc/traefik/traefik.yml']
     volumes:

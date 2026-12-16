@@ -88,7 +88,7 @@ fi
 
 free_kb=$(df -Pk / | awk 'NR==2 {print $4}')
 if [ "$free_kb" -lt 2000000 ]; then
-  bad "Less than 2 GB of disk is free." "Old images go when you delete projects; also try: sudo docker system prune"
+  bad "Less than 2 GB of disk is free." "Settings → Storage in Hangar shows what uses it. For old Hangar versions: sudo docker image rm \$(sudo docker images -q hangar-core) (the one in use stays)."
 else
   ok "Free disk $((free_kb / 1024 / 1024)) GB"
 fi

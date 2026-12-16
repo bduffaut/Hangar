@@ -22,10 +22,10 @@ main() {
   fi
   command -v curl >/dev/null || { apt-get update -qq && apt-get install -y -qq curl; }
 
-  local work
-  work=$(mktemp -d)
-  trap 'rm -rf "$work"' EXIT
-  cd "$work"
+  # Not local: the trap runs after this function is over.
+  WORK=$(mktemp -d)
+  trap 'cd / && rm -rf "$WORK"' EXIT
+  cd "$WORK"
   echo "Downloading Hangar ${version} from GitHub..."
   curl -fsSL -o hangar-installer.tar.gz "${release}/hangar-installer.tar.gz"
   curl -fsSL -o hangar-installer.tar.gz.sha256 "${release}/hangar-installer.tar.gz.sha256"

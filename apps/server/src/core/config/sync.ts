@@ -299,6 +299,14 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
       exportTimer.unref()
     },
 
+    /** On shutdown: a change made a moment ago is written before Hangar stops. */
+    async flush(): Promise<void> {
+      if (!exportTimer) return
+      clearTimeout(exportTimer)
+      exportTimer = null
+      await this.exportNow()
+    },
+
     /**
      * Writes the file from what runs. An edit to the file not applied yet goes first, so it is
      * not written over; a file that does not validate is left alone for its author to fix.

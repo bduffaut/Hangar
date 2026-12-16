@@ -273,7 +273,8 @@ def kept_command(entry):
     """The kept program, run by a login shell so it finds what ~/.profile adds to PATH."""
     shell = user_env()["SHELL"]
     note = f"[Hangar] {entry['name']} stopped. Hangar starts it again shortly."
-    script = f"{entry['command']}; echo; echo {shlex.quote(note)}; sleep 15"
+    # On a line of its own, so a command may end in & or a comment.
+    script = f"{entry['command']}\necho; echo {shlex.quote(note)}; sleep 15"
     return f"{shlex.quote(shell)} -lc {shlex.quote(script)}"
 
 
@@ -359,6 +360,8 @@ class Agent:
             message = json.loads(payload)
         except ValueError:
             return
+        if not isinstance(message, dict):
+            return
         kind = message.get("type")
         number = message.get("channel")
         channel = self.channels.get(number)
@@ -373,12 +376,12 @@ class Agent:
                 return
             try:
                 self.channels[number] = Channel(number, session, int(message["cols"]), int(message["rows"]))
-            except (OSError, KeyError, ValueError) as error:
+            except (OSError, KeyError, ValueError, TypeError, struct.error) as error:
                 self.link.send_json({"type": "closed", "channel": number, "reason": f"Could not start: {error}"[:100]})
         elif kind == "resize" and channel:
             try:
                 set_size(channel.fd, int(message["cols"]), int(message["rows"]))
-            except (OSError, KeyError, ValueError):
+            except (OSError, KeyError, ValueError, TypeError, struct.error):
                 pass
         elif kind == "close" and channel:
             del self.channels[number]

@@ -42,6 +42,22 @@ export async function failStaleRuns(db: Db, except?: string): Promise<BackupRun[
     .returning()
 }
 
+/** Whether an app's files are being put back right now. */
+export async function isRestoring(db: Db, projectId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: backupRuns.id })
+    .from(backupRuns)
+    .where(
+      and(
+        eq(backupRuns.projectId, projectId),
+        eq(backupRuns.kind, 'restore'),
+        eq(backupRuns.status, 'running'),
+      ),
+    )
+    .limit(1)
+  return rows.length > 0
+}
+
 export async function listRuns(db: Db) {
   return db
     .select({ run: backupRuns, projectName: projects.name })

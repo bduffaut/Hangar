@@ -1,6 +1,6 @@
-import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import type { AlertChannel } from '@hangar/shared'
+import { addressesOf, isInsideHangar } from '../../platform/addresses.ts'
 import { sendMail, type SmtpConfig } from '../../platform/smtp.ts'
 
 // Sending one message to one channel (D66). Each channel kind wants its own shape; all of them get
@@ -112,16 +112,6 @@ export async function sendToChannel(
   }
 }
 
-const INTERNAL = [
-  /^127\./,
-  /^0\./,
-  /^169\.254\./,
-  /^::1$/,
-  /^::$/,
-  /^fe[89ab][0-9a-f]:/i,
-  /^::ffff:(127|0|169\.254)\./i,
-]
-
 /**
  * Anyone with an account can add a channel, and core sits on the network beside Hangar's own
  * database and proxy. So a channel may point at the internet or at a computer on the home network,
@@ -140,10 +130,8 @@ export async function internalAddress(url: string): Promise<string | null> {
   if (!isIP(host) && (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost'))) {
     return refused
   }
-  const addresses = isIP(host)
-    ? [host]
-    : await lookup(host, { all: true })
-        .then((found) => found.map((f) => f.address))
-        .catch(() => [])
-  return addresses.some((a) => INTERNAL.some((pattern) => pattern.test(a))) ? refused : null
+  // On a developer's computer core shares the home network's own interfaces, so only there the
+  // check for containers is left out.
+  const containers = process.env.NODE_ENV === 'production'
+  return (await addressesOf(host)).some((a) => isInsideHangar(a, containers)) ? refused : null
 }

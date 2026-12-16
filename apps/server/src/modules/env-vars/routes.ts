@@ -2,6 +2,7 @@ import { contract } from '@hangar/shared'
 import { notFound } from '../../errors.ts'
 import { type Http, route } from '../../http/server.ts'
 import { usableProject } from '../projects/service.ts'
+import { followPasswordChange, UMAMI_PASSWORD_ENV } from '../visitors/service.ts'
 import { getEnv, setEnv } from './service.ts'
 
 export function envVarRoutes(http: Http) {
@@ -23,7 +24,9 @@ export function envVarRoutes(http: Http) {
 
   route(http, contract.replaceEnv, async ({ auth, params, body }) => {
     const project = await usableProject(ctx, auth.user.id, params.id)
+    const before = (await getEnv(ctx, project.id))[UMAMI_PASSWORD_ENV]
     await setEnv(ctx, project.id, body.vars)
+    await followPasswordChange(ctx, project, before, body.vars[UMAMI_PASSWORD_ENV])
     return { keys: Object.keys(body.vars).sort() }
   })
 }

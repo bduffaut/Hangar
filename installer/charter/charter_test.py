@@ -65,5 +65,17 @@ class Health(unittest.TestCase):
         self.assertIsNone(seen["startsWithWindows"])
 
 
+class CleanJobs(unittest.TestCase):
+    def test_deletes_only_folders_of_jobs_that_are_gone(self):
+        kept, gone = "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"
+        with tempfile.TemporaryDirectory() as root:
+            for name in (kept, gone, "something-else"):
+                os.makedirs(os.path.join(root, name, "sub"))
+            charter.clean_jobs(None, root)
+            self.assertEqual(len(os.listdir(root)), 3)
+            charter.clean_jobs([kept], root)
+            self.assertEqual(sorted(os.listdir(root)), [kept, "something-else"])
+
+
 if __name__ == "__main__":
     unittest.main()

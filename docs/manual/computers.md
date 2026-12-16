@@ -17,7 +17,8 @@ itself. Only admins can use this.
    graphics card, the NVIDIA driver in Windows.
 2. Open **Computers**, type a name under **Add a computer**, and press **Add**.
 3. Run the command it shows inside Ubuntu. Open the Tailscale link if it asks.
-4. On Windows, run the two PowerShell commands the setup prints, as administrator. The first
+4. On Windows, paste the two lines the setup prints into PowerShell opened as administrator. They
+   fetch their scripts straight from your Hangar. The first
    starts a small watcher that says whether the mouse and keyboard are in use; until it runs the
    computer gets no jobs. The second starts Linux with Windows, so the computer comes back by itself
    after a restart.
@@ -28,7 +29,8 @@ account.
 ## How to queue a job
 
 1. Under **Queue a job**, give it a **Name** and an **Image**, like `python:3.13`.
-2. Optionally give a **Command**. Files it saves in `/data` stay on that computer.
+2. Optionally give a **Command**. Files it saves in `/data` stay on that computer until you delete
+   the job in Hangar.
 3. Pick the cores, memory and whether it needs the graphics card, then press **Queue it**.
 
 A job gets the internet, but not your home network or your other apps. Its log appears when it ends

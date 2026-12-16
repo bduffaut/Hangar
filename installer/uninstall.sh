@@ -12,6 +12,8 @@ printf 'This stops Hangar and removes the apps it deployed. Containers that Hang
 confirm "Continue?" || fail "Stopped. Nothing was changed."
 
 step "Stopping Hangar" "Removing app containers, the tunnel, and the Hangar stack."
+# Core first: it starts its apps again when they go missing.
+docker stop hangar-core >/dev/null 2>&1 || true
 managed=$(docker ps -aq --filter label=hangar.managed=true)
 [ -n "$managed" ] && docker rm -f $managed >/dev/null
 # Each account's builder, with its cache.
@@ -22,7 +24,7 @@ docker volume ls -q --filter name=buildx_buildkit_hangar-builder- | xargs -r doc
 ok "Stopped"
 
 kept_database=0
-if confirm "Delete the database (projects, deployments, settings, encrypted environment variables)?"; then
+if confirm_delete "Delete the database (projects, deployments, settings, encrypted environment variables)?"; then
   docker volume rm hangar_hangar-db-data hangar_traefik-dynamic hangar_traefik-acme hangar_hangar-builds >/dev/null 2>&1 || true
   ok "Database deleted"
 else
@@ -30,16 +32,32 @@ else
   ok "Kept the database volume (hangar_hangar-db-data)"
 fi
 
-if confirm "Delete the app images Hangar built (hangar/*)?"; then
+if confirm_delete "Delete the app images Hangar built (hangar/*)?"; then
   images=$(docker images --filter reference='hangar/*' -q | sort -u)
   [ -n "$images" ] && docker rmi -f $images >/dev/null
   ok "App images deleted"
 fi
 
+# The cluster other computers joined (D90), only when hangar-cluster set it up here.
+if [ -x /usr/local/bin/k3s-uninstall.sh ] && [ -f "$HANGAR_DIR/config/cluster/connection.json" ]; then
+  if confirm_delete "Remove k3s, the cluster that runs jobs on your other computers?"; then
+    /usr/local/bin/k3s-uninstall.sh >/dev/null 2>&1 || warn "k3s-uninstall.sh did not finish; run it again."
+    if command -v ufw >/dev/null 2>&1; then
+      ufw delete allow in on cni0 >/dev/null 2>&1 || true
+      ufw delete allow in on flannel.1 >/dev/null 2>&1 || true
+      ufw route delete allow from 10.42.0.0/16 >/dev/null 2>&1 || true
+      ufw delete allow from 172.16.0.0/12 to any port 6443 proto tcp >/dev/null 2>&1 || true
+    fi
+    ok "Cluster removed"
+  else
+    warn "k3s is still installed and running. Remove it with: sudo k3s-uninstall.sh"
+  fi
+fi
+
 if [ "$kept_database" = 1 ]; then
   # The kept database is useless without its password and encryption key, which live in .env.
   ok "Kept $HANGAR_DIR: its .env holds the password and key the kept database needs"
-elif confirm "Delete $HANGAR_DIR, including the secrets file and database backups?"; then
+elif confirm_delete "Delete $HANGAR_DIR, including the secrets file and database backups?"; then
   rm -rf "$HANGAR_DIR"
   ok "Deleted $HANGAR_DIR"
 fi

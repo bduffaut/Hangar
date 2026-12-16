@@ -1,3 +1,4 @@
+import { projectLockKey, withAdvisoryLock } from '../../db/lock.ts'
 import { randomBytes } from 'node:crypto'
 import {
   type AppBackupsView,
@@ -376,7 +377,8 @@ async function snapshot(
     throw new BackupError(resticError(result.output))
   }
   if (!summary) throw new BackupError('restic finished without a snapshot.')
-  return summary
+  // 3: the snapshot was made, but without some files restic could not read.
+  return { ...summary, incomplete: result.exitCode === 3 }
 }
 
 async function backUp(
@@ -459,6 +461,11 @@ async function backUp(
         total.bytesAdded += summary.bytesAdded
         total.bytesTotal += summary.bytesTotal
         copied++
+        if (summary.incomplete) {
+          problems.push(
+            `${project.name} (${volume.name}): some files could not be read and are not in this backup.`,
+          )
+        }
       } catch (error) {
         problems.push(`${project.name} (${volume.name}): ${messageOf(error)}`)
       } finally {
@@ -534,7 +541,8 @@ async function restore(ctx: Ctx, run: repo.BackupRun, repository: Repository, si
   const wasRunning = project.desiredState === 'running' && Boolean(project.currentDeploymentId)
   if (wasRunning) await setDesiredState(ctx, project, 'stopped')
   const problems: string[] = []
-  try {
+  // Under the app's own lock, so no deploy or start touches its files while they are replaced.
+  const putBack = async () => {
     for (const snap of snapshots) {
       const volume = volumes.find((v) => v.name === snap.name && v.service === snap.service)
       if (!volume) {
@@ -565,6 +573,9 @@ async function restore(ctx: Ctx, run: repo.BackupRun, repository: Repository, si
       })
       if (result.exitCode !== 0) problems.push(`${snap.name}: ${resticError(result.output)}`)
     }
+  }
+  try {
+    await withAdvisoryLock(ctx.db, projectLockKey(project.id), putBack)
   } finally {
     if (wasRunning) {
       const fresh = await getProject(ctx.db, project.id)

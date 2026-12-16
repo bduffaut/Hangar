@@ -125,14 +125,43 @@ function dayMatches(cron: Cron, clock: ReturnType<typeof zonedParts>): boolean {
   return cron.month.has(clock.month) && (cron.dayOrWeekday ? day || weekday : day && weekday)
 }
 
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+
+/**
+ * Whether a schedule should start in the minute that contains `date`, as people expect on the two
+ * days a year the clocks change. A schedule at set hours runs once, not twice, when an hour
+ * repeats; and one whose time is skipped runs in the first minute after the gap.
+ */
+export function cronDue(cron: Cron, date: Date, zone: string): boolean {
+  const setHours = cron.hour.size < 24
+  const t = Math.floor(date.getTime() / MINUTE) * MINUTE
+  if (cronMatches(cron, date, zone)) {
+    if (!setHours) return true
+    const now = zonedParts(new Date(t), zone)
+    const before = zonedParts(new Date(t - HOUR), zone)
+    return !(now.hour === before.hour && now.minute === before.minute)
+  }
+  if (!setHours) return false
+  const now = zonedParts(new Date(t), zone)
+  const last = zonedParts(new Date(t - MINUTE), zone)
+  const skippedFrom = last.hour * 60 + last.minute + 1
+  const here = now.hour * 60 + now.minute
+  if (now.day !== last.day || here <= skippedFrom) return false
+  for (let m = skippedFrom; m < here; m++) {
+    const clock = { ...now, hour: Math.floor(m / 60), minute: m % 60 }
+    if (cron.minute.has(clock.minute) && cron.hour.has(clock.hour) && dayMatches(cron, clock)) {
+      return true
+    }
+  }
+  return false
+}
+
 /** Whether a schedule is due in the minute that contains `date`. */
 export function cronMatches(cron: Cron, date: Date, zone: string): boolean {
   const clock = zonedParts(date, zone)
   return cron.minute.has(clock.minute) && cron.hour.has(clock.hour) && dayMatches(cron, clock)
 }
-
-const MINUTE = 60_000
-const HOUR = 60 * MINUTE
 
 /** The next minute after `from` when a schedule is due, within a year, or null. */
 export function nextCronRun(cron: Cron, from: Date, zone: string): Date | null {

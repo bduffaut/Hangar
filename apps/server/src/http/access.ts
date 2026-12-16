@@ -83,7 +83,8 @@ export function classifyRequest(
   request: { host: string | undefined; path: string; headers: Record<string, unknown> },
 ): RequestArea {
   const host = normalizeHost(request.host)
-  const isPublic = request.headers[ENTRYPOINT_HEADER.toLowerCase()] === 'public'
+  const via = request.headers[ENTRYPOINT_HEADER.toLowerCase()]
+  const isPublic = via === 'public' || via === 'websecure'
   const path = request.path.split('?')[0]!
 
   if (path === '/api/health') return 'health'

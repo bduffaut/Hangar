@@ -20,7 +20,10 @@ defineProps<{ options: { label: string; value: T }[]; label: string }>()
 
 <style scoped>
 /* A recessed track with the chosen option raised out of it. */
+/* On a phone, choices that do not fit go to a second row instead of being cut off. */
 .p-selectbutton {
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 2px;
   gap: 2px;
   background: color-mix(in srgb, var(--hg-canvas) 60%, transparent);

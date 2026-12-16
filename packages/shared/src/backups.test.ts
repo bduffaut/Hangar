@@ -4,6 +4,13 @@ import { backupCheckDue, backupDue } from './backups.ts'
 const schedule = { time: '03:00', timezone: 'UTC' }
 
 describe('backupDue', () => {
+  it('makes one backup on the night an hour repeats', () => {
+    const night = { time: '00:30', timezone: 'America/New_York' }
+    const first = new Date('2026-11-01T04:30:00Z')
+    expect(backupDue(night, first, new Date('2026-11-01T06:00:00Z'))).toBe(false)
+    expect(backupDue(night, first, new Date('2026-11-02T05:30:00Z'))).toBe(true)
+  })
+
   it('waits for the time of day', () => {
     expect(backupDue(schedule, null, new Date('2026-12-11T02:59:00Z'))).toBe(false)
     expect(backupDue(schedule, null, new Date('2026-12-11T03:00:00Z'))).toBe(true)

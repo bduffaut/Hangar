@@ -7,6 +7,8 @@ is, the computer counts as in use. Standard library only.
 """
 import json
 import os
+import re
+import shutil
 import subprocess
 import time
 import urllib.request
@@ -19,6 +21,8 @@ KEEP_AWAKE = os.path.join(WINDOWS, "keep-awake")
 BOOT = os.path.join(WINDOWS, "boot.json")
 SERVICES = ("tailscaled", "k3s-agent", "hangar-charter", "hangar-terminal")
 FRESH_SECONDS = 10
+JOBS = "/var/lib/hangar-jobs"
+JOB_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 def run(*command):
@@ -102,6 +106,20 @@ def stop_jobs():
         run("k3s", "crictl", "rm", "-f", *ids.split())
 
 
+def clean_jobs(keep, root=JOBS):
+    """Deletes the kept folders of jobs that were deleted in Hangar."""
+    if not isinstance(keep, list):
+        return
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+    for name in names:
+        path = os.path.join(root, name)
+        if JOB_ID.fullmatch(name) and name not in keep and not os.path.islink(path):
+            shutil.rmtree(path, ignore_errors=True)
+
+
 def keep_awake(on):
     try:
         if on:
@@ -171,6 +189,7 @@ def main():
     machine = hardware()
     sent_at, last, reached_at = 0.0, None, time.monotonic()
     checked_at, state = 0.0, None
+    cleaned_at = time.monotonic()
     while True:
         seen = activity()
         joined = run("systemctl", "is-active", "k3s-agent") is not None
@@ -185,6 +204,9 @@ def main():
                 reply = send(url, key, {**seen, **machine, "joined": joined, "health": state})
                 reached_at = time.monotonic()
                 keep_awake(reply["keepAwake"])
+                if time.monotonic() - cleaned_at >= 600:
+                    cleaned_at = time.monotonic()
+                    clean_jobs(reply.get("keepJobs"))
             except (OSError, ValueError, KeyError) as error:
                 print("Could not reach Hangar:", error, flush=True)
                 if time.monotonic() - reached_at > 30:

@@ -10,6 +10,7 @@ import { addAddon, removeAddon } from '../../modules/addons/service.ts'
 import { findTemplate } from '../../modules/catalog/templates.ts'
 import { queueBranchHead, queueDeployment } from '../../modules/deployments/service.ts'
 import { getEnv, setEnv } from '../../modules/env-vars/service.ts'
+import { followPasswordChange, UMAMI_PASSWORD_ENV } from '../../modules/visitors/service.ts'
 import { setPrivateHttps } from '../../modules/https/service.ts'
 import {
   getProject,
@@ -249,7 +250,11 @@ async function updateApp(
   // Copies (D84) start or stop without a new deployment.
   if (has('replicas')) await reconcileOne(ctx, project.id)
   if (has('team')) await shareFromFile(ctx, project, to.team)
-  if (has('env')) await setEnv(ctx, project.id, to.env)
+  if (has('env')) {
+    const before = (await getEnv(ctx, project.id))[UMAMI_PASSWORD_ENV]
+    await setEnv(ctx, project.id, to.env)
+    await followPasswordChange(ctx, project, before, to.env[UMAMI_PASSWORD_ENV])
+  }
   if (has('addons')) {
     for (const kind of to.addons.filter((k) => !project!.addons.includes(k))) {
       project = (await addAddon(ctx, project, kind)).project

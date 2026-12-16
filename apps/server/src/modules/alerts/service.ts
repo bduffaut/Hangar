@@ -113,14 +113,32 @@ export async function deliverAlert(ctx: Ctx, alertId: string, now = new Date()):
     app: project?.name ?? null,
     at: alert.createdAt,
   }
+  if (await sendToAny(ctx, channels, outgoing)) await repo.markSent(ctx.db, [alert.id])
+}
+
+/** Sends to every channel. True when at least one took it; otherwise it is worth another try. */
+async function sendToAny(ctx: Ctx, channels: AlertChannel[], outgoing: OutgoingAlert) {
   const mail = await mailFor(ctx, channels)
-  await Promise.all(
+  const problems = await Promise.all(
     channels.map(async (channel) => {
       const problem = await sendToChannel(channel, outgoing, mail)
       if (problem) ctx.log.warn({ channel: channel.name, problem }, 'Could not send an alert')
+      return problem
     }),
   )
-  await repo.markSent(ctx.db, [alert.id])
+  return problems.some((problem) => problem === null)
+}
+
+/** Minutes after an alert at which one that no channel took is tried again. */
+const RETRY_AT = [2, 5, 15, 30, 60, 120, 240, 360]
+
+/** Worker, each minute: alerts that no channel took, such as while the internet was down. */
+export async function retryAlerts(ctx: Ctx, now = new Date()): Promise<void> {
+  const since = new Date(now.getTime() - (RETRY_AT.at(-1)! + 1) * 60_000)
+  for (const alert of await repo.unsentAlerts(ctx.db, since)) {
+    const age = Math.floor((now.getTime() - alert.createdAt.getTime()) / 60_000)
+    if (RETRY_AT.includes(age)) await deliverAlert(ctx, alert.id, now)
+  }
 }
 
 /** Worker, each minute: once someone's quiet hours end, what was held arrives as one message. */
@@ -143,8 +161,10 @@ export async function sendHeldAlerts(ctx: Ctx, now = new Date()): Promise<void> 
       at: now,
     }
     const channels = settings.channels.filter((c) => wants(c, 'summary', kinds))
-    const mail = await mailFor(ctx, channels)
-    await Promise.all(channels.map((channel) => sendToChannel(channel, summary, mail)))
+    const oldest = held[0]!.createdAt.getTime()
+    const worthKeeping = now.getTime() - oldest < 24 * 60 * 60_000
+    // Not taken by any channel: kept for the next minute, for a day at most.
+    if (channels.length && !(await sendToAny(ctx, channels, summary)) && worthKeeping) continue
     await repo.markSent(
       ctx.db,
       held.map((a) => a.id),
