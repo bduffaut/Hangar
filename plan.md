@@ -778,6 +778,22 @@ Docker integration run only:
   the conformance suite against a fake API, and `HANGAR_K8S_TESTS=1` runs it against k3s once
   one is there.
 
+### Checked on the real PC (2026-12-17, `05dc088`)
+
+- WSL2 on Windows 11: 32 cores, 27 GB of memory, systemd on, the `.wslconfig` from the PC note.
+  The GPU is an NVIDIA GeForce RTX 4080 SUPER on Windows driver 616.56; `nvidia-smi` works inside
+  Ubuntu.
+- The setup command joined the PC to the server's k3s (v1.37.3+k3s1) as a tainted worker, with
+  Tailscale, `hangar-charter` and `hangar-terminal` running. The first run failed: Docker
+  Desktop's WSL integration mounts `/Docker/host` with an unescaped space in its options
+  (`C:\Program Files\…`), and the kubelet refuses to start ("system validation failed - wrong
+  number of fields (expected 6, got 7)"). The setup now adds a k3s-agent drop-in that unmounts it
+  before each start, since Docker Desktop mounts it again after every WSL restart.
+- Running the command in PowerShell instead of Ubuntu was the one confusing step; the page and the
+  Guide now say "in Ubuntu, not PowerShell".
+- Not yet checked: the watcher and keeper on Windows, a GPU job, the terminal from the iPhone,
+  Claude Code kept running, and a restart with nobody signed in.
+
 ### Checked on the real server (2026-12-16, `db39361`)
 
 - `hangar status` and `hangar modules` over a real SSH session work.

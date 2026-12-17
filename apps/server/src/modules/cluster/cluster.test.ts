@@ -1,6 +1,6 @@
 import type { AgentReport } from '@hangar/shared'
 import { describe, expect, it } from 'vitest'
-import { availability, cameHome, type ComputerRow } from './availability.ts'
+import { availability, cameHome, type ComputerRow, watcherMissing } from './availability.ts'
 import { jobManifest } from './manifest.ts'
 import { plan, type PlanComputer, type PlanJob } from './plan.ts'
 
@@ -34,6 +34,14 @@ describe('whether a computer takes jobs', () => {
 
   it('takes work after a restart with nobody signed in', () => {
     expect(availability(row({}, { signedIn: false, idleSeconds: null }), now)).toBe('idle')
+  })
+
+  it('says so when someone is signed in but the Windows watcher is silent', () => {
+    const silent = row({}, { idleSeconds: null })
+    expect(availability(silent, now)).toBe('in_use')
+    expect(watcherMissing(silent)).toBe(true)
+    expect(watcherMissing(row())).toBe(false)
+    expect(watcherMissing(row({}, { signedIn: false, idleSeconds: null }))).toBe(false)
   })
 
   it('stops counting on a computer that went quiet, or one that was paused', () => {

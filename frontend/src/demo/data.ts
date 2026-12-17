@@ -1444,6 +1444,7 @@ export function demoCluster(): ClusterOverview {
         awayUntil: null,
         paused: false,
         idleMinutes: 10,
+        watcherMissing: false,
         health: {
           windowsStartedAt: at(3 * 86_400_000),
           linuxStartedAt: at(3 * 86_400_000 - 60_000),

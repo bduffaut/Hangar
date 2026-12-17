@@ -4,7 +4,7 @@ import type { ClusterOverview, ComputerState, QueueJobView } from '@hangar/share
 import type { Ctx } from '../../context.ts'
 import { createHttpKubeApi, type KubeApi } from '../../core/runtime/kubernetes/api.ts'
 import { withAdvisoryLock } from '../../db/lock.ts'
-import { availability, takesJobs } from './availability.ts'
+import { availability, takesJobs, watcherMissing } from './availability.ts'
 import { type ClusterConnection, readConnection } from './connection.ts'
 import { GRACE_SECONDS, jobManifest, kubeJobName, NAMESPACE } from './manifest.ts'
 import { type PlanComputer, type PlanJob, plan } from './plan.ts'
@@ -291,6 +291,7 @@ export async function overview(ctx: Ctx, now = new Date()): Promise<ClusterOverv
         awayUntil: c.awayUntil && c.awayUntil > now ? c.awayUntil.toISOString() : null,
         paused: c.paused,
         idleMinutes: c.idleMinutes,
+        watcherMissing: state === 'in_use' && watcherMissing(c),
         health: c.report?.health ?? null,
         terminal: terminals.view(c.id, c.terminal, c.kept),
       }
