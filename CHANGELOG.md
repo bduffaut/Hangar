@@ -6,6 +6,16 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Calmer pages (2026-12-17)
+
+- **Overview** starts with three things: deploys in progress, your apps and visitors. Your apps is
+  a table with headers, and an app whose last deploy failed comes first. The other widgets are in
+  **Customize**.
+- **An app's Settings** shows one group at a time: pick it from the list beside it.
+- **Computers** has three tabs: your computers, the job queue, and the steps to add one. Each
+  computer's card is shorter, and **Remove** is a red button under **Health and terminal**.
+- Each page has one main button; repeated actions in a list are plain buttons.
+
 ### Help beside each page (2026-12-17)
 
 - **Info** beside a page's title opens a help panel with a few lines on what the page is for and a

@@ -82,7 +82,7 @@ async function update() {
       <BaseButton variant="ghost" size="sm" :label="updateCopy.dismiss" @click="dismiss" />
       <BaseButton
         v-if="canUpdate"
-        variant="primary"
+        variant="secondary"
         size="sm"
         icon="download"
         :label="updateCopy.action(version!.newest!)"

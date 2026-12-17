@@ -74,6 +74,10 @@ const TABS = computed(() =>
   ),
 )
 
+// One primary button per view (D95): tabs with a main action of their own (Save, Add a job)
+// keep it, and Deploy or Update in the header steps back to a plain button there.
+const headerPrimary = computed(() => !['environment', 'jobs', 'settings'].includes(tab.value))
+
 // A project created moments ago elsewhere (another tab, the CLI) may not be in the list yet, so a
 // missing name gets one fresh look before the page says it does not exist.
 watch(
@@ -263,7 +267,7 @@ const context = computed(() => {
           @click="toggleRunning"
         />
         <BaseButton
-          variant="primary"
+          :variant="headerPrimary ? 'primary' : 'secondary'"
           :icon="project.kind === 'image' ? 'download' : 'rocket'"
           :label="project.kind === 'image' ? 'Update' : 'Deploy'"
           :loading="busy === 'deploy'"

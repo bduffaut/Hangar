@@ -78,6 +78,6 @@ ID. When a deploy is **Failed**, the page says which step failed and what to try
 
 ## How to delete an app
 
-Open its **Settings**, scroll to **Delete app**, type the app's name and confirm. This
+Open its **Settings**, pick **Delete**, press **Delete app**, type the app's name and confirm. This
 stops the app and deletes its containers, images, deploys, logs and environment variables. It
 cannot be undone. Only the app's owner can delete it.

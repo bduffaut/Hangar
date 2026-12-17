@@ -244,7 +244,7 @@ const chooseRepos = () =>
                     >{{ publishCopy.advanced }}</RouterLink
                   >
                   <BaseButton
-                    variant="primary"
+                    variant="secondary"
                     icon="upload"
                     :label="busy === repo.fullName ? publishCopy.publishing : publishCopy.publish"
                     :loading="busy === repo.fullName"

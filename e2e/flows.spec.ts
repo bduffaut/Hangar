@@ -96,6 +96,10 @@ test('create, deploy, configure, roll back, and delete an app', async ({ page },
 
   // Delete it; the address stops serving.
   await page.getByRole('tab', { name: 'Settings' }).click()
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Delete' })
+    .click()
   await page.getByRole('button', { name: 'Delete app' }).click()
   const dialog = page.getByRole('dialog', { name: 'Delete this app?' })
   await expect(dialog.getByRole('button', { name: 'Delete app' })).toBeDisabled()
