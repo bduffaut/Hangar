@@ -8,7 +8,9 @@ itself. Only admins can use this.
 ## How to set up the server
 
 1. On the server, run `sudo hangar-cluster` once. It installs k3s (a small Kubernetes) on the
-   server's private address.
+   server's private address. It's safe to run again: on a cluster set up before December 2026 it
+   moves the cluster's ports to the Tailscale address, and puts the old settings back if the
+   cluster doesn't come up there.
 2. In the dashboard, open **Settings**, **System**, **Modules**, and turn on **Computers**.
 
 ## How to add a computer

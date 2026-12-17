@@ -61,7 +61,8 @@ each app's settings. See [Count your visitors](../guides/visitors.md).
 - **Email**: the mail server alert emails go through. See [Alerts](alerts.md#how-to-set-up-email).
 - **Other containers**: containers on this computer that Hangar did not start. Hangar only shows
   them; manage them where they came from.
-- **On the command line**: the commands for the server itself. See
+- **On the command line**: the commands for the server itself. Where the dashboard does the same,
+  a link beside the command opens that page instead. See
   [The command line and hangar.yml](command-line.md).
 
 ## Configuration

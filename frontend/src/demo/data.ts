@@ -1521,7 +1521,7 @@ export function demoRadar(): RadarOverview {
       title: `A newer version of ${first?.name ?? 'an app'} is out`,
       detail:
         'Newer versions often fix security problems. Updating deploys the new version the usual way.',
-      steps: [],
+      steps: ['Open Settings, then Configuration, change the image tag in hangar.yml, and deploy.'],
       projectId: first?.id ?? null,
       appName: first?.name ?? null,
       fix: {
@@ -1529,6 +1529,24 @@ export function demoRadar(): RadarOverview {
         effect: 'Deploys the newest version. You can roll back from Deployments.',
       },
       firstSeenAt: at(DAY),
+      lastSeenAt: at(10 * 60_000),
+      ignoredAt: null,
+    },
+    {
+      key: 'cluster-port-open:cluster',
+      check: 'cluster-port-open',
+      severity: 'low',
+      title: 'The cluster answers on every network (ports 6443, 10250)',
+      detail:
+        "These ports belong to the cluster that other computers join. They need a key, but they only have to answer on this computer's Tailscale address.",
+      steps: [
+        'On the server, run `sudo hangar-cluster` again. It moves these ports to the Tailscale address and checks that the cluster still answers there.',
+        "Don't block these ports in the firewall: computers join the cluster through them.",
+      ],
+      projectId: null,
+      appName: null,
+      fix: null,
+      firstSeenAt: at(2 * DAY),
       lastSeenAt: at(10 * 60_000),
       ignoredAt: null,
     },
