@@ -32,6 +32,8 @@ const view = ref<string>('page')
 const done = ref<Record<string, number[]>>(loadSteps())
 /** The control that opened the panel, to give focus back to on close. */
 let opener: HTMLElement | null = null
+/** Set when a person opens the panel, so it takes focus; not when it reopens on page load. */
+let focusOnOpen = false
 
 function loadSteps(): Record<string, number[]> {
   try {
@@ -61,7 +63,14 @@ export function useHelp() {
     show(at: string = 'page', from?: EventTarget | null) {
       opener = from instanceof HTMLElement ? from : (document.activeElement as HTMLElement | null)
       view.value = at
+      focusOnOpen = true
       setOpen(true)
+    },
+    /** True once after a person opened the panel: the panel moves focus to its heading. */
+    takeFocus() {
+      const value = focusOnOpen
+      focusOnOpen = false
+      return value
     },
     close: () => setOpen(false),
     toggle(from?: EventTarget | null) {

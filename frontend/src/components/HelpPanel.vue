@@ -6,7 +6,7 @@ import { helpCopy, tutorials as allTutorials } from '@hangar/shared'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useHelp } from '../composables/useHelp.ts'
-import { helpTopics } from '../lib/help.ts'
+import type { HelpTopic } from '../lib/help.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { BaseButton, BaseIcon } from '../ui/index.ts'
 
@@ -15,9 +15,18 @@ const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 const base = router.resolve({ name: 'guide' }).path.replace(/\/$/, '')
-const topics = helpTopics(base)
+// The panel is only mounted while open (AppShell loads it then), and the snippets and their
+// Markdown reader load with it, so the first page of the dashboard doesn't carry them.
+const topics = ref<Map<string, HelpTopic>>(new Map())
+const ready = ref(false)
+onMounted(async () => {
+  const { helpTopics } = await import('../lib/help.ts')
+  topics.value = helpTopics(base)
+  ready.value = true
+  if (help.takeFocus()) void focusHeading()
+})
 
-const topic = computed(() => (help.pageTopic.value ? topics.get(help.pageTopic.value) : null))
+const topic = computed(() => (help.pageTopic.value ? topics.value.get(help.pageTopic.value) : null))
 const tutorials = computed(() => allTutorials.filter((t) => !t.admin || session.isAdmin))
 const tutorial = computed(() => tutorials.value.find((t) => t.id === help.view.value) ?? null)
 const onPage = computed(() => help.view.value === 'page')
@@ -27,7 +36,7 @@ async function focusHeading() {
   await nextTick()
   heading.value?.focus()
 }
-watch([help.open, help.view], ([open]) => open && void focusHeading())
+watch(help.view, () => void focusHeading())
 
 // A new page shows its own help, unless a tutorial is being followed.
 watch(
@@ -100,7 +109,7 @@ const isHere = (to: { name: string } | undefined) => !!to && route.name === to.n
             {{ helpCopy.readMore }}
           </RouterLink>
         </template>
-        <template v-else>
+        <template v-else-if="ready">
           <h2 ref="heading" tabindex="-1" class="hg-help-title">
             {{ help.pageTitle.value ?? helpCopy.open }}
           </h2>

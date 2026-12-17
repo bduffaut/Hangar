@@ -2,7 +2,15 @@
 // The app frame: a side nav on the left (a bottom bar and a slim top bar on phones), and the page
 // to its right on the plain canvas (D94). Each navigation fades the page in.
 import { alertsCopy, helpCopy, menuCopy, navCopy, paletteCopy } from '@hangar/shared'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  watchEffect,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../brand/BrandMark.vue'
 import { IS_SITE } from '../demo/mode.ts'
@@ -16,13 +24,10 @@ import { type ThemePreference, useTheme } from '../theme/useTheme.ts'
 import type { Command } from '../lib/palette.ts'
 import { BaseIcon, type IconName } from '../ui/index.ts'
 import DemoSignUp from './DemoSignUp.vue'
-import AlertsDialog from './alerts/AlertsDialog.vue'
-import CommandPalette from './CommandPalette.vue'
 import ConnectionBanner from './ConnectionBanner.vue'
 import PageErrorBoundary from './PageErrorBoundary.vue'
-import HelpPanel from './HelpPanel.vue'
-import TourOverlay from './TourOverlay.vue'
 import { useHelp } from '../composables/useHelp.ts'
+import { useTour } from '../composables/useTour.ts'
 
 const session = useSessionStore()
 const modules = useModulesStore()
@@ -41,6 +46,13 @@ const inAdd = computed(() =>
 )
 const theme = useTheme()
 const help = useHelp()
+// Loaded the first time someone opens Help, with its snippets.
+const HelpPanel = defineAsyncComponent(() => import('./HelpPanel.vue'))
+// Search, Alerts and the tour load the first time they open, and then stay, so the first page
+// carries less. Each stays mounted after that so it can hand focus back when it closes.
+const CommandPalette = defineAsyncComponent(() => import('./CommandPalette.vue'))
+const AlertsDialog = defineAsyncComponent(() => import('./alerts/AlertsDialog.vue'))
+const TourOverlay = defineAsyncComponent(() => import('./TourOverlay.vue'))
 const mainNav = ref<HTMLElement | null>(null)
 const showCurrent = useCurrentInView(mainNav)
 // Module pages join the menu once they are known.
@@ -57,6 +69,13 @@ onBeforeUnmount(() => alertsState.stop())
 
 // The command palette (Ctrl K or ⌘K): every page, app, setting and Guide chapter by name.
 const paletteOpen = ref(false)
+const tourState = useTour()
+const used = ref({ palette: false, alerts: false, tour: false })
+watchEffect(() => {
+  if (paletteOpen.value) used.value.palette = true
+  if (alertsOpen.value) used.value.alerts = true
+  if (tourState.current.value) used.value.tour = true
+})
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 const paletteShortcut = paletteCopy.shortcut(isMac)
 function onShortcut(event: KeyboardEvent) {
@@ -399,11 +418,16 @@ async function signOut() {
         </div>
       </main>
     </div>
-    <HelpPanel />
+    <HelpPanel v-if="help.open.value" />
   </div>
-  <TourOverlay />
-  <AlertsDialog v-model:visible="alertsOpen" />
-  <CommandPalette v-model:visible="paletteOpen" :nav="nav" :actions="paletteActions" />
+  <TourOverlay v-if="used.tour" />
+  <AlertsDialog v-if="used.alerts" v-model:visible="alertsOpen" />
+  <CommandPalette
+    v-if="used.palette"
+    v-model:visible="paletteOpen"
+    :nav="nav"
+    :actions="paletteActions"
+  />
 </template>
 
 <style scoped>
