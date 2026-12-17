@@ -22,7 +22,7 @@ test('create, deploy, configure, roll back, and delete an app', async ({ page },
   await page.reload()
   await expect(help).toHaveCount(0)
   // Info beside a page's title opens that page's help.
-  await page.getByRole('button', { name: /^Help for / }).click()
+  await page.getByRole('button', { name: /^Info about / }).click()
   await expect(help.getByRole('link', { name: 'Read more in the Guide' })).toBeVisible()
   await help.getByRole('button', { name: 'Close help' }).click()
   await expect(page.getByText('test-flight').first()).toBeVisible()

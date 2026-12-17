@@ -347,7 +347,7 @@ defineExpose({
   background: var(--hg-console);
   padding-right: var(--hg-space-3);
   text-align: right;
-  color: color-mix(in srgb, var(--hg-console-ink) 35%, transparent);
+  color: color-mix(in srgb, var(--hg-console-ink) 60%, transparent);
   user-select: none;
 }
 .hg-line-text {

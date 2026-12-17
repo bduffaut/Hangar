@@ -302,7 +302,8 @@ async function signOut() {
         <button
           type="button"
           class="hg-rail-item"
-          :aria-label="`${paletteCopy.open} (${paletteShortcut})`"
+          :aria-label="`${paletteCopy.open} ${paletteShortcut}`"
+          :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'"
           aria-haspopup="dialog"
           @click="paletteOpen = true"
         >

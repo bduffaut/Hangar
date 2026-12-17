@@ -30,7 +30,7 @@ const main = (page: Page) => page.getByRole('main')
 test('deploy a GitHub repository in three clicks', async ({ page }) => {
   const walk = await start(page)
   await walk.click(page.getByRole('link', { name: 'Add an app' }).first())
-  await walk.click(page.getByRole('link', { name: /Choose a repository/ }))
+  await walk.click(page.getByRole('link', { name: /Deploy from GitHub/ }))
   await expect(main(page).getByRole('button', { name: 'Deploy' }).first()).toBeVisible()
   await walk.click(main(page).getByRole('button', { name: 'Deploy' }).first())
   expect(walk.clicks).toBeLessThanOrEqual(3)
@@ -39,7 +39,7 @@ test('deploy a GitHub repository in three clicks', async ({ page }) => {
 test('install Jellyfin in four clicks', async ({ page }) => {
   const walk = await start(page)
   await walk.click(page.getByRole('link', { name: 'Add an app' }).first())
-  await walk.click(page.getByRole('link', { name: /Browse the catalog/ }))
+  await walk.click(page.getByRole('link', { name: /Install a ready-made app/ }))
   await walk.click(
     main(page)
       .getByRole('link', { name: /Jellyfin/ })
