@@ -6,6 +6,6 @@ The first page you see: whether anything needs you, how the server is doing, and
 - **Your apps** lists every app with its address and the result of its latest deploy.
 - **Customize** moves, resizes, adds and removes the boxes. Your layout is saved to your account.
 
-When something fails, the overview says so at the top, with a link to the app.
+An app whose last deploy failed comes first in **Your apps**. Press its name to see why.
 
 [Read more in the Guide](../home-screen.md)
