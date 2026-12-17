@@ -96,6 +96,7 @@ const APP_PANELS: Record<string, Place> = {
   DeviceEditor: ['app-settings', 'device'],
   EnvEditor: ['app-page', 'environment'],
   HttpsEditor: ['app-settings', 'private-https-address'],
+  LogAdvicePanel: ['app-page', 'logs'],
   PreviewsSwitch: ['previews', 'how-to-turn-previews-on'],
   ProjectDeployments: ['app-page', 'deploys'],
   ProjectInstruments: ['app-page', 'overview'],

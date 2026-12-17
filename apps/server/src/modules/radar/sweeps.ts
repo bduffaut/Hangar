@@ -16,6 +16,7 @@ import { readListeningTables, readSshConfigFiles } from '../../platform/host.ts'
 import { raise } from '../alerts/service.ts'
 import { adminIds } from '../alerts/repo.ts'
 import { getEnv } from '../env-vars/service.ts'
+import { readConnection } from '../cluster/connection.ts'
 import { createPrometheusSource, READINGS } from '../instruments/readings.ts'
 import { MODULE_ID as INSTRUMENTS, prometheusUrl } from '../instruments/services.ts'
 import { getProject, listProjects } from '../projects/repo.ts'
@@ -39,6 +40,7 @@ const PORT_CHECKS: RadarCheck[] = [
   'database-open',
   'port-open',
   'container-port-open',
+  'cluster-port-open',
 ]
 
 /** Whether a finding is serious enough for the alerts setting. */
@@ -130,6 +132,7 @@ export async function sweepPosture(ctx: Ctx, settings: RadarSettings, now = new 
     apps,
     backupsOn: Boolean(stored.backups?.enabled),
     facesInternet: stored.https.mode === 'acme',
+    cluster: (await readConnection(ctx.config.configDir)) !== null,
   }).filter((d) => covered.has(d.check))
   const result = await finish(ctx, 'posture', settings, found, [...covered], gaps, now)
   await pruneResolved(ctx.db, now)

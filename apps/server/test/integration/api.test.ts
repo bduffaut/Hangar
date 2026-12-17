@@ -672,6 +672,29 @@ describe('projects and env vars', () => {
     expect(ignored.json()).toHaveProperty('ignored')
   })
 
+  it('fixes a known log warning by setting its env var and deploying', async () => {
+    const fix = (advice: string) =>
+      call({
+        method: 'POST',
+        url: `/api/projects/${projectId}/log-fixes/${advice}`,
+        cookie,
+        csrf,
+      })
+    expect((await fix('made-up')).status).toBe(404)
+    expect((await fix('Not_Valid')).status).toBe(400)
+    const res = await fix('nuxt-trust-proxy')
+    expect(res.status, res.text).toBe(200)
+    expect(res.json()).toMatchObject({ trigger: 'manual' })
+    expect((await call({ url: `/api/projects/${projectId}/env`, cookie })).json()).toEqual({
+      keys: expect.arrayContaining(['API_KEY', 'DEBUG', 'NUXT_TRUST_PROXY']),
+    })
+    const value = await call({
+      url: `/api/projects/${projectId}/env/NUXT_TRUST_PROXY/reveal`,
+      cookie,
+    })
+    expect(value.json()).toEqual({ key: 'NUXT_TRUST_PROXY', value: 'true' })
+  })
+
   it('deletes the project', async () => {
     expect(
       (await call({ method: 'DELETE', url: `/api/projects/${projectId}`, cookie, csrf })).status,

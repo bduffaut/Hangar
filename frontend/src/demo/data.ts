@@ -782,6 +782,17 @@ const HOME_LINES = [
   'INFO (SyncWorker_3) [homeassistant.components.sensor] Living room temperature: 20.5 °C',
 ]
 
+/** What an app printed when it started, before the requests: the sample portfolio's warning (D96). */
+export function demoRuntimeStart(projectId: string): string[] {
+  const name = projects.find((p) => p.view.id === projectId)?.view.name
+  if (name !== 'portfolio') return []
+  const at = new Date(Date.now() - 60_000).toISOString()
+  return [
+    `${at} Listening on http://0.0.0.0:3000`,
+    `${at} [security] NUXT_TRUST_PROXY is off: visitor addresses come from the proxy`,
+  ]
+}
+
 /** Requests an app answers, for its Radio (runtime log), or a line from one of its parts. */
 export function demoRuntimeLine(projectId: string, random = Math.random, part?: string): string {
   const pick = (lines: string[]) => lines[Math.floor(random() * lines.length)]!
@@ -1510,7 +1521,7 @@ export function demoRadar(): RadarOverview {
       title: `A newer version of ${first?.name ?? 'an app'} is out`,
       detail:
         'Newer versions often fix security problems. Updating deploys the new version the usual way.',
-      steps: [],
+      steps: ['Open Settings, then Configuration, change the image tag in hangar.yml, and deploy.'],
       projectId: first?.id ?? null,
       appName: first?.name ?? null,
       fix: {
@@ -1518,6 +1529,24 @@ export function demoRadar(): RadarOverview {
         effect: 'Deploys the newest version. You can roll back from Deployments.',
       },
       firstSeenAt: at(DAY),
+      lastSeenAt: at(10 * 60_000),
+      ignoredAt: null,
+    },
+    {
+      key: 'cluster-port-open:cluster',
+      check: 'cluster-port-open',
+      severity: 'low',
+      title: 'The cluster answers on every network (ports 6443, 10250)',
+      detail:
+        "These ports belong to the cluster that other computers join. They need a key, but they only have to answer on this computer's Tailscale address.",
+      steps: [
+        'On the server, run `sudo hangar-cluster` again. It moves these ports to the Tailscale address and checks that the cluster still answers there.',
+        "Don't block these ports in the firewall: computers join the cluster through them.",
+      ],
+      projectId: null,
+      appName: null,
+      fix: null,
+      firstSeenAt: at(2 * DAY),
       lastSeenAt: at(10 * 60_000),
       ignoredAt: null,
     },

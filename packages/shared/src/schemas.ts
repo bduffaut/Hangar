@@ -878,6 +878,7 @@ const envKey = z.string().max(200, { error: ENV_KEY_PROBLEM }).regex(ENV_KEY_PAT
 })
 export const envList = z.object({ keys: z.array(envKey) })
 export const envKeyParams = z.object({ id, key: envKey })
+export const logFixParams = z.object({ id, advice: z.string().regex(/^[a-z0-9-]{1,60}$/) })
 export const envValue = z.object({ key: envKey, value: z.string() })
 export const envReplace = z.object({
   vars: z

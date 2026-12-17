@@ -37,6 +37,29 @@ if ! grep -qs '^agent-token:' "$CONFIG"; then
   systemctl restart k3s
 fi
 
+# Only the Tailscale address answers (D96): the cluster's API, the kubelet and kube-proxy's health
+# check. Clusters set up before this listened on every network; running this again moves them, and
+# puts the old settings back if the cluster does not come up on the new address.
+if ! grep -qs '^bind-address:' "$CONFIG"; then
+  if grep -qs '^kubelet-arg:\|^kube-proxy-arg:' "$CONFIG"; then
+    echo "! $CONFIG already sets kubelet-arg or kube-proxy-arg, so the ports were left as they are."
+  else
+    echo "Moving the cluster's ports to $IP…"
+    cp -p "$CONFIG" "$CONFIG.before-bind"
+    printf 'bind-address: "%s"\nkubelet-arg:\n  - "address=%s"\nkube-proxy-arg:\n  - "healthz-bind-address=%s:10256"\n' \
+      "$IP" "$IP" "$IP" >>"$CONFIG"
+    systemctl restart k3s
+    BACK=""
+    for _ in $(seq 1 60); do k3s kubectl get nodes >/dev/null 2>&1 && BACK=1 && break; sleep 3; done
+    if [ -z "$BACK" ]; then
+      mv "$CONFIG.before-bind" "$CONFIG"
+      systemctl restart k3s
+      die "The cluster did not come back on $IP, so its old settings are back. Nothing else changed."
+    fi
+    rm -f "$CONFIG.before-bind"
+  fi
+fi
+
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q '^Status: active'; then
   # By interface, not by address: anyone could claim an address.
   ufw allow in on cni0 comment 'k3s pods here' >/dev/null
