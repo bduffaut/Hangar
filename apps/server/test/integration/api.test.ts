@@ -359,7 +359,7 @@ describe('radar (D82)', () => {
     expect(overview.sweeps.posture).toEqual(expect.any(String))
     expect(overview.sweeps.threat).toEqual(expect.any(String))
     // Instruments is off in a fresh hangar, so the anomaly sweep says it could not look.
-    expect(overview.gaps.join(' ')).toMatch(/Instruments/)
+    expect(overview.gaps.join(' ')).toMatch(/Metrics/)
     const read = await call({ url: '/api/m/radar/overview', cookie })
     expect(read.json().findings).toEqual(overview.findings)
   })
