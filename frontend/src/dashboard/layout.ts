@@ -29,19 +29,25 @@ export const rowsFor = (px: number) => Math.ceil((px + GRID.space) / GRID.rowHei
  * Where each widget sits on a fresh dashboard, top to bottom; the grid floats each one up as far
  * as it goes. Widget ids double as their type; sizes come from the registry unless given here.
  */
-// The server's readings sit above the board (FlightDeck), so the board starts with the traffic;
-// gauges like temperature and battery can be added while customizing.
-// Two uneven columns under the departures: on the wider left what you act on (open an app, see
-// what just happened), on the narrower right what you read (visitors, how deploys ended). Each
-// column stacks on its own, so a widget growing on one side never leaves a hole on the other.
-// The full project list closes the page.
+// The server's readings sit above the board (FlightDeck), so the board starts with the traffic.
+// The overview answers three questions in a glance (D95): is anything deploying, is any app in
+// trouble, and are people using the apps. So a fresh board has deploys in progress, the apps table
+// with failures first, and visitors beside it. The launcher, recent deploys and deploy results are
+// one press away in Customize.
 const DEFAULT_PLACEMENT: { id: string; x: number; y: number; w?: number }[] = [
   { id: 'hangar.departures', x: 0, y: 0 },
-  { id: 'hangar.launcher', x: 0, y: 12, w: 7 },
-  { id: 'hangar.visitors', x: 7, y: 12, w: 5 },
-  { id: 'hangar.activity', x: 0, y: 40, w: 7 },
-  { id: 'hangar.outcomes', x: 7, y: 60, w: 5 },
-  { id: 'hangar.projects', x: 0, y: 200 },
+  { id: 'hangar.projects', x: 0, y: 12, w: 8 },
+  { id: 'hangar.visitors', x: 8, y: 12, w: 4 },
+]
+
+/** The widgets of the fresh board before D95. A saved board with exactly these moves to the new one. */
+const OLD_DEFAULT = [
+  'hangar.departures',
+  'hangar.launcher',
+  'hangar.visitors',
+  'hangar.activity',
+  'hangar.outcomes',
+  'hangar.projects',
 ]
 
 /** A grid entry for a registered widget, with its current size rules from the registry. */
@@ -77,12 +83,23 @@ export function defaultLayout(): GridWidget[] {
 /** Widgets of layouts saved before the flight deck took over their readings. */
 const RETIRED = new Set(['hangar.cpu', 'hangar.memory', 'hangar.disk', 'hangar.uptime'])
 
+function isOldDefault(saved: unknown): boolean {
+  const list = Array.isArray(saved) ? saved : (saved as { widgets?: unknown } | null)?.widgets
+  if (!Array.isArray(list)) return false
+  const ids = list.map((w) => (w as { id?: string })?.id ?? '').sort()
+  return (
+    ids.length === OLD_DEFAULT.length && [...OLD_DEFAULT].sort().every((id, i) => id === ids[i])
+  )
+}
+
 export function restoreLayout(saved: unknown): GridWidget[] {
   if (saved === null || saved === undefined) return defaultLayout()
   // A layout from before the flight deck had its readings as widgets: start it afresh, once.
   if (Array.isArray(saved) && saved.some((w) => RETIRED.has((w as { id?: string })?.id ?? ''))) {
     return defaultLayout()
   }
+  // A board nobody rearranged (it still has the old default's widgets) gets the new default.
+  if (isOldDefault(saved)) return defaultLayout()
   const parsed = parseLayout<GridWidget>(saved, {
     version: LAYOUT_VERSION,
     fallback: defaultLayout,

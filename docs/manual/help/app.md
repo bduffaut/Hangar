@@ -7,8 +7,8 @@ Everything about one app, in tabs.
 - **Logs**: what the app prints while it runs.
 - **Environment**: settings and secrets the app reads.
 - **Schedule**: commands it runs on a schedule.
-- **Settings**: ports, addresses, storage, backups and deleting the app.
+- **Settings**: ports, addresses, storage, backups and deleting the app, one group at a time.
 
-**Deploy now** builds the latest commit again.
+**Deploy** builds the latest commit again; for an app from an image, **Update** downloads it again.
 
 [Read more in the Guide](../app-page.md)

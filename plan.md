@@ -234,6 +234,17 @@ pictured in `docs/ux/` where it was built.
    done, and a checklist beside the page does not cover what they are working on.
 7. **The help panel sits beside the page on screens wider than 80rem, and over it below that**
    (alternative: always over the page). Beside the page it can stay open while you work.
+8. **A fresh overview has three widgets: Deploys in progress, Your apps and Visitors**
+   (alternative: keep all six and shorten each). The other three stay one press away in
+   Customize. A board nobody rearranged moves to the new default; a changed one is kept.
+9. **An app's Settings shows one group at a time, picked from the list beside it** (alternative:
+   every group on one long page with the list jumping between them). One group fits the word
+   budget and leaves one Save in view.
+10. **Deploy or Update in an app's header is a plain button on tabs with a main action of their
+    own** (Environment, Schedule, Settings), so each view has one primary button (alternative:
+    keep it primary and make Save plain).
+11. **Computers has three tabs: Computers, Jobs, Add a computer** (alternative: one page with the
+    queue first). Remove moved under each computer's **Health and terminal** and is red.
 
 ### Measures
 
@@ -314,6 +325,12 @@ header move to phase 4, with the help panel they open.
 topic its PageHeader passes; `frontend/src/lib/help.test.ts` checks that every topic has a file,
 each stays under 120 words and its "Read more" link reaches a real heading, and each tutorial step
 goes to a real page. Tutorials live in `copy.ts` as `tutorials`, with ticks kept in the browser.
+
+**Phase 5 notes.** The overview's apps widget is a table with headers (Name, Status, Address, Last
+deploy), failures first; the commit, recent deploys and memory moved to the app's own page.
+`frontend/src/dashboard/layout.test.ts` covers the new default and the move from the old one. An
+app's settings group is in the address (`#ps-storage`), so links from elsewhere still land on it.
+Rows of identical actions (Deploy beside each repository, Save on side forms) are plain buttons.
 
 ## Read this first: decisions to look at
 

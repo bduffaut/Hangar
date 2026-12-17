@@ -1,7 +1,8 @@
 # An app's settings
 
-An app's **Settings** tab holds everything about how it is built, reached and kept. Each panel
-saves on its own. Panels that change how the app runs say when the change applies: right away, or
+An app's **Settings** tab holds everything about how it is built, reached and kept. The list on
+the left (a row of buttons on a phone) names the groups, and the tab shows one group at a time:
+pick **Storage** to see the storage, **Delete** to delete the app. Each group saves on its own. Panels that change how the app runs say when the change applies: right away, or
 on the next deploy.
 
 ## Build and run

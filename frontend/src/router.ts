@@ -216,7 +216,14 @@ const underTour = (route: RouteRecordRaw): RouteRecordRaw => ({
 
 export const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior: (to, _from, saved) => saved ?? (to.hash ? { el: to.hash, top: 80 } : { top: 0 }),
+  // Switching a settings group on the same page (#ps-…) keeps the page where it is.
+  scrollBehavior: (to, from, saved) =>
+    saved ??
+    (to.path === from.path && to.hash.startsWith('#ps-')
+      ? false
+      : to.hash
+        ? { el: to.hash, top: 80 }
+        : { top: 0 }),
   routes: IS_SITE
     ? [...site, ...dashboard.map(underTour), notFound]
     : [...signIn, ...dashboard, { ...notFound, meta: { shell: true, public: true } }],

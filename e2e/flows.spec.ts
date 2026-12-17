@@ -30,15 +30,15 @@ test('create, deploy, configure, roll back, and delete an app', async ({ page },
 
   // Customize the home screen: a removed widget moves to the add list, and the layout is saved.
   await page.getByRole('button', { name: 'Customize' }).click()
-  await page.getByRole('button', { name: 'Remove Latest activity' }).click()
-  await expect(page.locator('[data-widget="hangar.activity"]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Remove Visitors' }).click()
+  await expect(page.locator('[data-widget="hangar.visitors"]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Done' }).click()
   await page.reload()
   await expect(page.getByText('test-flight').first()).toBeVisible()
-  await expect(page.locator('[data-widget="hangar.activity"]')).toHaveCount(0)
+  await expect(page.locator('[data-widget="hangar.visitors"]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Customize' }).click()
-  await page.getByRole('button', { name: /^Latest activity/ }).click()
-  await expect(page.locator('[data-widget="hangar.activity"]')).toHaveCount(1)
+  await page.getByRole('button', { name: /^Visitors/ }).click()
+  await expect(page.locator('[data-widget="hangar.visitors"]')).toHaveCount(1)
   await page.getByRole('button', { name: 'Done' }).click()
 
   // Add an app from the fixtures repository.
@@ -96,6 +96,10 @@ test('create, deploy, configure, roll back, and delete an app', async ({ page },
 
   // Delete it; the address stops serving.
   await page.getByRole('tab', { name: 'Settings' }).click()
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Delete' })
+    .click()
   await page.getByRole('button', { name: 'Delete app' }).click()
   const dialog = page.getByRole('dialog', { name: 'Delete this app?' })
   await expect(dialog.getByRole('button', { name: 'Delete app' })).toBeDisabled()

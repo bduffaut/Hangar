@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { ClusterOverview, ComputerView, QueueJobView } from '@hangar/shared'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import ComputerCard from '../components/cluster/ComputerCard.vue'
+import EmptyState from '../components/EmptyState.vue'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useClipboard } from '../composables/useClipboard.ts'
@@ -17,6 +19,7 @@ import {
   BaseMessage,
   BaseSkeleton,
   BaseSwitch,
+  BaseTabs,
   useConfirmAction,
   useNotify,
 } from '../ui/index.ts'
@@ -54,6 +57,30 @@ onBeforeUnmount(() => {
 })
 
 const off = computed(() => modules.loaded && !modules.isOn('cluster'))
+
+// Three tabs, kept in the address (?tab=jobs) so a link or a reload opens the same one.
+type Tab = 'computers' | 'jobs' | 'add'
+const route = useRoute()
+const router = useRouter()
+const TABS: Tab[] = ['computers', 'jobs', 'add']
+const tab = ref<Tab>(TABS.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'computers')
+watch(tab, (value) =>
+  router.replace({ query: { ...route.query, tab: value === 'computers' ? undefined : value } }),
+)
+const tabs = computed(() => {
+  const running = data.value?.jobs.filter((j) => active(j)).length ?? 0
+  return [
+    { value: 'computers' as const, label: `Computers (${data.value?.computers.length ?? 0})` },
+    { value: 'jobs' as const, label: running ? `Jobs (${running} active)` : 'Jobs' },
+    { value: 'add' as const, label: 'Add a computer' },
+  ]
+})
+const queueFormOpen = ref(false)
+async function openQueueForm() {
+  queueFormOpen.value = true
+  await nextTick()
+  document.getElementById('job-name')?.focus()
+}
 
 async function act(key: string, run: () => Promise<ClusterOverview>, done?: string) {
   busy.value = key
@@ -160,6 +187,7 @@ async function queue() {
         body: { ...form, cores: Number(form.cores), memoryGb: Number(form.memoryGb) },
       })
       form.name = ''
+      queueFormOpen.value = false
       return next
     },
     'Queued.',
@@ -183,7 +211,7 @@ const STATE_WORDS: Partial<Record<ComputerView['state'], string>> = {
 /** Why a job is waiting, from what the computers are doing now. */
 function waitingWhy(): string {
   const computers = data.value?.computers ?? []
-  if (!computers.length) return 'Waiting for a computer: add one below.'
+  if (!computers.length) return 'Waiting for a computer: add one first.'
   if (computers.some((c) => c.state === 'idle' || c.state === 'away'))
     return 'About to start: Hangar checks the queue every minute.'
   if (computers.some((c) => c.state === 'working'))
@@ -206,7 +234,24 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
     help="computers"
     title="Computers"
     subtitle="Lend Hangar your PC while you are not using it, to run long jobs on its cores and graphics card."
-  />
+  >
+    <template v-if="data && session.isAdmin && !off" #actions>
+      <BaseButton
+        v-if="tab === 'jobs'"
+        variant="primary"
+        icon="plus"
+        label="Queue a job"
+        @click="openQueueForm"
+      />
+      <BaseButton
+        v-else-if="tab === 'computers'"
+        :variant="data.computers.length ? 'secondary' : 'primary'"
+        icon="plus"
+        label="Add a computer"
+        @click="tab = 'add'"
+      />
+    </template>
+  </PageHeader>
 
   <BaseMessage v-if="!session.isAdmin" tone="info">Only an admin can use this page.</BaseMessage>
   <BaseMessage v-else-if="off" tone="info">
@@ -221,216 +266,190 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
       once, then reload this page.
     </BaseMessage>
 
-    <HgPanel title="How it works">
-      <ol class="hg-computers-steps">
-        <li>
-          <strong>Add a computer</strong>, such as your gaming PC. A small program on it tells
-          Hangar whether someone is using it.
-        </li>
-        <li>
-          <strong>Queue a job</strong> from any device: a program to run, like a script that trains
-          a model or renders a video. It waits in the queue.
-        </li>
-        <li>
-          When nobody has touched the computer for a while, the next job <strong>starts</strong> on
-          it. When someone sits down, the job <strong>stops within seconds</strong> and goes back to
-          the front of the queue, to start again later.
-        </li>
-      </ol>
-      <p class="hg-muted">
-        Jobs never run on the server itself, and never touch your files or your other apps. The
-        <RouterLink :to="{ name: 'guide', params: { slug: 'computers' } }"
-          >Computers guide</RouterLink
+    <BaseTabs v-model="tab" :tabs="tabs">
+      <template #computers>
+        <EmptyState
+          v-if="!data.computers.length"
+          title="No computers yet"
+          body="Add a PC, and Hangar runs queued jobs on it whenever nobody is using it. Jobs never touch your files or your other apps."
         >
-        has the details.
-      </p>
-    </HgPanel>
+          <BaseButton variant="primary" icon="plus" label="Add a computer" @click="tab = 'add'" />
+        </EmptyState>
+        <ul v-else class="hg-computers-list">
+          <li v-for="c in data.computers" :key="c.id">
+            <ComputerCard
+              :computer="c"
+              :busy="busy === c.id"
+              @update="(body) => change(c, body)"
+              @remove="remove(c)"
+              @end="(name) => endSession(c, name)"
+            />
+          </li>
+        </ul>
+      </template>
 
-    <HgPanel title="Your computers">
-      <p v-if="!data.computers.length" class="hg-muted">None yet. Add one below.</p>
-      <ul class="hg-computers-list">
-        <li v-for="c in data.computers" :key="c.id">
-          <ComputerCard
-            :computer="c"
-            :busy="busy === c.id"
-            @update="(body) => change(c, body)"
-            @remove="remove(c)"
-            @end="(name) => endSession(c, name)"
-          />
-        </li>
-      </ul>
-    </HgPanel>
-
-    <HgPanel title="Add a computer" :class="{ 'hg-computers-last': data.computers.length }">
-      <ol class="hg-computers-steps">
-        <li>
-          On Windows, open PowerShell as administrator and run
-          <code>wsl --install -d Ubuntu-24.04</code>. Restart if it asks.
-        </li>
-        <li>Type a name below and press <strong>Add</strong>.</li>
-        <li>
-          Run the command Hangar shows inside <strong>Ubuntu</strong>, not PowerShell. It asks for
-          your Ubuntu password. Open the Tailscale link if it shows one.
-        </li>
-        <li>
-          Run the two PowerShell commands it prints, as administrator. The first tells Hangar when
-          you are using the PC; the second starts Linux with Windows, so the PC comes back by itself
-          after a restart.
-        </li>
-      </ol>
-      <p class="hg-muted">
-        Leaving it for a while? Read
-        <RouterLink
-          :to="{
-            name: 'guide',
-            params: { slug: 'computers' },
-            hash: '#how-to-leave-your-pc-for-a-week',
-          }"
-          >how to leave your PC for a week</RouterLink
-        >.
-      </p>
-      <form class="hg-form" @submit.prevent="add">
-        <BaseField label="Name" for="computer-name" help="Lowercase, like gaming-pc.">
-          <BaseInput id="computer-name" v-model="newName" autocomplete="off" />
-        </BaseField>
-        <BaseButton
-          type="submit"
-          label="Add"
-          :disabled="!newName.trim()"
-          :loading="busy === 'add'"
-        />
-      </form>
-      <BaseMessage v-if="command && addedConnected" tone="success" class="hg-computers-next">
-        {{ added }} is connected. Last step, on Windows: open PowerShell as administrator (Start,
-        type PowerShell, right-click it, Run as administrator) and paste these two lines. The first
-        tells Hangar when you are using the PC; the second brings it back by itself after a restart.
-        <code>{{ WINDOWS_LINES.join('\n') }}</code>
-        <BaseButton size="sm" icon="copy" label="Copy both lines" @click="copyWindows" />
-      </BaseMessage>
-      <div v-else-if="command" class="hg-computers-command">
-        <p>
-          Run this in Ubuntu on that computer, not in PowerShell. It holds the computer's key and is
-          shown only now.
-        </p>
-        <code>{{ command }}</code>
-        <BaseButton size="sm" icon="copy" label="Copy" @click="copy" />
-        <p class="hg-muted">
-          Waiting for {{ added }} to connect. This page moves on by itself when it does.
-        </p>
-      </div>
-    </HgPanel>
-
-    <HgPanel title="Queue a job">
-      <p class="hg-muted hg-computers-intro">
-        A job runs one program in a container, from start to finish, on whichever computer is free.
-        It can reach the internet, but not your home network or your other apps.
-      </p>
-      <p v-if="data.computers.length" class="hg-computers-try">
-        <BaseButton
-          size="sm"
-          variant="ghost"
-          icon="plus"
-          :label="anyGpu ? 'Fill in a graphics card test' : 'Fill in a test job'"
-          @click="testJob"
-        />
-        <span class="hg-muted">
-          A small job that prints what the computer has, to check it all works. Then press
-          <strong>Queue it</strong>.
-        </span>
-      </p>
-      <form class="hg-form" @submit.prevent="queue">
-        <BaseField label="Name" for="job-name" help="So you can find it in the queue.">
-          <BaseInput id="job-name" v-model="form.name" />
-        </BaseField>
-        <BaseField
-          label="Image"
-          for="job-image"
-          help="The container image it runs in, from Docker Hub or another registry, like python:3.13, or a CUDA image for the graphics card."
-        >
-          <BaseInput id="job-image" v-model="form.image" autocapitalize="none" />
-        </BaseField>
-        <BaseField
-          label="Command"
-          for="job-command"
-          help="Optional. What to run inside it, like python /data/train.py; empty runs the image's own command. Files saved in /data stay on that computer until you delete the job."
-        >
-          <BaseInput id="job-command" v-model="form.command" autocapitalize="none" />
-        </BaseField>
-        <BaseField
-          label="Cores"
-          for="job-cores"
-          help="How many of the computer's cores it gets. It waits for a computer with this many."
-        >
-          <BaseInput id="job-cores" v-model="form.cores" inputmode="numeric" />
-        </BaseField>
-        <BaseField
-          label="Memory (GB)"
-          for="job-memory"
-          help="How much memory it gets. A job that uses more is stopped."
-        >
-          <BaseInput id="job-memory" v-model="form.memoryGb" inputmode="numeric" />
-        </BaseField>
-        <div class="hg-switch-row">
-          <BaseSwitch id="job-gpu" v-model="form.gpu" />
-          <label for="job-gpu">Use the graphics card (the whole card, one job at a time)</label>
-        </div>
-        <BaseButton
-          type="submit"
-          label="Queue it"
-          :disabled="!form.name.trim() || !form.image.trim()"
-          :loading="busy === 'queue'"
-        />
-      </form>
-    </HgPanel>
-
-    <HgPanel title="Queue">
-      <p v-if="!data.jobs.length" class="hg-muted">No jobs yet. Queue one above.</p>
-      <ul class="hg-computers-list">
-        <li v-for="j in data.jobs" :key="j.id">
-          <div class="hg-computers-head">
-            <h3>{{ j.name }}</h3>
-            <strong>{{ statusWords[j.status] }}</strong>
-          </div>
-          <p class="hg-muted">
-            {{ j.image }}, {{ j.cores }} cores, {{ j.memoryGb }} GB{{
-              j.gpu ? ', graphics card' : ''
-            }}. Queued {{ relativeTime(j.createdAt)
-            }}<template v-if="j.computer">, on {{ j.computer }}</template
-            >.
+      <template #jobs>
+        <HgPanel v-if="queueFormOpen" title="Queue a job">
+          <p class="hg-muted hg-computers-intro">
+            A job runs one program in a container on whichever computer is free. It can reach the
+            internet, but not your home network or your other apps.
           </p>
-          <p v-if="explain(j)">{{ explain(j) }}</p>
-          <details v-if="j.log" :open="j.status !== 'succeeded' || undefined">
-            <summary>Log</summary>
-            <pre>{{ j.log }}</pre>
-          </details>
-          <div class="hg-computers-actions">
+          <p v-if="data.computers.length" class="hg-computers-try">
             <BaseButton
-              v-if="active(j)"
               size="sm"
               variant="ghost"
-              label="Cancel"
-              :disabled="busy === j.id"
-              @click="act(j.id, () => api('cancelQueueJob', { params: { id: j.id } }))"
+              icon="plus"
+              :label="anyGpu ? 'Fill in a graphics card test' : 'Fill in a test job'"
+              @click="testJob"
             />
-            <template v-else>
+          </p>
+          <form class="hg-form" @submit.prevent="queue">
+            <BaseField label="Name" for="job-name">
+              <BaseInput id="job-name" v-model="form.name" />
+            </BaseField>
+            <BaseField label="Image" for="job-image" help="Like python:3.13, or a CUDA image.">
+              <BaseInput id="job-image" v-model="form.image" autocapitalize="none" />
+            </BaseField>
+            <BaseField
+              label="Command"
+              for="job-command"
+              help="Optional. Files saved in /data stay on that computer."
+            >
+              <BaseInput id="job-command" v-model="form.command" autocapitalize="none" />
+            </BaseField>
+            <div class="hg-computers-pair">
+              <BaseField label="Cores" for="job-cores">
+                <BaseInput id="job-cores" v-model="form.cores" inputmode="numeric" />
+              </BaseField>
+              <BaseField label="Memory (GB)" for="job-memory">
+                <BaseInput id="job-memory" v-model="form.memoryGb" inputmode="numeric" />
+              </BaseField>
+            </div>
+            <div class="hg-switch-row">
+              <BaseSwitch id="job-gpu" v-model="form.gpu" />
+              <label for="job-gpu">Use the graphics card</label>
+            </div>
+            <div class="hg-computers-actions">
               <BaseButton
-                size="sm"
-                label="Run again"
-                :disabled="busy === j.id"
-                @click="act(j.id, () => api('retryQueueJob', { params: { id: j.id } }))"
+                type="submit"
+                variant="primary"
+                label="Queue it"
+                :disabled="!form.name.trim() || !form.image.trim()"
+                :loading="busy === 'queue'"
               />
+              <BaseButton variant="ghost" label="Close" @click="queueFormOpen = false" />
+            </div>
+          </form>
+        </HgPanel>
+
+        <EmptyState
+          v-if="!data.jobs.length && !queueFormOpen"
+          title="No jobs yet"
+          body="A job is a program to run on a free computer, like a script that trains a model or renders a video."
+        >
+          <BaseButton icon="plus" label="Queue a job" @click="openQueueForm" />
+        </EmptyState>
+        <ul v-else-if="data.jobs.length" class="hg-computers-list">
+          <li v-for="j in data.jobs" :key="j.id">
+            <div class="hg-computers-head">
+              <h3>{{ j.name }}</h3>
+              <strong>{{ statusWords[j.status] }}</strong>
+            </div>
+            <p class="hg-muted">
+              {{ j.image }}, {{ j.cores }} cores, {{ j.memoryGb }} GB{{
+                j.gpu ? ', graphics card' : ''
+              }}. Queued {{ relativeTime(j.createdAt)
+              }}<template v-if="j.computer">, on {{ j.computer }}</template
+              >.
+            </p>
+            <p v-if="explain(j)">{{ explain(j) }}</p>
+            <details v-if="j.log" :open="j.status === 'failed' || undefined">
+              <summary>Log</summary>
+              <pre>{{ j.log }}</pre>
+            </details>
+            <div class="hg-computers-actions">
               <BaseButton
+                v-if="active(j)"
                 size="sm"
                 variant="ghost"
-                label="Delete"
+                label="Cancel"
                 :disabled="busy === j.id"
-                @click="act(j.id, () => api('removeQueueJob', { params: { id: j.id } }))"
+                @click="act(j.id, () => api('cancelQueueJob', { params: { id: j.id } }))"
               />
-            </template>
-          </div>
-        </li>
-      </ul>
-    </HgPanel>
+              <template v-else>
+                <BaseButton
+                  size="sm"
+                  label="Run again"
+                  :disabled="busy === j.id"
+                  @click="act(j.id, () => api('retryQueueJob', { params: { id: j.id } }))"
+                />
+                <BaseButton
+                  size="sm"
+                  variant="ghost"
+                  label="Delete"
+                  :disabled="busy === j.id"
+                  @click="act(j.id, () => api('removeQueueJob', { params: { id: j.id } }))"
+                />
+              </template>
+            </div>
+          </li>
+        </ul>
+      </template>
+
+      <template #add>
+        <ol class="hg-computers-steps">
+          <li :class="{ 'is-done': !!command }">
+            <strong>Install Linux on the PC.</strong> On Windows, open PowerShell as administrator
+            and run <code>wsl --install -d Ubuntu-24.04</code>. Restart if it asks.
+          </li>
+          <li :class="{ 'is-done': !!command }">
+            <strong>Name it.</strong>
+            <form class="hg-form hg-computers-name" @submit.prevent="add">
+              <BaseField label="Name" for="computer-name" help="Lowercase, like gaming-pc.">
+                <BaseInput id="computer-name" v-model="newName" autocomplete="off" />
+              </BaseField>
+              <BaseButton
+                type="submit"
+                variant="primary"
+                label="Add"
+                :disabled="!newName.trim()"
+                :loading="busy === 'add'"
+              />
+            </form>
+          </li>
+          <li :class="{ 'is-done': addedConnected }">
+            <strong>Connect it.</strong> Run the command Hangar shows in Ubuntu, not PowerShell.
+            <div v-if="command && !addedConnected" class="hg-computers-command">
+              <code>{{ command }}</code>
+              <BaseButton size="sm" icon="copy" label="Copy" @click="copy" />
+              <p class="hg-muted" role="status">
+                It is shown only now. Waiting for {{ added }} to connect.
+              </p>
+            </div>
+          </li>
+          <li>
+            <strong>Finish on Windows.</strong> Paste two lines into PowerShell opened as
+            administrator, so Hangar knows when you use the PC and it comes back after a restart.
+            <div v-if="addedConnected" class="hg-computers-command">
+              <code>{{ WINDOWS_LINES.join('\n') }}</code>
+              <BaseButton size="sm" icon="copy" label="Copy both lines" @click="copyWindows" />
+              <p class="hg-muted" role="status">{{ added }} is connected.</p>
+            </div>
+          </li>
+        </ol>
+        <p class="hg-muted">
+          Leaving it for a while? Read
+          <RouterLink
+            :to="{
+              name: 'guide',
+              params: { slug: 'computers' },
+              hash: '#how-to-leave-your-pc-for-a-week',
+            }"
+            >how to leave your PC for a week</RouterLink
+          >.
+        </p>
+      </template>
+    </BaseTabs>
   </div>
 </template>
 
@@ -453,10 +472,6 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
   display: grid;
   gap: var(--hg-space-2);
   justify-items: start;
-}
-/* Once a computer is added, adding another is the rarest thing on the page. */
-.hg-computers-last {
-  order: 1;
 }
 .hg-computers-list {
   list-style: none;
@@ -489,10 +504,22 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
   margin-top: var(--hg-space-2);
 }
 .hg-computers-steps {
-  margin: 0 0 var(--hg-space-3);
-  padding-left: 1.25rem;
+  margin: 0 0 var(--hg-space-4);
+  padding-left: 1.5rem;
   display: grid;
-  gap: var(--hg-space-2);
+  gap: var(--hg-space-4);
+  max-width: var(--hg-width-narrow);
+}
+.hg-computers-steps li.is-done::marker {
+  color: var(--hg-status-ready);
+}
+.hg-computers-name {
+  margin-top: var(--hg-space-2);
+}
+.hg-computers-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--hg-space-3);
 }
 .hg-switch-row {
   display: flex;

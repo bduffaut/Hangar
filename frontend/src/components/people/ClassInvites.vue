@@ -80,7 +80,7 @@ const allText = computed(() => links.value.map((l) => `${l.name}: ${l.url}`).joi
         <div>
           <BaseButton
             type="submit"
-            variant="primary"
+            variant="secondary"
             icon="people"
             :label="quotaCopy.classMake(names.length)"
             :loading="busy"
