@@ -53,6 +53,11 @@ COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/server apps/server
 COPY frontend frontend
+# The Guide tab is the manual, bundled from docs/ at build time. Without these the Guide is blank.
+COPY docs/manual docs/manual
+COPY docs/guides docs/guides
+COPY docs/images/guides docs/images/guides
+RUN ls docs/manual/*.md docs/guides/*.md > /dev/null
 RUN pnpm --filter @hangar/frontend build \
  && pnpm --filter @hangar/server build \
  && pnpm --filter @hangar/server deploy --prod --legacy /out

@@ -7,6 +7,10 @@ e2e
 fixtures
 docs
 *.md
+# The Guide is built into the dashboard from these (D94), so they go into the image's build.
+!docs/manual
+!docs/guides
+!docs/images/guides
 .github
 .claude
 CLAUDE.md

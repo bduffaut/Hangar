@@ -6,6 +6,13 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### The Guide on the server, and the plan for a clearer dashboard (2026-12-17)
+
+- **The Guide tab works on the server again.** The server's image left the manual out of its
+  build, so the Guide was blank there while it worked everywhere else.
+- plan.md has the audit and the plan for a clearer dashboard: plain words, one way to add an app,
+  help beside each page, problems you can fix with a button, and readable type.
+
 ### Computers: clearer page, and Docker Desktop on the PC (2026-12-17)
 
 - The Computers page says how it works, what each state means and what happens next, what each
