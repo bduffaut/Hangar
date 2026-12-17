@@ -11,6 +11,13 @@ test.skip(!process.env.HANGAR_REVIEW_SHOTS, 'Set HANGAR_REVIEW_SHOTS=1 to take t
 test.use({ reducedMotion: 'reduce' })
 test.setTimeout(600_000)
 
+// The UX review sizes (docs/ux): 1440 px wide on a computer, 390 px on a phone.
+test.beforeEach(async ({ page }, info) => {
+  await page.setViewportSize(
+    info.project.name === 'phone' ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  )
+})
+
 const DEPLOYMENT = '00000000-0000-4000-8000-000000040001'
 
 const PAGES: [string, string][] = [
