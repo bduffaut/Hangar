@@ -121,6 +121,9 @@ function openHelp(event: MouseEvent) {
   color: var(--hg-ink-muted);
 }
 .hg-crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;

@@ -6,6 +6,20 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Checked in CI: the eight tasks, accessibility and sizes (2026-12-17)
+
+- The eight everyday tasks (deploy from GitHub, install Jellyfin, find why a deploy failed, give an
+  app a domain, add a computer and queue a job, nightly backups, invite someone, fix a Security
+  finding) are walked on the sample hangar in CI, each counting its clicks.
+- Every main page is checked with axe-core (WCAG 2.2 AA), for one primary button, controls big
+  enough to press, sentences at 16 px or more, and word budgets. What it found is fixed: buttons
+  whose names did not match their text, unlabelled backup fields, faint log line numbers, and the
+  password field, which is now Hangar's own with a Show button.
+- Search, Alerts, Help and the tour load when first opened, so the first page is no bigger than
+  before the overhaul.
+- Breadcrumb links and the alert checkboxes are bigger, and the menu's search button reads
+  Search beside its shortcut instead of being cut off.
+
 ### Fix it (2026-12-17)
 
 - **Logs** explain the lines Hangar knows. For `NUXT_TRUST_PROXY is off`, a note says what it

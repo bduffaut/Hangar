@@ -156,6 +156,7 @@ const count = (n: number) => n.toLocaleString()
 .hg-visitors-total {
   display: grid;
   gap: var(--hg-space-1);
+  font-size: var(--hg-size-base);
 }
 .hg-visitors-total .hg-display {
   font-size: var(--hg-size-xxxl);

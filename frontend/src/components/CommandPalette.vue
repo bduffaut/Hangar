@@ -106,19 +106,23 @@ const grouped = computed(() => {
 
 watch(query, () => (highlight.value = 0))
 let openedFrom: HTMLElement | null = null
-watch(visible, async (open) => {
-  if (!open) {
+watch(
+  visible,
+  async (open) => {
+    if (!open) {
+      await nextTick()
+      if (openedFrom?.isConnected) openedFrom.focus()
+      return
+    }
+    openedFrom = document.activeElement as HTMLElement | null
+    query.value = ''
+    highlight.value = 0
+    void loadGuide()
     await nextTick()
-    if (openedFrom?.isConnected) openedFrom.focus()
-    return
-  }
-  openedFrom = document.activeElement as HTMLElement | null
-  query.value = ''
-  highlight.value = 0
-  void loadGuide()
-  await nextTick()
-  input.value?.focus()
-})
+    input.value?.focus()
+  },
+  { immediate: true },
+)
 
 function choose(command: Command | undefined) {
   if (!command) return

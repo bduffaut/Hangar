@@ -13,11 +13,15 @@ const { alerts, markAllRead } = useAlerts()
 const now = useNow(30_000)
 const newOnOpen = ref(new Set<string>())
 
-watch(visible, (open) => {
-  if (!open) return
-  newOnOpen.value = new Set(alerts.value.filter((a) => !a.readAt).map((a) => a.id))
-  void markAllRead()
-})
+watch(
+  visible,
+  (open) => {
+    if (!open) return
+    newOnOpen.value = new Set(alerts.value.filter((a) => !a.readAt).map((a) => a.id))
+    void markAllRead()
+  },
+  { immediate: true },
+)
 
 const look: Record<AlertKind, { icon: IconName; tone: 'bad' | 'warn' | 'good' }> = {
   deploy_failed: { icon: 'rocket', tone: 'bad' },

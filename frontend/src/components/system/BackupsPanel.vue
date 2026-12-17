@@ -263,9 +263,27 @@ const runSummary = (run: BackupRunView) => {
         </BaseField>
         <BaseField label="Keep" for="bk-daily" help="Daily, weekly, and monthly copies.">
           <div class="hg-backups-keep">
-            <BaseInput id="bk-daily" v-model="keepDaily" type="number" inputmode="numeric" />
-            <BaseInput id="bk-weekly" v-model="keepWeekly" type="number" inputmode="numeric" />
-            <BaseInput id="bk-monthly" v-model="keepMonthly" type="number" inputmode="numeric" />
+            <BaseInput
+              id="bk-daily"
+              v-model="keepDaily"
+              type="number"
+              inputmode="numeric"
+              aria-label="Daily copies to keep"
+            />
+            <BaseInput
+              id="bk-weekly"
+              v-model="keepWeekly"
+              type="number"
+              inputmode="numeric"
+              aria-label="Weekly copies to keep"
+            />
+            <BaseInput
+              id="bk-monthly"
+              v-model="keepMonthly"
+              type="number"
+              inputmode="numeric"
+              aria-label="Monthly copies to keep"
+            />
           </div>
         </BaseField>
       </div>

@@ -38,8 +38,10 @@ const fill = (used: number, limit: number | null) => (limit ? Math.min(1, used /
           <dl class="hg-everyone-usage">
             <div>
               <dt>{{ quotaCopy.apps }}</dt>
-              <dd>{{ quotaCopy.of(String(p.usage.apps), p.limits.apps?.toString() ?? null) }}</dd>
-              <span class="hg-meter" :style="{ '--fill': fill(p.usage.apps, p.limits.apps) }" />
+              <dd>
+                {{ quotaCopy.of(String(p.usage.apps), p.limits.apps?.toString() ?? null) }}
+                <span class="hg-meter" :style="{ '--fill': fill(p.usage.apps, p.limits.apps) }" />
+              </dd>
             </div>
             <div>
               <dt>{{ quotaCopy.memory }}</dt>
@@ -50,11 +52,12 @@ const fill = (used: number, limit: number | null) => (limit ? Math.min(1, used /
                     p.limits.memoryMb === null ? null : gb(p.limits.memoryMb),
                   )
                 }}
+
+                <span
+                  class="hg-meter"
+                  :style="{ '--fill': fill(p.usage.memoryMb, p.limits.memoryMb) }"
+                />
               </dd>
-              <span
-                class="hg-meter"
-                :style="{ '--fill': fill(p.usage.memoryMb, p.limits.memoryMb) }"
-              />
             </div>
             <div>
               <dt>{{ quotaCopy.storage }}</dt>
@@ -65,16 +68,17 @@ const fill = (used: number, limit: number | null) => (limit ? Math.min(1, used /
                     p.limits.storageGb === null ? null : `${p.limits.storageGb} GB`,
                   )
                 }}
+
+                <span
+                  class="hg-meter"
+                  :style="{
+                    '--fill': fill(
+                      p.usage.storageBytes,
+                      p.limits.storageGb === null ? null : p.limits.storageGb * 1024 ** 3,
+                    ),
+                  }"
+                />
               </dd>
-              <span
-                class="hg-meter"
-                :style="{
-                  '--fill': fill(
-                    p.usage.storageBytes,
-                    p.limits.storageGb === null ? null : p.limits.storageGb * 1024 ** 3,
-                  ),
-                }"
-              />
             </div>
           </dl>
         </header>
@@ -121,12 +125,13 @@ const fill = (used: number, limit: number | null) => (limit ? Math.min(1, used /
   color: var(--hg-ink-muted);
 }
 .hg-everyone-usage dd {
-  margin: 2px 0 4px;
+  margin: 2px 0 0;
   font-size: var(--hg-size-sm);
   font-variant-numeric: tabular-nums;
 }
 .hg-meter {
   display: block;
+  margin-top: 4px;
   height: 3px;
   border-radius: 2px;
   background:

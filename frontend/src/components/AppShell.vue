@@ -2,7 +2,15 @@
 // The app frame: a side nav on the left (a bottom bar and a slim top bar on phones), and the page
 // to its right on the plain canvas (D94). Each navigation fades the page in.
 import { alertsCopy, helpCopy, menuCopy, navCopy, paletteCopy } from '@hangar/shared'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  watchEffect,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../brand/BrandMark.vue'
 import { IS_SITE } from '../demo/mode.ts'
@@ -16,13 +24,10 @@ import { type ThemePreference, useTheme } from '../theme/useTheme.ts'
 import type { Command } from '../lib/palette.ts'
 import { BaseIcon, type IconName } from '../ui/index.ts'
 import DemoSignUp from './DemoSignUp.vue'
-import AlertsDialog from './alerts/AlertsDialog.vue'
-import CommandPalette from './CommandPalette.vue'
 import ConnectionBanner from './ConnectionBanner.vue'
 import PageErrorBoundary from './PageErrorBoundary.vue'
-import HelpPanel from './HelpPanel.vue'
-import TourOverlay from './TourOverlay.vue'
 import { useHelp } from '../composables/useHelp.ts'
+import { useTour } from '../composables/useTour.ts'
 
 const session = useSessionStore()
 const modules = useModulesStore()
@@ -41,6 +46,13 @@ const inAdd = computed(() =>
 )
 const theme = useTheme()
 const help = useHelp()
+// Loaded the first time someone opens Help, with its snippets.
+const HelpPanel = defineAsyncComponent(() => import('./HelpPanel.vue'))
+// Search, Alerts and the tour load the first time they open, and then stay, so the first page
+// carries less. Each stays mounted after that so it can hand focus back when it closes.
+const CommandPalette = defineAsyncComponent(() => import('./CommandPalette.vue'))
+const AlertsDialog = defineAsyncComponent(() => import('./alerts/AlertsDialog.vue'))
+const TourOverlay = defineAsyncComponent(() => import('./TourOverlay.vue'))
 const mainNav = ref<HTMLElement | null>(null)
 const showCurrent = useCurrentInView(mainNav)
 // Module pages join the menu once they are known.
@@ -54,10 +66,16 @@ onMounted(() => {
   void modules.load()
 })
 onBeforeUnmount(() => alertsState.stop())
-const alertsLabel = computed(() => alertsCopy.open(alertsState.unread.value))
 
 // The command palette (Ctrl K or ⌘K): every page, app, setting and Guide chapter by name.
 const paletteOpen = ref(false)
+const tourState = useTour()
+const used = ref({ palette: false, alerts: false, tour: false })
+watchEffect(() => {
+  if (paletteOpen.value) used.value.palette = true
+  if (alertsOpen.value) used.value.alerts = true
+  if (tourState.current.value) used.value.tour = true
+})
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 const paletteShortcut = paletteCopy.shortcut(isMac)
 function onShortcut(event: KeyboardEvent) {
@@ -302,13 +320,13 @@ async function signOut() {
         <button
           type="button"
           class="hg-rail-item"
-          :aria-label="`${paletteCopy.open} (${paletteShortcut})`"
+          :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'"
           aria-haspopup="dialog"
           @click="paletteOpen = true"
         >
           <BaseIcon name="search" :size="19" />
-          <span class="hg-rail-label" aria-hidden="true">{{ paletteCopy.open }}</span>
-          <kbd class="hg-rail-kbd" aria-hidden="true">{{ paletteShortcut }}</kbd>
+          <span class="hg-rail-label">{{ paletteCopy.rail }}</span>
+          <kbd class="hg-rail-kbd">{{ paletteShortcut }}</kbd>
         </button>
         <span
           v-hint.right="liveLabel"
@@ -324,17 +342,19 @@ async function signOut() {
         <button
           type="button"
           class="hg-rail-item"
-          :aria-label="alertsLabel"
           :aria-haspopup="'dialog'"
           @click="alertsOpen = true"
         >
           <span class="hg-rail-bell">
             <BaseIcon name="bell" :size="19" />
-            <span v-if="alertsState.unread.value" class="hg-rail-count" aria-hidden="true">{{
+            <span v-if="alertsState.unread.value" class="hg-rail-count">{{
               alertsState.unread.value > 9 ? '9+' : alertsState.unread.value
             }}</span>
           </span>
-          <span class="hg-rail-label" aria-hidden="true">{{ alertsCopy.title }}</span>
+          <span class="hg-rail-label">{{ alertsCopy.title }}</span>
+          <span v-if="alertsState.unread.value" class="hg-visually-hidden">{{
+            alertsCopy.unreadSuffix
+          }}</span>
         </button>
         <RouterLink
           :to="{ name: 'account' }"
@@ -398,11 +418,16 @@ async function signOut() {
         </div>
       </main>
     </div>
-    <HelpPanel />
+    <HelpPanel v-if="help.open.value" />
   </div>
-  <TourOverlay />
-  <AlertsDialog v-model:visible="alertsOpen" />
-  <CommandPalette v-model:visible="paletteOpen" :nav="nav" :actions="paletteActions" />
+  <TourOverlay v-if="used.tour" />
+  <AlertsDialog v-if="used.alerts" v-model:visible="alertsOpen" />
+  <CommandPalette
+    v-if="used.palette"
+    v-model:visible="paletteOpen"
+    :nav="nav"
+    :actions="paletteActions"
+  />
 </template>
 
 <style scoped>
@@ -553,7 +578,9 @@ async function signOut() {
   color: var(--hg-ink);
 }
 .hg-rail-kbd {
+  flex: none;
   margin-left: auto;
+  white-space: nowrap;
   padding: 0 0.4em;
   border: 1px solid var(--hg-line);
   border-radius: 4px;

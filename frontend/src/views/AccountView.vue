@@ -196,7 +196,6 @@ const densityOptions: { label: string; value: Density }[] = [
           <div>
             <BaseButton
               type="submit"
-              variant="primary"
               :label="accountCopy.setPassword"
               :disabled="!firstPassword || busy !== null"
               :loading="busy === 'first-password'"
@@ -225,7 +224,6 @@ const densityOptions: { label: string; value: Density }[] = [
           <div>
             <BaseButton
               type="submit"
-              variant="primary"
               :label="accountCopy.changePassword"
               :disabled="!currentPassword || !newPassword || busy !== null"
               :loading="busy === 'password'"
@@ -287,7 +285,6 @@ const densityOptions: { label: string; value: Density }[] = [
           >
             <BaseButton
               v-if="!githubApp || showToken"
-              :variant="githubApp ? 'secondary' : 'primary'"
               icon="github"
               label="Save token"
               :disabled="!githubToken.trim() || busy !== null"

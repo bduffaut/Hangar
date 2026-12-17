@@ -120,7 +120,6 @@ onBeforeUnmount(() => {
         class="hg-radio-part"
         :class="`is-${p.state}`"
         :aria-pressed="part === p.name"
-        :aria-label="`${p.name}: ${copy.partStates[p.state]}`"
         @click="part = p.name"
       >
         <span class="hg-radio-dot" aria-hidden="true" />

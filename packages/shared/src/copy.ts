@@ -273,6 +273,8 @@ export const crumbCopy = {
 /** The command palette (Ctrl K or ⌘K): every place and action by name. */
 export const paletteCopy = {
   open: 'Search Hangar',
+  /** The menu's button: short enough to sit beside its shortcut without being cut. */
+  rail: 'Search',
   shortcut: (mac: boolean) => (mac ? '⌘K' : 'Ctrl K'),
   placeholder: 'Go to a page, an app, a setting or a guide…',
   nothing: (query: string) => `Nothing matches “${query}”.`,
@@ -1395,7 +1397,8 @@ export const legalCopy = {
 /** Alerts (D66): the bell, the list, and where they are sent. */
 export const alertsCopy = {
   title: 'Alerts',
-  open: (unread: number) => (unread ? `Alerts, ${unread} new` : 'Alerts'),
+  /** Read after the count and Alerts on the button, so its name starts with what it shows. */
+  unreadSuffix: ', new',
   none: 'Nothing to report. Failed deploys, failed jobs, apps that go down, and a filling disk show up here.',
   markRead: 'Mark all read',
   openApp: 'Open app',
@@ -1535,7 +1538,7 @@ export const starterCopy = {
 /** The help panel beside each page (D94): the page's own short help, and the tutorials. */
 export const helpCopy = {
   info: 'Info',
-  infoLabel: (page: string) => `Help for ${page}`,
+  infoLabel: (page: string) => `Info about ${page}`,
   open: 'Help',
   close: 'Close help',
   readMore: 'Read more in the Guide',
