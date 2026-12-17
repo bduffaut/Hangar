@@ -88,7 +88,13 @@ for (const [name, url] of PAGES) {
         ...main.querySelectorAll('a[href], button, input, select, textarea, [role="button"]'),
       ]
         .filter(visible)
-        .filter((el) => el.getBoundingClientRect().height < 24)
+        // A checkbox or radio inside its label is pressed through the whole label.
+        .filter((el) => {
+          const box = el.matches('input[type="checkbox"], input[type="radio"]')
+            ? (el.closest('label') ?? el)
+            : el
+          return box.getBoundingClientRect().height < 24
+        })
         .filter((el) => !(el.matches('a') && getComputedStyle(el).display === 'inline'))
         .filter((el) => !el.closest('.xterm, pre'))
         .map((el) => `${el.tagName.toLowerCase()} "${label(el)}"`)
