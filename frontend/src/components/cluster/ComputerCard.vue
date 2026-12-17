@@ -3,7 +3,14 @@ import type { ComputerUpdate, ComputerView } from '@hangar/shared'
 import { computed, ref } from 'vue'
 import { useClipboard } from '../../composables/useClipboard.ts'
 import { relativeTime } from '../../lib/format.ts'
-import { BaseButton, BaseField, BaseInput, BaseMessage } from '../../ui/index.ts'
+import {
+  BaseButton,
+  BaseField,
+  BaseIcon,
+  BaseInput,
+  BaseMessage,
+  type IconName,
+} from '../../ui/index.ts'
 import ComputerHealth from './ComputerHealth.vue'
 import ComputerTerminal from './ComputerTerminal.vue'
 
@@ -26,6 +33,17 @@ const STATES: Record<ComputerView['state'], string> = {
   in_use: 'In use',
   away: 'Away mode',
   paused: 'Paused',
+}
+
+const STATE_ICONS: Record<ComputerView['state'], IconName> = {
+  never: 'clock',
+  offline: 'x-circle',
+  joining: 'progress',
+  idle: 'check-circle',
+  working: 'progress',
+  in_use: 'user',
+  away: 'check-circle',
+  paused: 'minus-circle',
 }
 
 // What the state means and what happens next, in one or two sentences.
@@ -79,7 +97,10 @@ const copyWatcher = () =>
   <article class="hg-computer">
     <header class="hg-computer-head">
       <h3>{{ c.name }}</h3>
-      <strong :class="`is-${c.state}`">{{ STATES[c.state] }}</strong>
+      <span class="hg-computer-state" :class="`is-${c.state}`">
+        <BaseIcon :name="STATE_ICONS[c.state]" :size="16" />
+        {{ STATES[c.state] }}
+      </span>
     </header>
     <p>{{ meaning }}</p>
     <p class="hg-muted">
@@ -89,92 +110,70 @@ const copyWatcher = () =>
     </p>
 
     <BaseMessage v-if="c.watcherMissing" tone="warn" class="hg-computer-fix">
-      The Windows watcher is not running on this PC. It tells Hangar when you are using the mouse,
-      keyboard or a game, and without it the PC gets no jobs. Run this once in PowerShell opened as
-      administrator:
+      The Windows watcher is not running, so this PC gets no jobs. Run this once in PowerShell
+      opened as administrator:
       <code>{{ WATCHER }}</code>
       <BaseButton size="sm" icon="copy" label="Copy" @click="copyWatcher" />
     </BaseMessage>
 
-    <h4>Controls</h4>
-    <dl class="hg-computer-controls">
-      <div v-if="c.state !== 'never'">
-        <dt>
-          <template v-if="!c.awayUntil">
-            <BaseButton
-              size="sm"
-              :label="`Away for ${days} days`"
-              :disabled="busy"
-              @click="goAway"
-            />
-            <BaseField label="Days" :for="`away-days-${c.id}`" class="hg-computer-days">
-              <BaseInput :id="`away-days-${c.id}`" v-model="awayDays" inputmode="numeric" />
-            </BaseField>
-          </template>
-          <BaseButton
-            v-else
-            size="sm"
-            label="I'm back"
-            :disabled="busy"
-            @click="emit('update', { awayUntil: null })"
-          />
-        </dt>
-        <dd>
-          <template v-if="!c.awayUntil">
-            For when you leave the PC for a while: it takes jobs even if the mouse moves, and
-            Windows is kept from sleeping. Signing in or unlocking it ends away mode.
-          </template>
-          <template v-else>
-            Away until {{ until }}. Press this to go back to taking jobs only while the PC is idle.
-          </template>
-        </dd>
-      </div>
-      <div v-if="c.state !== 'never'">
-        <dt>
-          <BaseButton
-            size="sm"
-            variant="ghost"
-            :label="c.paused ? 'Resume' : 'Pause'"
-            :disabled="busy"
-            @click="emit('update', { paused: !c.paused })"
-          />
-        </dt>
-        <dd>
-          {{
-            c.paused
-              ? 'Lets it take jobs again.'
-              : 'Stops it taking jobs until you resume. A job it is running goes back to the queue.'
-          }}
-        </dd>
-      </div>
-      <div>
-        <dt>
-          <BaseButton
-            size="sm"
-            variant="ghost"
-            label="Remove"
-            :disabled="busy"
-            @click="emit('remove')"
-          />
-        </dt>
-        <dd v-if="c.state === 'never'">
-          It has not been set up yet. If you added it by mistake, or set the computer up under
-          another name, remove this one.
-        </dd>
-        <dd v-else>Takes it out of Hangar for good. To add it back, add it again.</dd>
-      </div>
-    </dl>
+    <div v-if="c.state !== 'never'" class="hg-computer-actions">
+      <template v-if="!c.awayUntil">
+        <BaseButton size="sm" :label="`Away for ${days} days`" :disabled="busy" @click="goAway" />
+        <BaseField label="Days" :for="`away-days-${c.id}`" class="hg-computer-days">
+          <BaseInput :id="`away-days-${c.id}`" v-model="awayDays" inputmode="numeric" />
+        </BaseField>
+      </template>
+      <BaseButton
+        v-else
+        size="sm"
+        label="I'm back"
+        :disabled="busy"
+        @click="emit('update', { awayUntil: null })"
+      />
+      <BaseButton
+        size="sm"
+        variant="ghost"
+        :label="c.paused ? 'Resume' : 'Pause'"
+        :disabled="busy"
+        @click="emit('update', { paused: !c.paused })"
+      />
+    </div>
+    <p v-if="c.state !== 'never'" class="hg-muted hg-computer-note">
+      <template v-if="!c.awayUntil">
+        Away takes jobs even while the mouse moves, until someone signs in or unlocks it.
+      </template>
+      <template v-else>Away until {{ until }}.</template>
+      Pause stops new jobs until you resume.
+    </p>
 
-    <h4>Is everything running?</h4>
-    <ComputerHealth :computer="c" />
-
-    <h4>Terminal</h4>
-    <ComputerTerminal
-      :computer="c"
-      :busy="busy"
-      @update="(body) => emit('update', body)"
-      @end="(name) => emit('end', name)"
-    />
+    <details class="hg-computer-more">
+      <summary>Health and terminal</summary>
+      <h4>Is everything running?</h4>
+      <ComputerHealth :computer="c" />
+      <h4>Terminal</h4>
+      <ComputerTerminal
+        :computer="c"
+        :busy="busy"
+        @update="(body) => emit('update', body)"
+        @end="(name) => emit('end', name)"
+      />
+      <h4>Remove</h4>
+      <p class="hg-muted">
+        {{
+          c.state === 'never'
+            ? 'It has not been set up yet. Remove it if you added it by mistake.'
+            : 'Takes it out of Hangar. A job it is running goes back to the queue.'
+        }}
+      </p>
+      <BaseButton
+        size="sm"
+        variant="danger"
+        icon="trash"
+        :label="`Remove ${c.name}`"
+        :disabled="busy"
+        @click="emit('remove')"
+      />
+    </details>
   </article>
 </template>
 
@@ -208,40 +207,40 @@ const copyWatcher = () =>
 .is-joining {
   color: var(--hg-status-building);
 }
+.hg-computer-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hg-space-1);
+  font-weight: var(--hg-weight-semibold);
+}
 .hg-computer h4 {
-  margin: var(--hg-space-3) 0 0;
+  margin: var(--hg-space-4) 0 var(--hg-space-2);
   font-size: var(--hg-size-sm);
   color: var(--hg-ink-muted);
 }
-.hg-computer-controls {
-  margin: 0;
-  display: grid;
-  gap: var(--hg-space-3);
-}
-.hg-computer-controls > div {
-  display: grid;
-  grid-template-columns: 13rem 1fr;
-  gap: var(--hg-space-1) var(--hg-space-3);
-  align-items: start;
-}
-.hg-computer-controls dt {
+.hg-computer-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: var(--hg-space-2);
-}
-.hg-computer-controls dd {
-  margin: 0;
-  color: var(--hg-ink-muted);
-  font-size: var(--hg-size-base);
+  margin-top: var(--hg-space-2);
 }
 .hg-computer-days {
   width: 4.5rem;
 }
-@media (max-width: 40rem) {
-  .hg-computer-controls > div {
-    grid-template-columns: 1fr;
-  }
+.hg-computer-note {
+  font-size: var(--hg-size-sm);
+}
+.hg-computer-more {
+  margin-top: var(--hg-space-2);
+}
+.hg-computer-more summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--hg-accent);
+  font-weight: var(--hg-weight-medium);
 }
 .hg-computer-fix :deep(.p-message-text) {
   display: grid;
