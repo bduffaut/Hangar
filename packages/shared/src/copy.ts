@@ -1395,8 +1395,8 @@ export const legalCopy = {
 /** Alerts (D66): the bell, the list, and where they are sent. */
 export const alertsCopy = {
   title: 'Alerts',
-  /** Starts with what the button shows (the count, then Alerts), so voice control can say it. */
-  open: (unread: number) => (unread ? `${unread > 9 ? '9+' : unread} Alerts, new` : 'Alerts'),
+  /** Read after the count and Alerts on the button, so its name starts with what it shows. */
+  unreadSuffix: ', new',
   none: 'Nothing to report. Failed deploys, failed jobs, apps that go down, and a filling disk show up here.',
   markRead: 'Mark all read',
   openApp: 'Open app',
