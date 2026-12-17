@@ -98,7 +98,7 @@ const copyWatcher = () =>
 
     <h4>Controls</h4>
     <dl class="hg-computer-controls">
-      <div>
+      <div v-if="c.state !== 'never'">
         <dt>
           <template v-if="!c.awayUntil">
             <BaseButton
@@ -129,7 +129,7 @@ const copyWatcher = () =>
           </template>
         </dd>
       </div>
-      <div>
+      <div v-if="c.state !== 'never'">
         <dt>
           <BaseButton
             size="sm"
@@ -157,7 +157,11 @@ const copyWatcher = () =>
             @click="emit('remove')"
           />
         </dt>
-        <dd>Takes it out of Hangar for good. To add it back, add it again.</dd>
+        <dd v-if="c.state === 'never'">
+          It has not been set up yet. If you added it by mistake, or set the computer up under
+          another name, remove this one.
+        </dd>
+        <dd v-else>Takes it out of Hangar for good. To add it back, add it again.</dd>
       </div>
     </dl>
 
