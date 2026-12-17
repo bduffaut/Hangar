@@ -15,7 +15,7 @@ itself. Only admins can use this.
 
 1. On Windows, install WSL2 with Ubuntu (`wsl --install -d Ubuntu-24.04` in PowerShell) and, for a
    graphics card, the NVIDIA driver in Windows.
-2. Open **Computers**, type a name under **Add a computer**, and press **Add**.
+2. Open **Computers**, then the **Add a computer** tab. Type a name and press **Add**.
 3. Run the command it shows inside **Ubuntu**, not in PowerShell: it is a Linux command. It asks
    for your Ubuntu password. Open the Tailscale link if it shows one.
 4. The page notices when the computer connects and shows the last step, with a button that copies
@@ -56,18 +56,22 @@ Each computer shows one word for what it is doing, and a sentence that says why.
   if the mouse moves, and Windows is kept from sleeping. Signing in or unlocking the PC ends it, and
   so does **I'm back**.
 - **Pause** stops it taking jobs; a job it is running goes back to the queue. **Resume** undoes it.
-- **Remove** takes it out of Hangar.
+- **Remove** takes it out of Hangar. It is under **Health and terminal**, at the bottom of the
+  computer's card, with the terminal and the health checks.
+
+The page has three tabs: **Computers** (each computer and its controls), **Jobs** (the queue, and
+**Queue a job**) and **Add a computer** (the setup steps).
 
 ## How to check a computer works
 
-Under **Queue a job**, press **Fill in a graphics card test** (or **Fill in a test job** when no
+On the **Jobs** tab, press **Queue a job**, then **Fill in a graphics card test** (or **Fill in a test job** when no
 computer has a graphics card), then **Queue it**. The job prints what the computer has; for the
 graphics card it runs `nvidia-smi`. Its log opens under **Queue** when it ends. To start it at once
 instead of waiting for the computer to be idle, press **Away** on the computer, then **I'm back**.
 
 ## How to queue a job
 
-1. Under **Queue a job**, give it a **Name** and an **Image**, like `python:3.13`.
+1. On the **Jobs** tab, press **Queue a job**. Give it a **Name** and an **Image**, like `python:3.13`.
 2. Optionally give a **Command**. Files it saves in `/data` stay on that computer until you delete
    the job in Hangar.
 3. Pick the cores, memory and whether it needs the graphics card, then press **Queue it**.
@@ -99,7 +103,7 @@ the jobs agent, Hangar's agent and the terminal. A few things only you can set, 
 4. Press **Away for 7 days** on the computer, and check **Is everything running?** shows every
    part running.
 
-Under **Is everything running?**, each computer shows when Windows and Linux last started, and each part with what it is for:
+Under **Health and terminal**, then **Is everything running?**, each computer shows when Windows and Linux last started, and each part with what it is for:
 **Tailscale** (the private link to Hangar), **Jobs** (k3s, which runs the jobs), **Hangar agent**
 (which says whether someone is using the PC) and **Terminal**. A part in red is not running. It also
 counts how often a part started again by itself since Linux started. If Linux does not start with Windows yet, Hangar says so and shows
