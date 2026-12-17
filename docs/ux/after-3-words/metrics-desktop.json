@@ -1,0 +1,295 @@
+{
+  "home": {
+    "words": 424,
+    "wordsFirstScreen": 110,
+    "textElements": 195,
+    "textUnder16": 122,
+    "textUnder13": 0,
+    "controls": 45,
+    "controlsUnder24": 12,
+    "controlsUnder40": 15,
+    "primaryButtons": 1,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 1
+  },
+  "apps": {
+    "words": 794,
+    "wordsFirstScreen": 170,
+    "textElements": 171,
+    "textUnder16": 53,
+    "textUnder13": 0,
+    "controls": 65,
+    "controlsUnder24": 2,
+    "controlsUnder40": 10,
+    "primaryButtons": 0,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 0
+  },
+  "apps-jellyfin": {
+    "words": 322,
+    "wordsFirstScreen": 183,
+    "textElements": 67,
+    "textUnder16": 12,
+    "textUnder13": 0,
+    "controls": 19,
+    "controlsUnder24": 0,
+    "controlsUnder40": 10,
+    "primaryButtons": 1,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable",
+      "JetBrains Mono Variable"
+    ],
+    "commands": 0
+  },
+  "start": {
+    "words": 116,
+    "wordsFirstScreen": 116,
+    "textElements": 20,
+    "textUnder16": 1,
+    "textUnder13": 0,
+    "controls": 6,
+    "controlsUnder24": 0,
+    "controlsUnder40": 1,
+    "primaryButtons": 0,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 0
+  },
+  "publish": {
+    "words": 204,
+    "wordsFirstScreen": 172,
+    "textElements": 64,
+    "textUnder16": 26,
+    "textUnder13": 0,
+    "controls": 15,
+    "controlsUnder24": 1,
+    "controlsUnder40": 4,
+    "primaryButtons": 2,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable",
+      "JetBrains Mono Variable"
+    ],
+    "commands": 0
+  },
+  "projects-new": {
+    "words": 276,
+    "wordsFirstScreen": 125,
+    "textElements": 56,
+    "textUnder16": 10,
+    "textUnder13": 0,
+    "controls": 10,
+    "controlsUnder24": 1,
+    "controlsUnder40": 4,
+    "primaryButtons": 1,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 0
+  },
+  "project-overview": {
+    "words": 298,
+    "wordsFirstScreen": 139,
+    "textElements": 95,
+    "textUnder16": 38,
+    "textUnder13": 0,
+    "controls": 18,
+    "controlsUnder24": 3,
+    "controlsUnder40": 8,
+    "primaryButtons": 2,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 0
+  },
+  "project-logs": {
+    "words": 179,
+    "wordsFirstScreen": 165,
+    "textElements": 59,
+    "textUnder16": 40,
+    "textUnder13": 0,
+    "controls": 24,
+    "controlsUnder24": 1,
+    "controlsUnder40": 10,
+    "primaryButtons": 2,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable",
+      "JetBrains Mono Variable"
+    ],
+    "commands": 0
+  },
+  "project-settings": {
+    "words": 684,
+    "wordsFirstScreen": 133,
+    "textElements": 129,
+    "textUnder16": 18,
+    "textUnder13": 0,
+    "controls": 56,
+    "controlsUnder24": 2,
+    "controlsUnder40": 26,
+    "primaryButtons": 5,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 0
+  },
+  "deployment": {
+    "words": 203,
+    "wordsFirstScreen": 203,
+    "textElements": 80,
+    "textUnder16": 49,
+    "textUnder13": 0,
+    "controls": 11,
+    "controlsUnder24": 2,
+    "controlsUnder40": 6,
+    "primaryButtons": 0,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable",
+      "JetBrains Mono Variable"
+    ],
+    "commands": 0
+  },
+  "settings-network": {
+    "words": 224,
+    "wordsFirstScreen": 215,
+    "textElements": 37,
+    "textUnder16": 7,
+    "textUnder13": 0,
+    "controls": 12,
+    "controlsUnder24": 2,
+    "controlsUnder40": 3,
+    "primaryButtons": 1,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 2
+  },
+  "settings-backups": {
+    "words": 288,
+    "wordsFirstScreen": 179,
+    "textElements": 67,
+    "textUnder16": 14,
+    "textUnder13": 0,
+    "controls": 25,
+    "controlsUnder24": 0,
+    "controlsUnder40": 5,
+    "primaryButtons": 1,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 0
+  },
+  "computers": {
+    "words": 766,
+    "wordsFirstScreen": 241,
+    "textElements": 101,
+    "textUnder16": 19,
+    "textUnder13": 0,
+    "controls": 29,
+    "controlsUnder24": 1,
+    "controlsUnder40": 17,
+    "primaryButtons": 0,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 1
+  },
+  "people": {
+    "words": 375,
+    "wordsFirstScreen": 229,
+    "textElements": 87,
+    "textUnder16": 46,
+    "textUnder13": 0,
+    "controls": 15,
+    "controlsUnder24": 0,
+    "controlsUnder40": 7,
+    "primaryButtons": 3,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 0
+  },
+  "account": {
+    "words": 289,
+    "wordsFirstScreen": 178,
+    "textElements": 58,
+    "textUnder16": 8,
+    "textUnder13": 0,
+    "controls": 32,
+    "controlsUnder24": 9,
+    "controlsUnder40": 16,
+    "primaryButtons": 2,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable",
+      "JetBrains Mono Variable"
+    ],
+    "commands": 0
+  },
+  "guide": {
+    "words": 1145,
+    "wordsFirstScreen": 198,
+    "textElements": 221,
+    "textUnder16": 2,
+    "textUnder13": 0,
+    "controls": 66,
+    "controlsUnder24": 17,
+    "controlsUnder40": 44,
+    "primaryButtons": 0,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 0
+  },
+  "metrics": {
+    "words": 171,
+    "wordsFirstScreen": 93,
+    "textElements": 84,
+    "textUnder16": 57,
+    "textUnder13": 0,
+    "controls": 10,
+    "controlsUnder24": 1,
+    "controlsUnder40": 10,
+    "primaryButtons": 0,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 0
+  },
+  "security": {
+    "words": 182,
+    "wordsFirstScreen": 169,
+    "textElements": 28,
+    "textUnder16": 12,
+    "textUnder13": 0,
+    "controls": 7,
+    "controlsUnder24": 2,
+    "controlsUnder40": 6,
+    "primaryButtons": 1,
+    "families": [
+      "Barlow Semi Condensed",
+      "IBM Plex Sans Variable"
+    ],
+    "commands": 1
+  }
+}
