@@ -49,11 +49,10 @@ test('the tour shows the dashboard and sends actions to the install guide', asyn
   await expect(page.getByRole('dialog', { name: 'Server at a glance' })).toBeVisible()
   await page.getByRole('button', { name: 'Skip tour' }).click()
   await expect(page.getByText('recipes-api').first()).toBeVisible()
-  // The launcher: a tile per app, catalog apps first under their own name.
-  const tiles = page.locator('.hg-launcher-tile')
-  await expect(tiles.nth(0)).toContainText('Home Assistant')
-  await expect(tiles.nth(1)).toContainText('Immich')
-  await expect(tiles.nth(2)).toContainText('Jellyfin')
+  // Your apps: a table with headers, the app whose last deploy failed first.
+  const apps = page.locator('[data-widget="hangar.projects"] table')
+  await expect(apps.getByRole('columnheader', { name: 'Status' })).toBeVisible()
+  await expect(apps.locator('tbody tr').first()).toContainText('recipes-api')
   await page.screenshot({ path: 'test-results/tour-home.png', fullPage: true })
 
   // An app made of several parts: Logs list them and plays any one's output.
@@ -73,7 +72,9 @@ test('the tour shows the dashboard and sends actions to the install guide', asyn
   await expect(page.getByText('hangar.tail1234.ts.net:25565').first()).toBeVisible()
   await expect(page.getByRole('link', { name: /sslip\.io/ })).toHaveCount(0)
   await page.goto('/tour')
-  await expect(page.locator('button.hg-launcher-tile[data-app="minecraft"]')).toBeVisible()
+  await expect(page.locator('[data-project="minecraft"]')).toContainText(
+    'hangar.tail1234.ts.net:25565',
+  )
   // The admin's list of every port an app holds on the computer.
   await page.goto('/tour/settings/network')
   const ports = page.locator('table.hg-ports')

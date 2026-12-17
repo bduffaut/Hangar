@@ -373,7 +373,7 @@ export const dashboardCopy = {
     },
     projects: {
       title: 'Your apps',
-      description: 'Every app with its address, last commit, and status.',
+      description: 'Every app with its state, address and last deploy.',
     },
     launcher: {
       title: 'Quick open',
@@ -1120,7 +1120,7 @@ export const demoCopy = {
       route: { name: 'home' },
       target: 'projects',
       title: 'Your apps',
-      body: 'One row per app: its address, the commit it runs, and its status. The lights are its latest deploys, newest on the right.',
+      body: 'One row per app: its status, its address and when it last deployed. Apps that need you come first. Open an app to see its commit and recent deploys.',
     },
     {
       route: { name: 'project', params: { name: 'portfolio', tab: 'visitors' } },

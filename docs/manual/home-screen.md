@@ -4,21 +4,25 @@
 readings from this computer and how its deploys went over the last two weeks. Below it are widgets you can
 arrange however you like.
 
+A new install starts with three: **Deploys in progress**, **Your apps** and **Visitors**. Together
+they answer whether anything is deploying, whether any app needs you, and whether people use your
+apps. Add the others from **Customize**.
+
 ## The widgets
 
-| Widget                  | What it shows                                                |
-| ----------------------- | ------------------------------------------------------------ |
-| **Deploys in progress** | Deploys under way, stage by stage.                           |
-| **Your apps**           | Every app with its address, last commit and status.          |
-| **Quick open**          | One tile per app. Click a tile to open the app in a new tab. |
-| **Recent deploys**      | The newest deploy of each app.                               |
-| **Visitors**            | People opening your public sites this week, site by site.    |
-| **Deploy results**      | How recent deploys ended, per app.                           |
-| **CPU, Memory, Disk**   | Use of each, with its trend.                                 |
-| **CPU temperature**     | How hot the processor runs.                                  |
-| **Battery**             | Charge left, for a laptop server.                            |
-| **Up for**              | Time since the server last started.                          |
-| **Server**              | Processor, kernel and Hangar version.                        |
+| Widget                  | What it shows                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------- |
+| **Deploys in progress** | Deploys under way, stage by stage.                                                 |
+| **Your apps**           | Every app with its status, address and last deploy. Apps that need you come first. |
+| **Quick open**          | One tile per app. Click a tile to open the app in a new tab.                       |
+| **Recent deploys**      | The newest deploy of each app.                                                     |
+| **Visitors**            | People opening your public sites this week, site by site.                          |
+| **Deploy results**      | How recent deploys ended, per app.                                                 |
+| **CPU, Memory, Disk**   | Use of each, with its trend.                                                       |
+| **CPU temperature**     | How hot the processor runs.                                                        |
+| **Battery**             | Charge left, for a laptop server.                                                  |
+| **Up for**              | Time since the server last started.                                                |
+| **Server**              | Processor, kernel and Hangar version.                                              |
 
 Some apps from the catalog add a widget of their own, like a media server's latest additions.
 Set one up from that app's **Settings**, under **Home screen widget**.
