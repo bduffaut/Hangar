@@ -157,10 +157,10 @@ const time = (iso: string) =>
     />
     <template v-else>
       <div class="hg-toolbar">
-        <BaseSegmented v-model="show" :options="showOptions" label="Show deployments" />
+        <BaseSegmented v-model="show" :options="showOptions" label="Show deploys" />
         <div class="hg-search">
           <label for="deploy-search" class="hg-visually-hidden"
-            >Find a deployment by commit, ID, or number</label
+            >Find a deploy by commit, ID or number</label
           >
           <BaseInput
             id="deploy-search"
@@ -179,13 +179,13 @@ const time = (iso: string) =>
       </div>
 
       <p v-if="loaded && shown.length === 0" class="hg-muted hg-no-match">
-        No deployment matches. Clear the search or show all of them.
+        No deploy matches. Clear the search or show all of them.
       </p>
 
       <div v-else class="hg-table-wrap hg-glass is-solid">
         <table class="hg-table">
           <caption class="hg-visually-hidden">
-            Deployments of
+            Deploys of
             {{
               project.name
             }}, newest first
@@ -193,7 +193,7 @@ const time = (iso: string) =>
           <thead>
             <tr>
               <th scope="col"><span class="hg-visually-hidden">Course</span></th>
-              <th scope="col">Deployment</th>
+              <th scope="col">Deploy</th>
               <th scope="col">
                 <span v-hint="flightRecorderCopy.tailNumberMeaning" tabindex="0">{{
                   flightRecorderCopy.tailNumber

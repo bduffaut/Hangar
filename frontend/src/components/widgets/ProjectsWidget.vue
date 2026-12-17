@@ -43,16 +43,13 @@ const edge = (project: ProjectView) =>
       :title="emptyCopy.projects.title"
       :body="emptyCopy.projects.body"
     >
-      <RouterLink v-slot="{ navigate }" :to="{ name: 'apps' }" custom>
+      <RouterLink v-slot="{ navigate }" :to="{ name: 'add' }" custom>
         <BaseButton
           variant="primary"
-          icon="grid"
+          icon="plus"
           :label="emptyCopy.projects.action"
           @click="navigate"
         />
-      </RouterLink>
-      <RouterLink v-slot="{ navigate }" :to="{ name: 'publish' }" custom>
-        <BaseButton icon="upload" :label="emptyCopy.projects.secondary" @click="navigate" />
       </RouterLink>
     </EmptyState>
     <ul v-else class="hg-strip-rack">
@@ -107,7 +104,7 @@ const edge = (project: ProjectView) =>
               {{ relativeTime(project.latest.createdAt, now) }}</span
             >
           </template>
-          <span v-else class="hg-muted">No deployments yet</span>
+          <span v-else class="hg-muted">No deploys yet</span>
         </span>
         <span class="hg-strip-lights"><RunwayLights :recent="project.recent" :slots="8" /></span>
         <span class="hg-strip-memory">

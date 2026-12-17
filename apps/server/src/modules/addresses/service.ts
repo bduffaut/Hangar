@@ -6,7 +6,7 @@ import { checkAddress, CHECK_TIMEOUT } from '../settings/reachability.ts'
 import { saveAddressSample } from '../insight/repo.ts'
 import { type AddressCheck, deleteOtherChecks, listChecks, saveCheck } from './repo.ts'
 
-// What the Control Tower shows beside each public address comes from here, and always from a real
+// What the dashboard shows beside each public address comes from here, and always from a real
 // request: core asks for the address over the internet, through Cloudflare and the tunnel, and
 // stores what happened. Nothing is assumed from timers or from the deploy having succeeded.
 
@@ -24,7 +24,7 @@ const APP_DOWN_STATUSES = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 
 async function askApp(hostname: string): Promise<Result> {
   const notAnswering = (detail: string): Result => ({
     status: 'app_down',
-    message: `${hostname} reaches this Hangar, but the app ${detail}. Check the Radio tab for its output.`,
+    message: `${hostname} reaches this Hangar, but the app ${detail}. Check the Logs tab for its output.`,
   })
   const started = performance.now()
   try {

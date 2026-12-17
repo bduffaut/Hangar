@@ -6,6 +6,20 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Plain words and a tidier menu (2026-12-17)
+
+- **One set of words everywhere.** The flight names are gone from the dashboard and the Guide:
+  Instruments is **Metrics**, Radar is **Security**, Radio is **Logs**, and a deploy is **Queued**,
+  **Building**, **Starting**, **Live**, **Failed** or **Stopped**. A test fails if an old word or a
+  second name for an app comes back.
+- **Add an app** opens one page with the two common choices, deploying from GitHub or installing a
+  ready-made app, and the rarer ones under **Advanced**.
+- **Your apps** is its own page: a table with headers for status, address and last deploy, and a
+  search box.
+- The menu is grouped into Apps, Server, Team and Help. On a phone the bottom bar keeps four places
+  and a **Menu** button opens the rest.
+- Pages inside another show where you are, like **Your apps / blog / Deploy #3**, and each part links
+  back.
 ### Easier to read (2026-12-17)
 
 - **Bigger, clearer type.** Text is IBM Plex Sans at 16 px; nothing on a page is smaller than

@@ -55,7 +55,7 @@ describe('threat detection', () => {
     expect(isProbe('/blog/wp-tips')).toBe(false)
   })
 
-  it('finds password guessing at the Control Tower and the apps', () => {
+  it('finds password guessing at the dashboard and the apps', () => {
     const signIns = Array.from({ length: 12 }, (_, i) => ({
       at: now,
       ip: '198.51.100.7',
@@ -69,7 +69,7 @@ describe('threat detection', () => {
       subject: 'ip:198.51.100.7',
       severity: 'high',
     })
-    expect(found[0]!.detail).toContain('12 failed sign-ins to the Control Tower (as root, admin)')
+    expect(found[0]!.detail).toContain('12 failed sign-ins to the dashboard (as root, admin)')
     expect(threatFindings({ signIns: signIns.slice(0, 9), requests: [] })).toEqual([])
   })
 

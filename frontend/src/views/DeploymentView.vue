@@ -7,6 +7,7 @@ import {
   type LogLineView,
   toastCopy,
   triggerCopy,
+  appsListCopy,
 } from '@hangar/shared'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -190,16 +191,15 @@ async function rollback() {
 
 <template>
   <template v-if="deployment">
-    <PageHeader :title="`Deployment #${deployment.number}`">
-      <template #before>
-        <RouterLink
-          v-if="project"
-          :to="{ name: 'project', params: { name: project.name } }"
-          class="hg-back"
-        >
-          {{ project.name }}
-        </RouterLink>
-      </template>
+    <PageHeader
+      :title="`Deploy #${deployment.number}`"
+      :crumbs="[
+        { label: appsListCopy.title, to: { name: 'projects' } },
+        ...(project
+          ? [{ label: project.name, to: { name: 'project', params: { name: project.name } } }]
+          : []),
+      ]"
+    >
       <template #meta>
         <div class="hg-deploy-meta">
           <StatusBadge :status="deployment.status" />
@@ -330,11 +330,11 @@ async function rollback() {
 
   <EmptyState
     v-else-if="loadState === 'not_found'"
-    title="That deployment does not exist."
-    body="It may belong to a deleted project."
+    title="That deploy does not exist."
+    body="It may belong to a deleted app."
   >
-    <RouterLink v-slot="{ navigate }" :to="{ name: 'home' }" custom>
-      <BaseButton variant="primary" label="Back to projects" @click="navigate" />
+    <RouterLink v-slot="{ navigate }" :to="{ name: 'projects' }" custom>
+      <BaseButton variant="primary" label="Back to your apps" @click="navigate" />
     </RouterLink>
   </EmptyState>
 

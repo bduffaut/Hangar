@@ -1,6 +1,6 @@
 # Reach your dashboard from anywhere
 
-Your Control Tower controls everything on your Hangar computer, so it should not be on the public
+Your dashboard controls everything on your Hangar computer, so it should not be on the public
 internet. Hangar puts it on your **Tailscale network** instead: a private network made of your own
 devices, wherever they are.
 
@@ -15,14 +15,14 @@ devices, wherever they are.
 
 1. Install Tailscale from [tailscale.com/download](https://tailscale.com/download).
 2. Sign in with the **same account** your Hangar computer uses.
-3. Open your Control Tower address, for example `https://hangar.tail1234.ts.net`. Bookmark it, or
+3. Open your dashboard address, for example `https://hangar.tail1234.ts.net`. Bookmark it, or
    on a phone, add it to your home screen.
 
 Your address is shown in the dashboard under **Settings → Network** (admins), and on the computer
 with `sudo hangar-doctor`.
 
 If a device cannot open it, check that Tailscale is on there and lists the Hangar computer as
-connected. More in [Troubleshooting](troubleshooting.md#the-control-tower-does-not-open).
+connected. More in [Troubleshooting](troubleshooting.md#the-dashboard-does-not-open).
 
 ## HTTPS
 
@@ -33,7 +33,7 @@ Turn on **HTTPS Certificates** in the Tailscale admin console under
 sudo hangar-tailscale
 ```
 
-The Control Tower moves to `https://…ts.net`, with a real certificate that Tailscale renews. Without
+The dashboard moves to `https://…ts.net`, with a real certificate that Tailscale renews. Without
 it, the address is `http://…ts.net`: still private, and still encrypted by Tailscale itself.
 `sudo hangar-doctor` says which one you have.
 

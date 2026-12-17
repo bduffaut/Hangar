@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { addCopy } from '@hangar/shared'
 import type { ComposeNote, ComposePlan } from '@hangar/shared'
 import { computed, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -128,13 +129,8 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
   <PageHeader
     title="Import a compose file"
     subtitle="Paste a docker-compose.yml or pick one from GitHub. Hangar shows what it would create before it creates anything."
-  >
-    <template #before>
-      <RouterLink :to="{ name: 'apps' }" class="hg-back">
-        <BaseIcon name="chevron" :size="14" class="hg-back-icon" /> Apps
-      </RouterLink>
-    </template>
-  </PageHeader>
+    :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"
+  />
 
   <div class="hg-compose">
     <HgPanel title="The file">

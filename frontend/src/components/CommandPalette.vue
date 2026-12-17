@@ -11,7 +11,7 @@ import { BaseIcon } from '../ui/index.ts'
 
 const visible = defineModel<boolean>('visible', { default: false })
 const props = defineProps<{
-  nav: { to: string; label: string }[]
+  nav: { to: string; label: string; params?: Record<string, string> }[]
   actions: Command[]
 }>()
 
@@ -58,10 +58,10 @@ async function loadGuide() {
 
 const commands = computed<Command[]>(() => [
   ...props.nav.map((item) => ({
-    id: `page-${item.to}`,
+    id: `page-${item.to}-${item.params?.section ?? ''}`,
     label: item.label,
     group: paletteCopy.groups.pages,
-    to: { name: item.to },
+    to: { name: item.to, params: item.params },
   })),
   {
     id: 'page-account',

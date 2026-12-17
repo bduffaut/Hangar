@@ -9,7 +9,7 @@ Hangar is three containers, started by Docker from `/opt/hangar/docker-compose.y
 
 | Container      | What it does                                                                       |
 | -------------- | ---------------------------------------------------------------------------------- |
-| `hangar-core`  | The Control Tower, its API and the worker that builds and starts your apps.        |
+| `hangar-core`  | The dashboard, its API and the worker that builds and starts your apps.            |
 | `hangar-db`    | Postgres. It holds everything Hangar knows: apps, deploys, logs, people, settings. |
 | `hangar-proxy` | Traefik. It sends each address to the right app, and the tower's address to core.  |
 

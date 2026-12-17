@@ -9,7 +9,7 @@ import { ADDRESS_CHECK_PATH, ENTRYPOINT_HEADER } from '../platform/proxy.ts'
  * reach it through the visitor's browser.
  */
 export interface AccessPolicy {
-  /** Hostnames (with port, if any) that serve the Control Tower on the LAN. */
+  /** Hostnames (with port, if any) that serve the dashboard on the LAN. */
   towerHosts: Set<string>
   /** `hooks.<default domain>`, which only serves webhooks. */
   hooksHost: string | null

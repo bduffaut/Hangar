@@ -20,6 +20,6 @@ its own, so you can try a change before you merge it.
    both when it sets the webhook up for you.
 4. Turn on **Pull request previews**.
 
-Open a pull request and its preview appears on the home screen and in Projects within a minute.
+Open a pull request and its preview appears on the home screen and in **Your apps** within a minute.
 
 `previews: true` on the app in `hangar.yml` does the same.

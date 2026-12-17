@@ -2,12 +2,12 @@
 
 Hangar needs to read your repositories to build them. There are two ways to connect, and both
 give Hangar **read-only** access to the repositories you choose. Each person connects their own
-GitHub, used only for their own projects.
+GitHub, used only for their own apps.
 
 - **Sign in with GitHub** is easiest when several people share the Hangar, or if you would rather
   not manage tokens. An admin sets it up once.
-- **A personal access token** takes two minutes and needs no setup by an admin. The Preflight
-  Checklist asks for one.
+- **A personal access token** takes two minutes and needs no setup by an admin. **Set up
+  Hangar** asks for one.
 
 Public repositories need neither: see [Public repositories](#public-repositories).
 
@@ -23,7 +23,7 @@ After that, each person:
 
 1. Opens **Account** and presses **Connect with GitHub**.
 2. Presses **Choose repositories** and picks which repositories Hangar may see. Include the
-   repositories of projects you already have.
+   repositories of apps you already have.
 
 The sign-in page then also offers **Sign in with GitHub**, for accounts that already exist. The
 app asks GitHub for read access to code and metadata, and permission to add webhooks.
@@ -44,10 +44,10 @@ commit". Make a new one and paste it the same way.
 
 ## How you know it works
 
-**Publish** lists your repositories. A repository missing from the list is not shared with Hangar:
+**Add an app → Deploy from GitHub** lists your repositories. A repository missing from the list is not shared with Hangar:
 press **Choose repositories on GitHub** (or add it to your token) and come back.
 
 ## Public repositories
 
-Public repositories deploy without any GitHub connection. On the home screen, press **New
-project** and paste the repository's address, like `https://github.com/you/app`.
+Public repositories deploy without any GitHub connection. Open **Add an app → Advanced → Set up
+by hand** and paste the repository's address, like `https://github.com/you/app`.

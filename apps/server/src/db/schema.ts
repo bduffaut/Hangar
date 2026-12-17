@@ -643,7 +643,7 @@ export const configRevisions = pgTable(
 )
 
 /**
- * What Radar found (D82), one row per thing: `key` is `<check>:<subject>`, so finding it again
+ * What Security found (D82), one row per thing: `key` is `<check>:<subject>`, so finding it again
  * updates the row. A finding no longer found is resolved; found again, it reopens. `ignoredAt`
  * marks one someone chose to live with: still listed, never alerted. Rows resolved over 30 days ago
  * are removed.
@@ -659,7 +659,7 @@ export const radarFindings = pgTable(
     title: text().notNull(),
     detail: text().notNull(),
     steps: jsonb().$type<string[]>().notNull().default([]),
-    /** What the fix does, when Radar can make it: an id its sweep knows, and the words shown. */
+    /** What the fix does, when Security can make it: an id its sweep knows, and the words shown. */
     fix: jsonb().$type<{ id: string; label: string; effect: string } | null>(),
     firstSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

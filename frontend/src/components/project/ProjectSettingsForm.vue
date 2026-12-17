@@ -506,7 +506,7 @@ function goTo(id: string) {
           <AppMove :project="project" />
         </section>
         <section id="ps-delete" class="hg-settings-section" data-section="Delete">
-          <HgPanel title="Delete project" class="hg-danger">
+          <HgPanel title="Delete app" class="hg-danger">
             <p class="hg-muted hg-danger-body">{{ confirmCopy.deleteProject.body }}</p>
             <div class="hg-danger-action">
               <BaseButton

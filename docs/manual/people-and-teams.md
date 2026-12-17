@@ -28,7 +28,7 @@ admins.
 2. Send them the link. It works once, for 7 days, and is shown only once.
 3. They open it, choose a username and password (or continue with GitHub), and they are in.
 
-They need to be able to reach the Control Tower's address, usually by joining your Tailscale
+They need to be able to reach the dashboard's address, usually by joining your Tailscale
 network: see [Share Hangar with family or a team](../guides/sharing.md).
 
 ### Roles

@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { type AccountView, checkProjectName, navCopy, publishCopy, schemas } from '@hangar/shared'
+import {
+  type AccountView,
+  checkProjectName,
+  navCopy,
+  publishCopy,
+  schemas,
+  addCopy,
+} from '@hangar/shared'
 import { computed, onMounted, ref } from 'vue'
 import type { z } from 'zod'
 import { useRouter } from 'vue-router'
@@ -123,7 +130,11 @@ const chooseRepos = () =>
 </script>
 
 <template>
-  <PageHeader :title="publishCopy.title" :subtitle="publishCopy.subtitle(serverName)">
+  <PageHeader
+    :title="publishCopy.title"
+    :subtitle="publishCopy.subtitle(serverName)"
+    :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"
+  >
     <template #actions>
       <BaseButton
         v-if="account?.githubApp && account.github.connected"

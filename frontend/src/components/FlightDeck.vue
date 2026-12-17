@@ -135,7 +135,7 @@ const historyLabel = computed(() => {
     </div>
 
     <div class="hg-deck-traffic">
-      <h2 class="hg-traffic-title">Traffic</h2>
+      <h2 class="hg-traffic-title">Deploys</h2>
       <p class="hg-traffic-live">
         <span class="hg-display">{{ appsLive }}</span>
         <span class="hg-traffic-of">of {{ projects.projects.length }} apps live</span>

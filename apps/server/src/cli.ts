@@ -29,7 +29,7 @@ const USAGE = `Usage: hangar-admin <command>
   issue-setup-code           Print a new one-time setup code (only before the first account exists)
   reset-password <username>  Set a new password, read from standard input; signs out all sessions
   set-lan-ip <address>       Change the address devices use to reach Hangar (if the server's IP
-                             changed and the Control Tower no longer opens)
+                             changed and the dashboard no longer opens)
   set-https <mode> [--staging]
                              How public addresses get HTTPS: tailscale, acme (Let's Encrypt on
                              port 443), cloudflare or off. The same as proxy.https in hangar.yml

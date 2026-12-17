@@ -1,7 +1,7 @@
 # Alerts
 
 Hangar tells you when something needs you. Alerts always show under the bell at the top of the
-Control Tower, and can also go to your phone, a chat or email.
+dashboard, and can also go to your phone, a chat or email.
 
 ## What sends an alert
 
@@ -14,7 +14,7 @@ Control Tower, and can also go to your phone, a chat or email.
 | **The computer is running hot**       | 90 °C or hotter for 10 minutes without a break. |
 | **A backup did not finish**           | The nightly backup failed.                      |
 | **hangar.yml could not be applied**   | The file has a mistake; the last good one runs. |
-| **Radar found something**             | A finding at or above the level you chose.      |
+| **Security found something**          | A finding at or above the level you chose.      |
 
 Alerts about an app go to its owner. Alerts about the computer itself (the disk, the temperature,
 backups) go to every admin.

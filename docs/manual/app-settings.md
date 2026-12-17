@@ -121,7 +121,7 @@ Share the app with a team you are on. See
 Packs the app into one file to bring into another Hangar. See
 [Backups and moving apps](backups-and-moves.md#moving-an-app-to-another-hangar).
 
-## Delete project
+## Delete app
 
-Stops the app and deletes its containers, images, deployments, logs and environment variables.
+Stops the app and deletes its containers, images, deploys, logs and environment variables.
 Type its name to confirm. It cannot be undone.

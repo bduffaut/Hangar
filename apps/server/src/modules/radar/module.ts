@@ -113,7 +113,7 @@ async function visibleFinding(ctx: Ctx, viewer: Viewer, key: string): Promise<Fi
     throw new UserError(
       404,
       'not_found',
-      'Radar has nothing open by that name. It may have been fixed already.',
+      'Security has nothing open by that name. It may have been fixed already.',
     )
   }
   return row
@@ -121,13 +121,13 @@ async function visibleFinding(ctx: Ctx, viewer: Viewer, key: string): Promise<Fi
 
 export const radarModule = defineModule({
   id: RADAR_MODULE_ID,
-  name: 'Radar',
+  name: 'Security',
   description:
     'Looks for weak spots (open ports, SSH, weak passwords, old versions), unusual CPU and memory use, and someone guessing passwords, and tells you what to do about each.',
   settings: radarSettings,
   // It only reads, and uses no container of its own: on unless hangar.yml turns it off.
   defaultEnabled: true,
-  pages: [{ path: '/m/radar', title: 'Radar', icon: 'radar' }],
+  pages: [{ path: '/m/radar', title: 'Security', icon: 'radar' }],
   tasks: [
     {
       name: 'posture',
@@ -229,14 +229,14 @@ export const radarModule = defineModule({
   commands: [
     {
       name: 'sweep',
-      summary: 'Look now, and list what Radar finds',
+      summary: 'Look now, and list what Security finds',
       adminOnly: true,
       async run(ctx, { settings, print }) {
         for (const sweep of RADAR_SWEEPS) await SWEEPS[sweep](ctx, settings)
         const rows = (await openFindings(ctx.db)).sort(
           (a, b) => severityRank(a.severity) - severityRank(b.severity),
         )
-        if (!rows.length) print('Radar found nothing.')
+        if (!rows.length) print('Security found nothing.')
         for (const r of rows)
           print(`${r.severity.padEnd(6)} ${r.title}${r.ignoredAt ? ' (ignored)' : ''}`)
         for (const sweep of RADAR_SWEEPS) {

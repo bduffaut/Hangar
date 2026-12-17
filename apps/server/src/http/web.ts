@@ -49,7 +49,7 @@ export async function serveDashboard(http: Http) {
   const { app, ctx } = http
   const root = path.resolve(ctx.config.webDir)
   if (!existsSync(path.join(root, 'index.html'))) {
-    ctx.log.info({ webDir: root }, 'No built Control Tower yet; it is served once it exists')
+    ctx.log.info({ webDir: root }, 'No built dashboard yet; it is served once it exists')
   }
   await app.register(fastifyStatic, {
     root,

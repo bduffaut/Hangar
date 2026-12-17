@@ -166,7 +166,7 @@ export function postureFindings(snapshot: PostureSnapshot): Draft[] {
         subject: app.id,
         severity: 'medium',
         title: `${app.name} uses a weak password`,
-        detail: `${names} ${app.weakSecrets.length === 1 ? 'is' : 'are'} short, common or easy to guess. Radar never shows or keeps the value.`,
+        detail: `${names} ${app.weakSecrets.length === 1 ? 'is' : 'are'} short, common or easy to guess. Security never shows or keeps the value.`,
         steps: [
           `Open ${app.name}, then Settings, then Variables, and replace ${app.weakSecrets.length === 1 ? 'it' : 'them'} with a long random value (Hangar's Generate button makes one).`,
           'If the app keeps a database, change the password there too: many apps only read it on their first start.',

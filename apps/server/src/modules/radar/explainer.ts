@@ -50,7 +50,7 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
   if (!response.ok) {
     throw new ExplainerError(
       response.status === 401 || response.status === 403
-        ? "The model refused the API key. Check it in Radar's settings."
+        ? "The model refused the API key. Check it in Security's settings."
         : `The model answered ${response.status}.`,
     )
   }

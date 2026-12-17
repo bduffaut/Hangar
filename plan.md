@@ -298,6 +298,12 @@ the demo working, and `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:
 7. **Measures:** the eight tasks as tests, axe-core, word budgets, bundle size, and this section's
    table filled in with the after numbers.
 
+**Phase 3 notes.** The words in the table above are in `packages/shared/src/copy.ts` as
+`glossary`, and `frontend/src/lib/glossary.test.ts` checks the dashboard, the manual and the guides
+against its retired words and synonyms. Route paths (`/projects/…`, `/publish`) and API names keep
+the old words, since links and scripts use them. The Info link and the one-primary rule in the page
+header move to phase 4, with the help panel they open.
+
 ## Read this first: decisions to look at
 
 Ben asked for the work to go ahead without waiting, so each fork below took the recommended option.

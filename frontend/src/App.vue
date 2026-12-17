@@ -52,9 +52,9 @@ const stop = live.onDeployment((deployment, firstLive) => {
   const name = projects.byId.get(deployment.projectId)?.name ?? 'The app'
   if (deployment.status === 'ready' && firstLive) notify.success(toastCopy.firstLive, name)
   else if (deployment.status === 'ready')
-    notify.success(toastCopy.live(name), `Deployment #${deployment.number}`)
+    notify.success(toastCopy.live(name), `Deploy #${deployment.number}`)
   if (deployment.status === 'failed')
-    notify.error(toastCopy.failed(name), `Deployment #${deployment.number}`)
+    notify.error(toastCopy.failed(name), `Deploy #${deployment.number}`)
 })
 onBeforeUnmount(stop)
 

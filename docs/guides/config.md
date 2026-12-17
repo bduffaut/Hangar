@@ -1,6 +1,6 @@
 # Your server in one file: hangar.yml and the hangar command
 
-Everything you set up in the Control Tower is also written to one file on the server,
+Everything you set up in the dashboard is also written to one file on the server,
 `/opt/hangar/config/hangar.yml`. It lists every app and how it runs, your domains, how HTTPS is
 served, and which modules are on. You can leave it alone and use the dashboard, or edit it, keep it
 in git, and copy it to a new server. Both ways stay in step: a change in the dashboard rewrites the
@@ -62,7 +62,7 @@ counts any answer, because many apps redirect or ask for a sign-in there.
 are sent to each copy in turn, other apps of the account reach all of them by the app's name, and
 an update starts and checks every copy of the new version before any visitor reaches it. If one
 copy crashes, Docker starts it again and the others keep answering meanwhile. The number changes
-at once, without a new deployment.
+at once, without a new deploy.
 
 Copies suit a web app that keeps nothing on its own disk: its data lives in a database part, an
 add-on or somewhere else. Hangar runs one copy, and says why, for an app that keeps its own
@@ -72,7 +72,7 @@ runs on the computer's own network or is not a web page.
 With copies, set `healthCheck.path` too. Traefik then asks every copy for that page every 10
 seconds and stops sending visitors to one that does not answer, until it answers again. Without a
 path, visitors still go to every running copy. The app's logs and `hangar exec` use the first copy,
-and its memory and CPU on the dashboard and in Instruments are all the copies added together.
+and its memory and CPU on the dashboard and in Metrics are all the copies added together.
 
 ### Sharing an app with a team
 
@@ -126,9 +126,9 @@ Modules add a part of Hangar that not everyone needs. Each one has a section und
 `enabled` and its own settings, and can be turned on in **Settings → System**, under **Modules**, or with
 `hangar modules enable <id>`. Turning one off stops its services but keeps its data.
 
-### Instruments
+### Metrics
 
-Instruments keeps a history of the computer and its apps: CPU, memory, disk and temperature, and
+Metrics keeps a history of the computer and its apps: CPU, memory, disk and temperature, and
 each app's own CPU and memory, over the last hour, day or week. It is off until you turn it on.
 Its page appears in the menu once it is on; members see only their own apps.
 
@@ -144,24 +144,24 @@ It runs Prometheus and node-exporter in containers of their own, on a network on
 reach, with nothing opened to your network or the internet. They use about 600 MB of memory
 between them at most. The readings on the home page don't need it.
 
-**Grafana.** Install Grafana from the catalog while Instruments is on and it comes connected: a data
-source called Instruments, and a dashboard under **Dashboards → Hangar → This computer**. Grafana
-joins Instruments' private network only when an admin owns it, because the readings cover the
+**Grafana.** Install Grafana from the catalog while Metrics is on and it comes connected: a data
+source called Hangar metrics, and a dashboard under **Dashboards → Hangar → This computer**. Grafana
+joins Metrics' private network only when an admin owns it, because the readings cover the
 whole computer. A Grafana installed before this version can add the data source by hand: type
 Prometheus, address `http://hangar-instruments-prometheus:9090`.
 
-### Radar
+### Security
 
-Radar looks for weak spots and tells you what to do about each one. It is on unless you turn it
+Security looks for weak spots and tells you what to do about each one. It is on unless you turn it
 off, because it only reads and runs nothing of its own. Its page lists what it found, most serious
 first; members see what it found in their own apps.
 
 - **Every 30 minutes:** ports that answer on every network (a database or Docker's control port is
   the serious kind), SSH that lets root or anyone sign in with a password, weak passwords in apps'
   env vars, apps with a newer version out, and apps with data that nothing backs up.
-- **Every 5 minutes, once Instruments is on:** CPU or memory far above what is usual for the
+- **Every 5 minutes, once Metrics is on:** CPU or memory far above what is usual for the
   computer or an app, and memory that keeps climbing.
-- **Every 5 minutes:** someone guessing passwords at the Control Tower or an app, probing for weak
+- **Every 5 minutes:** someone guessing passwords at the dashboard or an app, probing for weak
   spots, or being refused many times.
 
 ```yaml
@@ -178,10 +178,10 @@ modules:
 
 **Explain** asks the model you choose to explain one finding in plain words. Only the finding's
 title, detail and steps are sent, never logs or env vars. For Anthropic or OpenAI, save an API key
-on the Radar page; it is kept encrypted like any other secret.
+on the Security page; it is kept encrypted like any other secret.
 
 To see the refused requests, the proxy keeps a small log on this computer of requests it answered
-with an error: the time, the address, the site, the page and the status, nothing more. Radar empties
+with an error: the time, the address, the site, the page and the status, nothing more. Security empties
 it once it passes 5 MB.
 
 `sudo hangar radar sweep` looks now and lists the findings. It exits with 1 while anything serious
@@ -201,5 +201,5 @@ sudo hangar-admin set-https acme
 
 Add `--staging` to try a domain against Let's Encrypt's test service first: browsers will warn
 about the certificate, but you won't run into Let's Encrypt's limits while you get DNS right. Run
-the command again without it once the address answers. The Control Tower stays private either
+the command again without it once the address answers. The dashboard stays private either
 way: only the apps you give public addresses are served on port 443.

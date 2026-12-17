@@ -13,7 +13,7 @@ tailnet once:
 
 1. Open [Tailscale's DNS page](https://login.tailscale.com/admin/dns) and turn on **HTTPS
    Certificates**.
-2. On the Hangar computer, run `sudo hangar-tailscale`. The Control Tower then moves to `https://`
+2. On the Hangar computer, run `sudo hangar-tailscale`. The dashboard then moves to `https://`
    too.
 
 Until this is done, Vaultwarden's install page says so and cannot be pressed.

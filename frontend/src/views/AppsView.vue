@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { type CatalogApp, catalogApp, catalogApps, type ProjectView } from '@hangar/shared'
+import {
+  type CatalogApp,
+  catalogApp,
+  catalogApps,
+  type ProjectView,
+  addCopy,
+  navCopy,
+} from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppPlate from '../components/apps/AppPlate.vue'
@@ -150,8 +157,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <PageHeader
-    title="Apps"
-    subtitle="Ready-made software for this computer. Each one stays private to your devices unless you choose to publish it."
+    :title="navCopy.apps"
+    subtitle="Ready-made apps for this server. Each one stays private to your devices unless you choose to make it public."
+    :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"
   />
 
   <div class="hg-catalog">
@@ -188,7 +196,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <svg class="hg-index-symbol" viewBox="0 0 24 24" aria-hidden="true">
               <path :d="CODE_SYMBOL" />
             </svg>
-            <span>Publish your own code</span>
+            <span>Deploy from GitHub</span>
           </RouterLink>
         </li>
         <li v-if="session.isAdmin" class="hg-index-image">

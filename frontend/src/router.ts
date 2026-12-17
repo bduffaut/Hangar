@@ -30,6 +30,18 @@ const dashboard: RouteRecordRaw[] = [
     meta: { shell: true },
   },
   {
+    path: '/add',
+    name: 'add',
+    component: () => import('./views/AddView.vue'),
+    meta: { shell: true },
+  },
+  {
+    path: '/projects',
+    name: 'projects',
+    component: () => import('./views/AppListView.vue'),
+    meta: { shell: true },
+  },
+  {
     path: '/publish',
     name: 'publish',
     component: () => import('./views/PublishView.vue'),

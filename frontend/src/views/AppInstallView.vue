@@ -21,6 +21,7 @@ import {
   type PortProtocol,
   reservedInstallEnv,
   type SettingsView,
+  navCopy,
 } from '@hangar/shared'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -587,7 +588,7 @@ async function install() {
     <!-- The app: plate, name, what it does, and its readings. -->
     <header class="hg-app-hero">
       <RouterLink :to="{ name: 'apps' }" class="hg-app-back">
-        <BaseIcon name="chevron" :size="14" class="hg-app-back-icon" /> All apps
+        <BaseIcon name="chevron" :size="14" class="hg-app-back-icon" /> {{ navCopy.apps }}
       </RouterLink>
       <div class="hg-app-id">
         <AppPlate v-if="template" :hue="hueOf(template)" :glyph="glyphOf(template)" size="lg" />

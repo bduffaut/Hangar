@@ -37,7 +37,7 @@ export interface RoutingInput {
   defaultDomain: string | null
   /**
    * The machine's Tailscale name (D40). `tailscale serve` brings HTTPS for it to the `web`
-   * entrypoint; the Control Tower is never routed on the public entrypoint.
+   * entrypoint; the dashboard is never routed on the public entrypoint.
    */
   privateHostname: string | null
   coreUrl: string
@@ -289,7 +289,7 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
     // Private HTTPS (D57): an entrypoint of its own per app, on the computer's loopback, so no Host
     // matching is needed and Tailscale only has to pass the port through.
     if (app.httpsPort) {
-      // Cookies ignore ports, and this app shares the Control Tower's name: it must not be handed
+      // Cookies ignore ports, and this app shares the dashboard's name: it must not be handed
       // its visitors' Hangar sessions. If the plugin did not load, Traefik drops this route.
       middlewares[OWN_COOKIES_GUARD] = {
         plugin: { [VISITS_PLUGIN]: { stripCookies: OWN_COOKIES } },

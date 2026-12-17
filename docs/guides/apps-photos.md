@@ -13,7 +13,7 @@ it.
 ![Installing Immich: it runs as four parts, which Hangar starts, updates, and stops together](../images/guides/install-immich.png)
 
 The first install downloads several gigabytes (the app, its database, and machine learning), so
-it can take a while on a slow connection. The deployment page shows how far it got.
+it can take a while on a slow connection. The deploy's page shows how far it got.
 
 ## 2. Create your account
 
@@ -37,7 +37,7 @@ Immich.
 
 Immich is four parts: the app, a database for albums and people, a cache, and machine learning
 for faces and search. Hangar starts, updates, and stops them together, makes the database password
-for you, and keeps the database where only Immich can reach it. The app's **Radio** tab shows how
+for you, and keeps the database where only Immich can reach it. The app's **Logs** tab shows how
 each part is doing. Together the parts may use up to about 6 GB of memory; on a computer with
 8 GB, Immich is best as the biggest app it runs.
 

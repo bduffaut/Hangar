@@ -24,7 +24,7 @@ import {
 } from '../ui/index.ts'
 
 // Radar (D82): what the security sweeps found, most serious first, each with what to do about it.
-useDocumentTitle('Radar')
+useDocumentTitle('Security')
 const session = useSessionStore()
 const modules = useModulesStore()
 const notify = useNotify()
@@ -104,14 +104,14 @@ async function fix(f: RadarFinding) {
   await act(
     f.key,
     () => api('radarFix', { params: { key: f.key } }),
-    'Done. The deployment is on its way.',
+    'Done. The deploy is on its way.',
   )
 }
 
 const ignore = (f: RadarFinding, ignoredNow: boolean) =>
   act(f.key, () => api('radarIgnore', { params: { key: f.key }, body: { ignored: ignoredNow } }))
 
-const sweep = () => act('sweep', () => api('radarSweep'), 'Radar looked again.')
+const sweep = () => act('sweep', () => api('radarSweep'), 'Security checked again.')
 
 // Explain's key, for a provider hangar.yml chose that needs one (Ollama does not).
 const apiKey = ref('')
@@ -147,7 +147,7 @@ async function explain(f: RadarFinding) {
 
 <template>
   <PageHeader
-    title="Radar"
+    title="Security"
     :subtitle="
       session.isAdmin
         ? 'Weak spots on this computer and its apps, unusual behaviour, and anyone guessing passwords.'
@@ -155,12 +155,12 @@ async function explain(f: RadarFinding) {
     "
   >
     <template v-if="session.isAdmin && !off" #actions>
-      <BaseButton icon="radar" label="Look now" :loading="busy === 'sweep'" @click="sweep" />
+      <BaseButton icon="radar" label="Check now" :loading="busy === 'sweep'" @click="sweep" />
     </template>
   </PageHeader>
 
   <BaseMessage v-if="off" tone="info">
-    Radar is turned off.
+    Security is turned off.
     {{
       session.isAdmin ? 'Turn it on under Settings, System, Modules.' : 'An admin can turn it on.'
     }}
@@ -174,14 +174,14 @@ async function explain(f: RadarFinding) {
         <p v-if="!open.length" class="hg-radar-clear">
           Nothing needs you.
           <span v-if="lastLook" class="hg-muted"
-            >Radar last looked {{ relativeTime(lastLook) }}.</span
+            >Last checked {{ relativeTime(lastLook) }}.</span
           >
         </p>
         <p v-else class="hg-radar-clear">
           <strong>{{ open.length }} {{ open.length === 1 ? 'thing' : 'things' }} to look at</strong>
           <span class="hg-muted">
             {{ breakdown }}
-            <template v-if="lastLook">Radar last looked {{ relativeTime(lastLook) }}.</template>
+            <template v-if="lastLook">Last checked {{ relativeTime(lastLook) }}.</template>
           </span>
         </p>
         <ul v-if="data.gaps.length" class="hg-radar-gaps">

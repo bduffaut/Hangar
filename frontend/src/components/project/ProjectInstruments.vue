@@ -52,7 +52,7 @@ const state = computed<{ tone: Tone; word: string; line: string }>(() => {
     return {
       tone: 'active',
       word: statusCopy[latest.status].label,
-      line: `Deployment #${latest.number}: ${statusCopy[latest.status].meaning.toLowerCase()}.`,
+      line: `Deploy #${latest.number}: ${statusCopy[latest.status].meaning.toLowerCase()}.`,
     }
   }
   if (project.desiredState === 'stopped') {
@@ -63,7 +63,7 @@ const state = computed<{ tone: Tone; word: string; line: string }>(() => {
       ? {
           tone: 'bad',
           word: 'Not live',
-          line: 'Its first deployment failed, so nothing runs yet. Its log says why.',
+          line: 'Its first deploy failed, so nothing runs yet. Its log says why.',
         }
       : { tone: 'off', word: 'Not deployed', line: 'Deploy it to bring it up.' }
   }
@@ -72,7 +72,7 @@ const state = computed<{ tone: Tone; word: string; line: string }>(() => {
     return {
       tone: 'bad',
       word: 'Restarting',
-      line: 'It keeps stopping on its own. The Radio tab shows what it printed.',
+      line: 'It keeps stopping on its own. The Logs tab shows what it printed.',
     }
   }
   if (c?.state === 'stopped') {
@@ -81,7 +81,7 @@ const state = computed<{ tone: Tone; word: string; line: string }>(() => {
       word: 'Down',
       line: c.oomKilled
         ? 'It stopped after running out of memory. Raise its memory limit in Settings.'
-        : 'It stopped on its own. The Radio tab shows its last output.',
+        : 'It stopped on its own. The Logs tab shows its last output.',
     }
   }
   if (c?.health === 'unhealthy') {

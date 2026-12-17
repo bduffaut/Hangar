@@ -82,8 +82,8 @@ onBeforeUnmount(() => {
           :disabled="!layout.loaded.value"
           @click="editing = true"
         />
-        <!-- One clear way to add something; Publish and New project stay in the menu and on Apps. -->
-        <RouterLink v-slot="{ navigate }" :to="{ name: 'apps' }" custom>
+        <!-- One way to add something: the chooser (D94). -->
+        <RouterLink v-slot="{ navigate }" :to="{ name: 'add' }" custom>
           <BaseButton
             variant="primary"
             icon="plus"
