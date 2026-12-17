@@ -363,7 +363,7 @@ const historyLabel = computed(() => {
   color: var(--hg-ink-muted);
 }
 .hg-traffic-none {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-history {
   margin: 0;
@@ -434,7 +434,7 @@ const historyLabel = computed(() => {
     min-height: 2.5rem;
   }
   .hg-gauge-value .hg-reading {
-    font-size: 2rem;
+    font-size: var(--hg-size-xxl);
   }
   .hg-gauge-detail {
     white-space: normal;

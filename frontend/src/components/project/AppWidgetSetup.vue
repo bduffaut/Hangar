@@ -157,7 +157,7 @@ async function remove() {
 }
 .hg-widget-line {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-widget-preview {
   padding: var(--hg-space-3) var(--hg-space-4);

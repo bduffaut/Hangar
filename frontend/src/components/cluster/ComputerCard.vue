@@ -212,8 +212,6 @@ const copyWatcher = () =>
   margin: var(--hg-space-3) 0 0;
   font-size: var(--hg-size-sm);
   color: var(--hg-ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 .hg-computer-controls {
   margin: 0;
@@ -235,7 +233,7 @@ const copyWatcher = () =>
 .hg-computer-controls dd {
   margin: 0;
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-computer-days {
   width: 4.5rem;

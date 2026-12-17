@@ -94,10 +94,10 @@ async function checkNow() {
 }
 .hg-status-time {
   margin-left: auto;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-status-list p {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-status-mark {
   width: 0.6rem;

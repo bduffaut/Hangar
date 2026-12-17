@@ -52,7 +52,7 @@ useDocumentTitle(doc.title)
 }
 .hg-legal-head p {
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-legal-body {
   display: grid;

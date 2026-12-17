@@ -518,7 +518,7 @@ async function create() {
   margin-top: var(--hg-space-4);
   padding-top: var(--hg-space-3);
   border-top: 1px solid var(--hg-glass-edge);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-new-plan-go.is-go {
@@ -551,7 +551,7 @@ async function create() {
   gap: var(--hg-space-2);
 }
 .hg-new-where-title {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-new-hint {
   font-size: var(--hg-size-xs);
@@ -561,7 +561,7 @@ async function create() {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-new-defaults dt {
   font-size: var(--hg-size-xs);
@@ -580,7 +580,7 @@ async function create() {
   gap: 0.15rem;
 }
 .hg-new-switch .hg-muted {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-new-actions {
   display: flex;

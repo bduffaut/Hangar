@@ -248,7 +248,7 @@ async function save() {
   padding: 0;
   color: var(--hg-accent);
   font: inherit;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   cursor: pointer;
 }
 .hg-advanced {

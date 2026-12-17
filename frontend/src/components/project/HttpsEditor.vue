@@ -91,6 +91,6 @@ async function toggle(next: boolean) {
   display: flex;
   align-items: center;
   gap: var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 </style>

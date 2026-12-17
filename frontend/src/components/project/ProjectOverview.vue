@@ -444,7 +444,7 @@ const visitorChange = computed(() => {
 }
 .hg-empty-note {
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-address-list {
   display: grid;
@@ -507,7 +507,7 @@ const visitorChange = computed(() => {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--hg-space-1) var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-bar-label {
   overflow-wrap: anywhere;

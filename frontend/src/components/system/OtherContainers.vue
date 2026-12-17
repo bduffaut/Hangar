@@ -41,7 +41,7 @@ onMounted(async () => {
 <style scoped>
 .hg-others-none {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-others {
@@ -57,7 +57,7 @@ onMounted(async () => {
   gap: var(--hg-space-3);
   padding: var(--hg-space-3) 0;
   border-top: 1px solid var(--hg-line);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-others li:first-child {
   border-top: 0;

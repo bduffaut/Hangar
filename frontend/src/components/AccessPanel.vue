@@ -122,7 +122,7 @@ async function remove() {
   color: var(--hg-status-ready);
 }
 .hg-access-note {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-access-switch {
   display: flex;
@@ -135,7 +135,7 @@ async function remove() {
   gap: 0.15rem;
 }
 .hg-access-switch .hg-muted {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-access-actions {
   display: flex;

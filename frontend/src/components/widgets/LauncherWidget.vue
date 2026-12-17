@@ -129,7 +129,7 @@ const iconOf = (href: string | null, id: string) =>
 .hg-launcher-empty {
   margin: 0;
   padding: var(--hg-space-2) 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-launcher {
   list-style: none;
@@ -198,7 +198,7 @@ const iconOf = (href: string | null, id: string) =>
 /* A long name wraps to a second line rather than losing its end. */
 .hg-launcher-name {
   max-width: 100%;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.2;
   text-align: center;
   overflow: hidden;

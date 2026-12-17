@@ -76,7 +76,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   scrollbar-width: none;
   font-family: var(--hg-mono);
-  font-size: 0.875rem;
+  font-size: var(--hg-size-sm);
 }
 .hg-cmd-line::-webkit-scrollbar {
   display: none;
@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
 @media (max-width: 36rem) {
   .hg-cmd-line {
     padding: var(--hg-space-3) var(--hg-space-4);
-    font-size: 0.8125rem;
+    font-size: var(--hg-size-xs);
   }
   .hg-cmd-copy {
     min-width: 0;

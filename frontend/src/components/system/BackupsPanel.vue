@@ -479,7 +479,7 @@ const runSummary = (run: BackupRunView) => {
 }
 .hg-note {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-backups-secret {
   display: grid;
@@ -513,7 +513,7 @@ const runSummary = (run: BackupRunView) => {
   align-items: baseline;
   padding: var(--hg-space-3) 0;
   border-top: 1px solid var(--hg-line);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-backups-runs .is-succeeded > :first-child {
   color: var(--hg-status-ready);

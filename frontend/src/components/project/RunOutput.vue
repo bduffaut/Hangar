@@ -126,7 +126,7 @@ async function stop() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-run-meta,
 .hg-run-note {

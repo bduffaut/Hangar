@@ -49,7 +49,7 @@ defineProps<{
 }
 .hg-select.is-mono :deep(.p-select-label) {
   font-family: var(--hg-mono);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-option {
   display: grid;

@@ -61,7 +61,7 @@ onMounted(async () => {
 .hg-ports {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-ports th,
 .hg-ports td {

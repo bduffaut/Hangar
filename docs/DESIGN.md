@@ -1,48 +1,46 @@
-# Hangar design brief: "Night approach"
+# Hangar design brief
 
-The dashboard (Control Tower), the public site, the tour, and the guides share one visual system.
+The dashboard, the public site, the tour, and the guides share one visual system.
 This file is the source of truth for it; the values live in `frontend/src/theme/tokens.ts`.
 
 ## The idea
 
-Hangar is a hangar: your apps are aircraft, deploys are take-offs, the dashboard is the tower.
-The interface is an **approach chart at night**. A living chart sits behind everything (graticule,
-terrain contours, the courses of your apps drawn as flight paths, slow blips moving along them),
-and the interface floats over it as **instrument glass**. Moving between pages pans the chart to a
-new position, so navigating feels like flying somewhere, not swapping boxes.
-
-Spend the boldness in one place: the chart. Everything on top of it is quiet, precise, and legible.
+The dashboard is a tool people use to run their server, so it reads like one: plain words, a
+calm canvas, clear structure, and one accent (D94). The aviation theme is garnish, kept to the
+name Hangar, the logo, the display face on titles, and the **living chart** (graticule, terrain
+contours, your apps' courses as flight paths) behind the public site, sign-in and setup. Dashboard
+pages sit on the plain canvas, so nothing moves behind data.
 
 ## Color
 
-Night (default) and day (light) charts. Magenta is the course line: the one accent, used for the
-active route (primary actions, selection, a deploy under way). Never decorative.
+Night (default) and day (light) palettes. Magenta is the one accent: primary actions, focus,
+selection and the current page. Never decorative.
 
 | Token   | Night     | Day       | Use                                            |
 | ------- | --------- | --------- | ---------------------------------------------- |
 | canvas  | `#08131F` | `#EEF2F6` | Behind the chart                               |
-| panel   | `#0F1E30` | `#FFFFFF` | Instrument glass (used translucent, blurred)   |
+| panel   | `#0F1E30` | `#FFFFFF` | Cards (`.hg-glass`), dialogs, menus            |
 | raised  | `#172A42` | `#E4EAF1` | Inputs, hovered rows                           |
 | line    | `#22384F` | `#CBD5E1` | Hairlines                                      |
 | ink     | `#E8EEF5` | `#0E1A2B` | Text                                           |
 | muted   | `#8FA3BA` | `#4E6079` | Secondary text                                 |
 | accent  | `#F062C0` | `#A8247E` | Course line: focus, active nav, primary action |
-| caution | `#F5B841` | `#9A6200` | Runway-light amber: warnings                   |
+| caution | `#F5B841` | `#9A6200` | Warnings (same as `warning`)                   |
 
-Status colors follow glass-cockpit convention (cyan setting up, magenta active leg, green
-engaged, red warning) and are unchanged. An app stopped by hand reads **Parked**, in the same
-quiet tone as Scrubbed. Bars that measure storage or use are data, not the course line, so they
-take a chart series color, never the accent.
+Semantic colors carry one meaning each: **success** (green), **warning** (amber), **danger**
+(red), **info** (cyan) and **neutral** (grey). Each deploy status takes one of them and one icon,
+everywhere: Queued (neutral, clock), Building and Starting (info, turning circle), Live (success,
+tick), Failed (danger, cross), Cancelled and Stopped (neutral). Bars that measure storage or use
+are data, so they take a chart series color, never the accent.
 
 ## Type
 
-- **Display: Barlow Semi Condensed** (600/700), the airport wayfinding sign. Page titles, hero
-  lines, big readings. Set large and tight (`letter-spacing: -0.01em`, line-height 1.05). The
-  type itself is the headline treatment; no accent words, no italics, no ALL CAPS labels.
-- **Interface: B612**, Airbus's cockpit face, for everything people read and operate.
-- **Code: JetBrains Mono**, only for what people type or copy exactly.
-- Scale (rem): 0.75, 0.8125, 0.9375 (body), 1.0625, 1.3125, 1.625, 2.125, 2.75, 3.75 (hero).
-  Prose lines stay under 75 characters.
+- **Text: IBM Plex Sans** for everything people read and operate, at 16 px with a line height of
+  1.5. Small text (13 and 14 px) is for metadata only: timestamps, counts, badges.
+- **Display: Barlow Semi Condensed**, the airport sign, for page titles and big readings only.
+- **Code: JetBrains Mono**, only for what people type or copy exactly, and logs.
+- Scale (px): 13, 14, 16 (body), 18, 20, 24, 30, 36, and 60 for the public site's hero. Prose
+  lines stay under 70 characters. Sentence case everywhere; no small capitals.
 
 ## Layout
 
@@ -62,24 +60,24 @@ take a chart series color, never the accent.
 - A **left rail** (cockpit side panel) holds navigation; on phones it becomes a bottom bar.
 - Content is left aligned and uses the whole width with page-specific grids, not a centred column
   of identical cards. Hierarchy comes from size and placement, not from boxing everything.
-- **Glass** (`.hg-glass`): translucent panel, `backdrop-filter: blur`, a hairline, and small
-  corner ticks. Reserved for instruments that need a surface. Secondary information sits straight
-  on the chart.
-- Radii stay small (2–6px): chart linework, not bubbles. Pills only for status.
+- **Cards** (`.hg-glass`, `HgPanel`): solid panel, a hairline, a slight shadow. A card never
+  scrolls inside itself.
+- Spacing on a 4 px grid; radii 4, 6, 8 and 12 px; three elevations. Pills only for status.
+- Controls: primary actions 40 px tall, others at least 32 px, 44 px on touch screens. The
+  compact density (Account) tightens spacing and controls, never the text.
 
 ## Motion
 
-- The chart moves slowly and continuously (blips along courses). It pauses when the tab is
-  hidden, caps its frame rate, and is static with `prefers-reduced-motion`.
-- **One orchestrated moment per navigation:** the chart pans to the page's position (~900 ms) and
-  a magenta course line draws across the top of the content as the new page fades in.
+- Where the chart shows (public site, sign-in, setup), it moves slowly and continuously. It pauses
+  when the tab is hidden, caps its frame rate, and is static with `prefers-reduced-motion`.
+- Dashboard pages fade in on navigation; nothing else moves on its own.
 - Motion that answers an action (opening, expanding, a deploy taking off) is welcome. No
   fade-up-on-scroll on every section, no hover lift on every card.
 
 ## Rules
 
 - Sentence case everywhere. Words say what happens ("Install Jellyfin", toast "Installed").
-- Visible keyboard focus (magenta ring), WCAG AA contrast on glass over the busiest chart area,
+- Visible keyboard focus (magenta ring), WCAG 2.2 AA contrast,
   44px touch targets on phones, works at 360px wide.
 - Empty states invite the next action; errors say what happened and what to do.
 - No templated chrome: no eyebrow labels above every heading, no `A · B · C` meta strings, no

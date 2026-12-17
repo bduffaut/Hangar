@@ -302,7 +302,7 @@ function closeMenu(event: Event) {
   border-left: 1px solid var(--hg-glass-edge);
   color: var(--hg-ink-muted);
   text-decoration: none;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.4;
   transition: color var(--hg-motion-fast) var(--hg-motion-easing);
 }
@@ -345,7 +345,7 @@ function closeMenu(event: Event) {
 }
 .hg-docs-body {
   padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1.25rem, 4.5vw, 4rem) clamp(2rem, 4vw, 3.5rem);
-  font-size: 1rem;
+  font-size: var(--hg-size-base);
   line-height: 1.75;
   color: color-mix(in srgb, var(--hg-ink) 90%, var(--hg-ink-muted));
 }
@@ -488,7 +488,7 @@ function closeMenu(event: Event) {
 }
 .hg-docs-body :deep(pre code) {
   padding: 0;
-  font-size: 0.875rem;
+  font-size: var(--hg-size-sm);
   color: inherit;
   background: none;
   white-space: pre;
@@ -504,7 +504,7 @@ function closeMenu(event: Event) {
   min-height: 2.75rem;
   padding: 0 var(--hg-space-4);
   font: inherit;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: var(--hg-weight-bold);
   color: var(--hg-console-ink);
   background: transparent;
@@ -525,7 +525,7 @@ function closeMenu(event: Event) {
   padding: var(--hg-space-4) var(--hg-space-5);
   border-left: 2px solid var(--hg-link);
   background: color-mix(in srgb, var(--hg-link) 8%, transparent);
-  font-size: 0.9375rem;
+  font-size: var(--hg-size-base);
 }
 .hg-docs-body :deep(blockquote > :last-child) {
   margin-bottom: 0;
@@ -537,14 +537,14 @@ function closeMenu(event: Event) {
   margin: var(--hg-space-5) 0;
   border: 1px solid var(--hg-line);
   border-radius: var(--hg-radius-md);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--hg-shadow-2);
 }
 .hg-docs-body :deep(table) {
   display: block;
   width: 100%;
   overflow-x: auto;
   border-collapse: collapse;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-docs-body :deep(th),
 .hg-docs-body :deep(td) {
@@ -688,7 +688,7 @@ function closeMenu(event: Event) {
 
 @container hg-reader (max-width: 36rem) {
   .hg-docs-body {
-    font-size: 0.9375rem;
+    font-size: var(--hg-size-base);
     border-left: 0;
     border-right: 0;
     border-radius: 0;
@@ -698,7 +698,7 @@ function closeMenu(event: Event) {
     padding: var(--hg-space-3) var(--hg-space-4);
   }
   .hg-docs-body :deep(pre code) {
-    font-size: 0.8125rem;
+    font-size: var(--hg-size-xs);
   }
   .hg-docs-body :deep(.hg-docs-copy) {
     min-width: 2.75rem;

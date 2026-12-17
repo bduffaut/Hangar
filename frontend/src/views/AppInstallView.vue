@@ -1306,7 +1306,7 @@ async function install() {
   justify-self: start;
   min-height: 2rem;
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-decoration: none;
 }
 .hg-app-back:hover {
@@ -1347,7 +1347,7 @@ async function install() {
   align-items: center;
   gap: var(--hg-space-1) var(--hg-space-4);
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-app-meta a {
@@ -1448,7 +1448,7 @@ async function install() {
   width: 100%;
   margin: 0;
   padding: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: var(--hg-weight-bold);
 }
 .hg-form-subgroup {
@@ -1457,7 +1457,7 @@ async function install() {
 }
 .hg-form-note {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.5;
   color: var(--hg-ink-muted);
 }
@@ -1467,7 +1467,7 @@ async function install() {
 }
 .hg-form-error {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-danger);
 }
 .hg-form-library {
@@ -1482,7 +1482,7 @@ async function install() {
   display: flex;
   align-items: flex-start;
   gap: var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.5;
 }
 .hg-form-switch label {
@@ -1512,7 +1512,7 @@ async function install() {
   gap: var(--hg-space-3);
   min-height: 2.75rem;
   cursor: pointer;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: var(--hg-weight-bold);
   list-style: none;
 }
@@ -1568,7 +1568,7 @@ async function install() {
   background: none;
   color: var(--hg-danger);
   font: inherit;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -1607,7 +1607,7 @@ async function install() {
 }
 .hg-about-small {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-about-list,

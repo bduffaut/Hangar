@@ -61,7 +61,7 @@ import BrandMark from '../../brand/BrandMark.vue'
   min-height: 2.75rem;
   padding: 0 var(--hg-space-2);
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-decoration: none;
 }
 .hg-sitefoot-links a:hover {

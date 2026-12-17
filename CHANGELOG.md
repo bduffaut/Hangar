@@ -6,6 +6,16 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Easier to read (2026-12-17)
+
+- **Bigger, clearer type.** Text is IBM Plex Sans at 16 px; nothing on a page is smaller than
+  13 px. Text under 16 px went from 1,321 of 1,567 pieces of text to 519 (labels and small print).
+- Cards, buttons and dialogs are solid instead of see-through, and the moving backdrop stays on the
+  sign-in pages only, so it no longer sits behind data.
+- Each status has its own icon as well as a color, so it reads without color.
+- **Account › Appearance** has the theme and a new **Density** choice: Comfortable (the default)
+  or Compact.
+
 ### The Guide on the server, and the plan for a clearer dashboard (2026-12-17)
 
 - **The Guide tab works on the server again.** The server's image left the manual out of its

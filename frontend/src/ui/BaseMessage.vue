@@ -35,26 +35,27 @@ defineProps<{ tone?: 'info' | 'success' | 'warn' | 'error' }>()
 }
 /* A note in the margin: body-size ink text on a faint wash of its tone, edged in the same tone. */
 .hg-message {
-  --tone: var(--hg-link);
+  --tone: var(--hg-info);
   background: color-mix(in srgb, var(--tone) 9%, transparent);
   border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
-  border-radius: var(--hg-radius-sm);
+  border-left: 4px solid var(--tone);
+  border-radius: var(--hg-radius-md);
   outline: 0;
   box-shadow: none;
 }
 .hg-message :deep(.p-message-text) {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: var(--hg-weight-regular);
   color: var(--hg-ink);
 }
 .hg-message :deep(.p-message-content) {
-  padding: var(--hg-space-2) var(--hg-space-3);
+  padding: var(--hg-space-3) var(--hg-space-4);
 }
 .is-success {
-  --tone: var(--hg-status-ready);
+  --tone: var(--hg-success);
 }
 .is-warn {
-  --tone: var(--hg-caution);
+  --tone: var(--hg-warning);
 }
 .is-error {
   --tone: var(--hg-danger);

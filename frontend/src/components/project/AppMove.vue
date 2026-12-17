@@ -107,7 +107,7 @@ async function make() {
   margin: 0;
   padding-left: var(--hg-space-5);
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   display: grid;
   gap: var(--hg-space-1);
 }

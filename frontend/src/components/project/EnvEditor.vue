@@ -254,7 +254,7 @@ function deployNow() {
 .hg-env-value {
   overflow-x: auto;
   white-space: nowrap;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-env-form {
   display: grid;
