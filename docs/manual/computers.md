@@ -18,7 +18,8 @@ itself. Only admins can use this.
 2. Open **Computers**, type a name under **Add a computer**, and press **Add**.
 3. Run the command it shows inside **Ubuntu**, not in PowerShell: it is a Linux command. It asks
    for your Ubuntu password. Open the Tailscale link if it shows one.
-4. On Windows, paste the two lines the setup prints into PowerShell opened as administrator (Start,
+4. The page notices when the computer connects and shows the last step, with a button that copies
+   both lines. On Windows, paste the two lines the setup prints into PowerShell opened as administrator (Start,
    type PowerShell, right-click it, **Run as administrator**). They fetch their scripts straight
    from your Hangar. The first starts a small watcher that says whether the mouse and keyboard are
    in use; until it runs the computer gets no jobs. The second starts Linux with Windows, so the
@@ -57,6 +58,13 @@ Each computer shows one word for what it is doing, and a sentence that says why.
 - **Pause** stops it taking jobs; a job it is running goes back to the queue. **Resume** undoes it.
 - **Remove** takes it out of Hangar.
 
+## How to check a computer works
+
+Under **Queue a job**, press **Fill in a graphics card test** (or **Fill in a test job** when no
+computer has a graphics card), then **Queue it**. The job prints what the computer has; for the
+graphics card it runs `nvidia-smi`. Its log opens under **Queue** when it ends. To start it at once
+instead of waiting for the computer to be idle, press **Away** on the computer, then **I'm back**.
+
 ## How to queue a job
 
 1. Under **Queue a job**, give it a **Name** and an **Image**, like `python:3.13`.
@@ -65,7 +73,8 @@ Each computer shows one word for what it is doing, and a sentence that says why.
 3. Pick the cores, memory and whether it needs the graphics card, then press **Queue it**.
 
 A job gets the internet, but not your home network or your other apps. Its log appears when it ends
-or is stopped.
+or is stopped, and opens by itself when the job failed. A waiting job says why it waits, such as
+which computers are in use.
 
 ## How to leave it working while you are away
 

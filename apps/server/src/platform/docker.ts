@@ -7,6 +7,22 @@ import type { WorkloadSpec } from '../core/runtime/types.ts'
  * of their own (see `ensureAppNetwork`), so they cannot connect to the database or directly to
  * another account's containers. Traefik remains a way to reach any routed app, like any visitor.
  */
+
+/**
+ * How a bind mount sees mounts made on the computer later. Private, so nothing crosses either
+ * way; except for a folder holding Docker's own data (Instruments reads `/`), where Docker 29 refuses
+ * private and requires `rslave`, which still only lets mounts flow in from the computer, never out.
+ */
+export function bindPropagation(source: string): 'rprivate' | 'rslave' {
+  const folder = source.replace(/\/+$/, '') || '/'
+  const docker = '/var/lib/docker'
+  const holdsDocker =
+    folder === '/' ||
+    docker.startsWith(`${folder}/`) ||
+    folder === docker ||
+    folder.startsWith(`${docker}/`)
+  return holdsDocker ? 'rslave' : 'rprivate'
+}
 export const APP_NETWORK = 'hangar-apps'
 const APP_PIDS_LIMIT = 4096
 const APP_CPU_SHARES = 512
@@ -208,7 +224,7 @@ export function createDocker(docker = new Dockerode()) {
         Source: m.source,
         Target: m.target,
         ReadOnly: m.readOnly,
-        ...(m.type === 'bind' ? { BindOptions: { Propagation: 'rprivate' as const } } : {}),
+        ...(m.type === 'bind' ? { BindOptions: { Propagation: bindPropagation(m.source) } } : {}),
       })),
       // A runaway app (fork loop, busy loop) must not starve the database or Hangar itself:
       // cap its processes, and give it half the default CPU weight when the CPU is contended.

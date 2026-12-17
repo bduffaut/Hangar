@@ -70,12 +70,25 @@ async function act(key: string, run: () => Promise<ClusterOverview>, done?: stri
 // Adding a computer.
 const newName = ref('')
 const command = ref<string | null>(null)
+const added = ref<string | null>(null)
+// The computer just added, once it has reported: the setup command ran, so Windows is next.
+const addedComputer = computed(() =>
+  added.value ? (data.value?.computers.find((c) => c.name === added.value) ?? null) : null,
+)
+const addedConnected = computed(
+  () => !!addedComputer.value && addedComputer.value.state !== 'never',
+)
+const WINDOWS_LINES = [
+  `& ([scriptblock]::Create((irm ${location.origin}/api/m/cluster/files/install-watcher.ps1))) -Hangar ${location.origin}`,
+  `& ([scriptblock]::Create((irm ${location.origin}/api/m/cluster/files/keeper.ps1)))`,
+]
 async function add() {
   busy.value = 'add'
   try {
     const made = await api('addComputer', { body: { name: newName.value.trim() } })
     data.value = made.overview
     command.value = made.command
+    added.value = newName.value.trim()
     newName.value = ''
   } catch (e) {
     notify.error(messageOf(e))
@@ -84,7 +97,9 @@ async function add() {
   }
 }
 const toClipboard = useClipboard()
-const copy = () => toClipboard(command.value!)
+const copy = () => toClipboard(command.value!, 'Copied. Paste it into Ubuntu on that computer.')
+const copyWindows = () =>
+  toClipboard(WINDOWS_LINES.join('\n'), 'Copied. Paste it into PowerShell opened as administrator.')
 
 const change = (c: ComputerView, body: Parameters<typeof api<'updateComputer'>>[1]['body']) =>
   act(c.id, () => api('updateComputer', { params: { id: c.id }, body }))
@@ -112,6 +127,31 @@ const form = reactive({
   memoryGb: '4',
   gpu: false,
 })
+const anyGpu = computed(() => !!data.value?.computers.some((c) => c.gpu))
+/** Fills the form with a small job that shows the computer works, with its graphics card if any. */
+function testJob() {
+  Object.assign(
+    form,
+    anyGpu.value
+      ? {
+          name: 'test-graphics-card',
+          image: 'nvidia/cuda:12.9.1-base-ubuntu24.04',
+          command: 'nvidia-smi',
+          cores: '2',
+          memoryGb: '2',
+          gpu: true,
+        }
+      : {
+          name: 'test-computer',
+          image: 'busybox:1.37',
+          command: 'echo "Hello from $(hostname)"; nproc; free -m',
+          cores: '1',
+          memoryGb: '1',
+          gpu: false,
+        },
+  )
+}
+
 async function queue() {
   await act(
     'queue',
@@ -133,10 +173,30 @@ const statusWords: Record<QueueJobView['status'], string> = {
   failed: 'Failed',
   cancelled: 'Cancelled',
 }
-// Said when a job has no note of its own.
-const statusMeaning: Partial<Record<QueueJobView['status'], string>> = {
-  waiting: 'Waiting for a computer that is free and big enough.',
-  failed: 'It ended with an error. Its log says why.',
+const STATE_WORDS: Partial<Record<ComputerView['state'], string>> = {
+  never: 'not set up yet',
+  offline: 'offline',
+  joining: 'still setting up',
+  in_use: 'in use',
+  paused: 'paused',
+}
+/** Why a job is waiting, from what the computers are doing now. */
+function waitingWhy(): string {
+  const computers = data.value?.computers ?? []
+  if (!computers.length) return 'Waiting for a computer: add one below.'
+  if (computers.some((c) => c.state === 'idle' || c.state === 'away'))
+    return 'About to start: Hangar checks the queue every minute.'
+  if (computers.some((c) => c.state === 'working'))
+    return 'Waiting for the job before it to finish, or for a computer big enough.'
+  const why = computers.map((c) => `${c.name} is ${STATE_WORDS[c.state] ?? c.state}`).join(', ')
+  return `Waiting: no computer is free (${why}). Press Away on a computer to start it now.`
+}
+function explain(j: QueueJobView): string | null {
+  if (j.note) return j.note
+  if (j.status === 'waiting') return waitingWhy()
+  if (j.status === 'running' && j.startedAt) return `Started ${relativeTime(j.startedAt)}.`
+  if (j.status === 'failed') return 'It ended with an error. Its log says why.'
+  return null
 }
 const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'running'
 </script>
@@ -239,13 +299,23 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
           :loading="busy === 'add'"
         />
       </form>
-      <div v-if="command" class="hg-computers-command">
+      <BaseMessage v-if="command && addedConnected" tone="success" class="hg-computers-next">
+        {{ added }} is connected. Last step, on Windows: open PowerShell as administrator (Start,
+        type PowerShell, right-click it, Run as administrator) and paste these two lines. The first
+        tells Hangar when you are using the PC; the second brings it back by itself after a restart.
+        <code>{{ WINDOWS_LINES.join('\n') }}</code>
+        <BaseButton size="sm" icon="copy" label="Copy both lines" @click="copyWindows" />
+      </BaseMessage>
+      <div v-else-if="command" class="hg-computers-command">
         <p>
           Run this in Ubuntu on that computer, not in PowerShell. It holds the computer's key and is
           shown only now.
         </p>
         <code>{{ command }}</code>
-        <BaseButton size="sm" label="Copy" @click="copy" />
+        <BaseButton size="sm" icon="copy" label="Copy" @click="copy" />
+        <p class="hg-muted">
+          Waiting for {{ added }} to connect. This page moves on by itself when it does.
+        </p>
       </div>
     </HgPanel>
 
@@ -253,6 +323,19 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
       <p class="hg-muted hg-computers-intro">
         A job runs one program in a container, from start to finish, on whichever computer is free.
         It can reach the internet, but not your home network or your other apps.
+      </p>
+      <p v-if="data.computers.length" class="hg-computers-try">
+        <BaseButton
+          size="sm"
+          variant="ghost"
+          icon="plus"
+          :label="anyGpu ? 'Fill in a graphics card test' : 'Fill in a test job'"
+          @click="testJob"
+        />
+        <span class="hg-muted">
+          A small job that prints what the computer has, to check it all works. Then press
+          <strong>Queue it</strong>.
+        </span>
       </p>
       <form class="hg-form" @submit.prevent="queue">
         <BaseField label="Name" for="job-name" help="So you can find it in the queue.">
@@ -314,8 +397,8 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
             }}<template v-if="j.computer">, on {{ j.computer }}</template
             >.
           </p>
-          <p v-if="j.note ?? statusMeaning[j.status]">{{ j.note ?? statusMeaning[j.status] }}</p>
-          <details v-if="j.log">
+          <p v-if="explain(j)">{{ explain(j) }}</p>
+          <details v-if="j.log" :open="j.status !== 'succeeded' || undefined">
             <summary>Log</summary>
             <pre>{{ j.log }}</pre>
           </details>
@@ -357,6 +440,18 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
 }
 .hg-computers-intro {
   margin: 0 0 var(--hg-space-4);
+}
+.hg-computers-try {
+  margin: 0 0 var(--hg-space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hg-space-2);
+}
+.hg-computers-next :deep(.p-message-text) {
+  display: grid;
+  gap: var(--hg-space-2);
+  justify-items: start;
 }
 /* Once a computer is added, adding another is the rarest thing on the page. */
 .hg-computers-last {

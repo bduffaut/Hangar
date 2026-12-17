@@ -12,7 +12,13 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   button does, and what each part under **Is everything running?** is for.
 - A PC whose Windows watcher is not running says so, with the line to run, instead of only "In
   use".
-- The job form explains each field.
+- The job form explains each field, and one button fills in a test job that checks a computer and
+  its graphics card.
+- A waiting job says why it waits, naming the computers that are in use; a failed job opens its log.
+- After **Add**, the page waits for the computer to connect, then shows the two Windows lines with
+  one Copy button.
+- A computer that was never set up offers only **Remove**, so away mode cannot land on it.
+- Instruments starts again on Docker 29, which refused its read-only view of the computer's disk.
 - Setup on a PC with Docker Desktop's WSL integration on no longer leaves the jobs agent unable to
   start, including after a restart.
 
