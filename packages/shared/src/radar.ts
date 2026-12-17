@@ -22,6 +22,7 @@ export const RADAR_CHECKS = {
     sweep: 'posture',
     name: 'A container publishes a port on every network',
   },
+  'cluster-port-open': { sweep: 'posture', name: 'The cluster answers on every network' },
   'ssh-root-login': { sweep: 'posture', name: 'SSH lets root sign in with a password' },
   'ssh-password': { sweep: 'posture', name: 'SSH accepts passwords' },
   'weak-secret': { sweep: 'posture', name: 'An app uses a weak password' },

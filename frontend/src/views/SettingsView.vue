@@ -422,16 +422,32 @@ const saveTunnel = (token: string | null) =>
         <ModulesPanel />
         <MailServerPanel />
         <OtherContainers />
-        <HgPanel title="On the command line" description="Run these on the server itself.">
+        <HgPanel
+          title="On the command line"
+          description="Run these on the server itself. Where the dashboard does the same, the link opens it."
+        >
           <dl class="hg-readout">
             <dt>See your apps</dt>
-            <dd><code>sudo hangar status</code></dd>
+            <dd>
+              <code>sudo hangar status</code>
+              <RouterLink class="hg-cli-alt" :to="{ name: 'projects' }">Open Your apps</RouterLink>
+            </dd>
             <dt>Edit the whole setup</dt>
-            <dd><code>sudo hangar config edit</code></dd>
+            <dd>
+              <code>sudo hangar config edit</code>
+              <RouterLink
+                class="hg-cli-alt"
+                :to="{ name: 'settings', params: { section: 'config' } }"
+                >Open Configuration</RouterLink
+              >
+            </dd>
             <dt>Update Hangar</dt>
             <dd><code>sudo hangar-update</code></dd>
             <dt>Reset a password</dt>
-            <dd><code>sudo hangar-admin reset-password &lt;name&gt;</code></dd>
+            <dd>
+              <code>sudo hangar-admin reset-password &lt;name&gt;</code>
+              <RouterLink class="hg-cli-alt" :to="{ name: 'users' }">Open People</RouterLink>
+            </dd>
             <dt>See what it is doing</dt>
             <dd><code>sudo docker logs hangar-core</code></dd>
             <dt>Remove Hangar</dt>
@@ -732,5 +748,9 @@ const saveTunnel = (token: string | null) =>
 }
 .hg-system dd {
   margin: var(--hg-space-1) 0 0;
+}
+.hg-cli-alt {
+  margin-left: var(--hg-space-3);
+  white-space: nowrap;
 }
 </style>

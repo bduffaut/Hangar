@@ -6,6 +6,7 @@ import {
   type RadarSeverity,
 } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { type RouteLocationRaw, useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -29,6 +30,7 @@ const session = useSessionStore()
 const modules = useModulesStore()
 const notify = useNotify()
 const confirm = useConfirmAction()
+const router = useRouter()
 
 const data = ref<RadarOverview | null>(null)
 const error = ref<string | null>(null)
@@ -106,6 +108,18 @@ async function fix(f: RadarFinding) {
     () => api('radarFix', { params: { key: f.key } }),
     'Done. The deploy is on its way.',
   )
+}
+
+// Where Hangar can't make the change itself but has a page for it, a button goes straight there.
+function guideFor(f: RadarFinding): { label: string; to: RouteLocationRaw } | null {
+  if (f.check === 'no-backups')
+    return { label: 'Open Backups', to: { name: 'settings', params: { section: 'backups' } } }
+  if (f.check === 'weak-secret' && f.appName)
+    return {
+      label: 'Open Environment',
+      to: { name: 'project', params: { name: f.appName, tab: 'environment' } },
+    }
+  return null
 }
 
 const ignore = (f: RadarFinding, ignoredNow: boolean) =>
@@ -218,23 +232,33 @@ async function explain(f: RadarFinding) {
                 ><template v-else>{{ p.part }}</template></template
               >
             </p>
-            <ol v-if="f.steps.length" class="hg-radar-steps">
-              <li v-for="step in f.steps" :key="step">
-                <template v-for="(p, i) in pieces(step)" :key="i"
-                  ><code v-if="p.code">{{ p.part }}</code
-                  ><template v-else>{{ p.part }}</template></template
-                >
-              </li>
-            </ol>
+            <component :is="f.fix ? 'details' : 'div'" v-if="f.steps.length" class="hg-radar-diy">
+              <summary v-if="f.fix">Do it yourself</summary>
+              <ol class="hg-radar-steps">
+                <li v-for="step in f.steps" :key="step">
+                  <template v-for="(p, i) in pieces(step)" :key="i"
+                    ><code v-if="p.code">{{ p.part }}</code
+                    ><template v-else>{{ p.part }}</template></template
+                  >
+                </li>
+              </ol>
+            </component>
             <p v-if="explanations[f.key]" class="hg-radar-explanation">{{ explanations[f.key] }}</p>
             <div class="hg-radar-actions">
               <BaseButton
                 v-if="f.fix"
-                variant="primary"
+                icon="wrench"
                 size="sm"
                 :label="f.fix.label"
                 :loading="busy === f.key"
                 @click="fix(f)"
+              />
+              <BaseButton
+                v-if="guideFor(f)"
+                icon="forward"
+                size="sm"
+                :label="guideFor(f)!.label"
+                @click="router.push(guideFor(f)!.to)"
               />
               <BaseButton
                 v-if="data.explainer && !explanations[f.key]"
@@ -367,6 +391,13 @@ async function explain(f: RadarFinding) {
 }
 .hg-radar-meta {
   font-size: var(--hg-size-xs);
+}
+.hg-radar-diy summary {
+  margin-top: var(--hg-space-2);
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 .hg-radar-steps {
   margin: var(--hg-space-2) 0 0;

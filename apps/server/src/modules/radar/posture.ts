@@ -25,6 +25,8 @@ export interface PostureSnapshot {
   backupsOn: boolean
   /** proxy.https is acme: the internet reaches this computer directly, not through a tunnel. */
   facesInternet: boolean
+  /** Whether `sudo hangar-cluster` set up a cluster here (D90), so k3s's own ports are Hangar's. */
+  cluster: boolean
 }
 
 /**
@@ -32,6 +34,13 @@ export interface PostureSnapshot {
  * Traefik's web ports. Hangar's own apps publish on the LAN or Tailscale address only (D51).
  */
 const EXPECTED_PORTS = new Set([22, 80, 443])
+
+/**
+ * The cluster's API, the kubelet and kube-proxy's health check. Computers join through the first
+ * two over Tailscale, so blocking them in the firewall breaks the cluster: the fix is to listen on
+ * the Tailscale address only, which `sudo hangar-cluster` does when it runs again (D96).
+ */
+export const CLUSTER_PORTS = [6443, 10250, 10256]
 
 const FIREWALL_STEP =
   "If nothing outside this computer needs it, bind it to 127.0.0.1 in that program's settings, or block the port in the computer's firewall (for example `sudo ufw deny <port>`)."
@@ -140,6 +149,23 @@ function sshFindings(ssh: SshSettings, facesInternet: boolean): Draft[] {
   return found
 }
 
+function clusterFinding(ports: number[], facesInternet: boolean): Draft {
+  const list = ports.join(', ')
+  return {
+    check: 'cluster-port-open',
+    subject: 'cluster',
+    severity: facesInternet ? 'medium' : 'low',
+    title: `The cluster answers on every network (${ports.length === 1 ? 'port' : 'ports'} ${list})`,
+    detail: `These ports belong to the cluster that other computers join. They need a key, but they only have to answer on this computer's Tailscale address, and now they answer on ${facesInternet ? 'every network, the internet included' : 'every network this computer is on'}.`,
+    steps: [
+      'On the server, run `sudo hangar-cluster` again. It moves these ports to the Tailscale address, restarts the cluster, and checks that it still answers there. Your computers stay joined.',
+      "Don't block these ports in the firewall: computers join the cluster through them.",
+    ],
+    projectId: null,
+    fix: null,
+  }
+}
+
 export function postureFindings(snapshot: PostureSnapshot): Draft[] {
   const found: Draft[] = []
   const { facesInternet } = snapshot
@@ -151,10 +177,16 @@ export function postureFindings(snapshot: PostureSnapshot): Draft[] {
     if (p.protocol === 'tcp' && !byContainer.has(p.port)) byContainer.set(p.port, p)
   const ports = new Set<number>(byContainer.keys())
   for (const s of snapshot.sockets ?? []) if (s.everywhere) ports.add(s.port)
+  const cluster: number[] = []
   for (const port of [...ports].sort((a, b) => a - b)) {
     if (EXPECTED_PORTS.has(port)) continue
+    if (snapshot.cluster && CLUSTER_PORTS.includes(port) && !byContainer.has(port)) {
+      cluster.push(port)
+      continue
+    }
     found.push(portFinding(port, byContainer.get(port) ?? null, facesInternet))
   }
+  if (cluster.length) found.push(clusterFinding(cluster, facesInternet))
 
   if (snapshot.ssh) found.push(...sshFindings(snapshot.ssh, facesInternet))
 
@@ -168,7 +200,7 @@ export function postureFindings(snapshot: PostureSnapshot): Draft[] {
         title: `${app.name} uses a weak password`,
         detail: `${names} ${app.weakSecrets.length === 1 ? 'is' : 'are'} short, common or easy to guess. Security never shows or keeps the value.`,
         steps: [
-          `Open ${app.name}, then Settings, then Variables, and replace ${app.weakSecrets.length === 1 ? 'it' : 'them'} with a long random value (Hangar's Generate button makes one).`,
+          `Open ${app.name}, then Environment, and replace ${app.weakSecrets.length === 1 ? 'it' : 'them'} with a long random value (Hangar's Generate button makes one).`,
           'If the app keeps a database, change the password there too: many apps only read it on their first start.',
         ],
         projectId: app.id,
@@ -182,7 +214,9 @@ export function postureFindings(snapshot: PostureSnapshot): Draft[] {
         severity: 'low',
         title: `${app.name} has a newer version`,
         detail: `${app.name} runs ${app.update.current} and ${app.update.newest} is out. New versions often close security holes.`,
-        steps: [],
+        steps: [
+          `Open Settings, then Configuration, change ${app.name}'s image tag to ${app.update.newest} in hangar.yml, and deploy.`,
+        ],
         projectId: app.id,
         fix: {
           id: 'update-image',

@@ -6,6 +6,18 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Fix it (2026-12-17)
+
+- **Logs** explain the lines Hangar knows. For `NUXT_TRUST_PROXY is off`, a note says what it
+  means and offers a fix: it shows the change, asks, sets the variable and deploys. **Do it
+  yourself** shows the same change by hand. `[security]` and `[error]` lines count as problems.
+- **Security** no longer says to block the cluster's ports in the firewall, which would cut off
+  joined computers. Their finding is one item that says to run `sudo hangar-cluster` again, and
+  `hangar-cluster` now moves those ports to the Tailscale address, checks the cluster still
+  answers, and puts the old settings back if it doesn't.
+- Security's fix buttons show their steps under **Do it yourself**, and findings about backups or
+  an app's weak password have a button that opens the right page.
+
 ### Calmer pages (2026-12-17)
 
 - **Overview** starts with three things: deploys in progress, your apps and visitors. Your apps is

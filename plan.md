@@ -245,6 +245,20 @@ pictured in `docs/ux/` where it was built.
     keep it primary and make Save plain).
 11. **Computers has three tabs: Computers, Jobs, Add a computer** (alternative: one page with the
     queue first). Remove moved under each computer's **Health and terminal** and is red.
+12. **Security's cluster ports are fixed on the server, not from the dashboard (D96)**
+    (alternative: a Fix it button). Moving k3s to the Tailscale address means editing
+    `/etc/rancher/k3s/config.yaml` as root and restarting k3s, and the dashboard has no root and no
+    Docker socket by design. So the finding is one item for all of the cluster's ports, says to run
+    `sudo hangar-cluster` again (which now does it, checks the cluster comes back, and undoes it if
+    not), and says not to block the ports, which the old advice (`sudo ufw deny 6443`) would have
+    done to every joined computer.
+13. **Fix it for a log line sets an environment variable and deploys** (alternative: only
+    explain the line). Only lines Hangar knows get a fix (`packages/shared/src/log-advice.ts`), the
+    variables come from that list and never from the request, and the same access rule as editing
+    Environment decides who may press it. The first one is `NUXT_TRUST_PROXY is off`.
+14. **A fix button is a plain button with a wrench**, and the steps sit under **Do it yourself**
+    (alternative: primary fix buttons, steps always open). A page of findings would otherwise
+    have one primary per finding.
 
 ### Measures
 
@@ -331,6 +345,13 @@ deploy), failures first; the commit, recent deploys and memory moved to the app'
 `frontend/src/dashboard/layout.test.ts` covers the new default and the move from the old one. An
 app's settings group is in the address (`#ps-storage`), so links from elsewhere still land on it.
 Rows of identical actions (Deploy beside each repository, Save on side forms) are plain buttons.
+
+**Phase 6 notes.** Fix it has three shapes. A **fix** Hangar makes itself (update an app, set the
+variable a known log line asks for), with the change shown and a confirm first. A **guided link**
+to the page where the change is made (Open Backups, Open Environment). And **Do it yourself**
+steps where the change needs root on the server; those name the one command to run. Logs mark
+`[security]`, `[warn]` and `[error]` lines as problems, so the problem count no longer says 0
+beside a security warning.
 
 ## Read this first: decisions to look at
 

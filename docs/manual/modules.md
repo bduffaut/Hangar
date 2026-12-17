@@ -26,18 +26,24 @@ most serious first. Members see what it found in their own apps.
 
 It looks for:
 
-- ports that answer on every network, SSH that lets root or anyone sign in with a password, weak
-  passwords in apps' variables, apps with a newer version out, and apps with data nothing backs up
-  (every 30 minutes);
+- ports that answer on every network (the cluster's own ports are one finding, fixed by running
+  `sudo hangar-cluster` again, never by blocking them), SSH that lets root or anyone sign in with a
+  password, weak passwords in apps' variables, apps with a newer version out, and apps with data
+  nothing backs up (every 30 minutes);
 - CPU or memory far above what is usual, and memory that keeps climbing (every 5 minutes, once
   Metrics is on);
 - someone guessing passwords, probing for weak spots, or being refused many times (every 5 minutes).
 
 ### What to do with a finding
 
-- Follow its steps, or press its fix button where Security can fix it for you.
+- Where Security can make the change itself, press its fix button (with the wrench). It says what
+  will change and asks first. **Do it yourself** under the finding shows the same change by hand.
+- Where the change is on a page of Hangar's, a button takes you there: **Open Backups** for data
+  nothing backs up, **Open Environment** for a weak password in an app.
+- Otherwise follow its steps. A step that needs the server, like `sudo hangar-cluster`, is run
+  there, in a terminal.
 - Press **Ignore** for one that does not matter to you. **Watch again** brings it back.
-- Press **Look now** to check again at once, after you fixed something.
+- Press **Check now** to look again at once, after you fixed something.
 - Press **Explain** to have a language model explain a finding in plain words. Only the finding's
   title, detail and steps are sent, never logs or variables. Choose the model in `hangar.yml` under
   `modules.radar.explainer` (Ollama on your own network, or Anthropic or OpenAI). For Anthropic or
