@@ -46,7 +46,7 @@ test('the tour shows the dashboard and sends actions to the install guide', asyn
   await expect(page.locator('.hg-demo-strip')).toContainText(
     /Sample hangar|This is a sample hangar/,
   )
-  await expect(page.getByRole('dialog', { name: 'The flight deck' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Server at a glance' })).toBeVisible()
   await page.getByRole('button', { name: 'Skip tour' }).click()
   await expect(page.getByText('recipes-api').first()).toBeVisible()
   // The launcher: a tile per app, catalog apps first under their own name.
@@ -56,17 +56,17 @@ test('the tour shows the dashboard and sends actions to the install guide', asyn
   await expect(tiles.nth(2)).toContainText('Jellyfin')
   await page.screenshot({ path: 'test-results/tour-home.png', fullPage: true })
 
-  // An app made of several parts: Radio lists them and plays any one's output.
+  // An app made of several parts: Logs list them and plays any one's output.
   await page.goto('/tour/projects/immich')
   await expect(page.getByText('Version v3.5.0 is out. This app runs v3.4.2.')).toBeVisible()
   await page.getByRole('region', { name: 'Update available' }).screenshot({
     path: 'test-results/tour-update.png',
   })
-  await page.getByRole('tab', { name: /Radio/ }).click()
+  await page.getByRole('tab', { name: /Logs/ }).click()
   const parts = page.getByRole('group', { name: 'Parts of this app' })
   await parts.getByRole('button', { name: /^database/ }).click()
   await expect(page.getByText(/checkpoint/).first()).toBeVisible()
-  await page.screenshot({ path: 'test-results/tour-radio-parts.png' })
+  await page.screenshot({ path: 'test-results/tour-logs-parts.png' })
 
   // An app that is not a web page (D51): its address to connect to, ready to copy.
   await page.goto('/tour/projects/minecraft')
@@ -82,7 +82,7 @@ test('the tour shows the dashboard and sends actions to the install guide', asyn
 
   await page.goto('/tour/projects/blog')
   await page.getByRole('button', { name: 'Deploy', exact: true }).click()
-  const prompt = page.getByRole('dialog', { name: 'Ready to fly your own?' })
+  const prompt = page.getByRole('dialog', { name: 'Ready to run your own?' })
   await expect(prompt).toBeVisible()
   await expect(
     prompt.getByText('To deploy, install Hangar on a computer of your own.'),
@@ -101,7 +101,7 @@ test('the tour shows visitor numbers for a public site (D59)', async ({ page }) 
   await page.screenshot({ path: 'test-results/tour-visitors.png', fullPage: true })
   // A private app has no Visitors tab.
   await page.goto('/tour/projects/jellyfin')
-  await expect(page.getByRole('tab', { name: /Radio/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Logs/ })).toBeVisible()
   await expect(page.getByRole('tab', { name: /Visitors/ })).toHaveCount(0)
   // The admin's switch, with every public site.
   await page.goto('/tour/settings/visitors')
@@ -114,12 +114,12 @@ test('the tour shows visitor numbers for a public site (D59)', async ({ page }) 
 test('the guided tour walks through the sample hangar and can be resumed', async ({ page }) => {
   await page.goto('/tour')
   const card = page.locator('.hg-tour-card')
-  await expect(page.getByRole('dialog', { name: 'The flight deck' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Server at a glance' })).toBeVisible()
   await expect(card).toContainText('Step 1 of 7')
   await card.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('dialog', { name: 'Departures' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Deploys in progress' })).toBeVisible()
   await card.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('dialog', { name: 'The flight deck' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Server at a glance' })).toBeVisible()
   // Keyboard: arrows move between steps.
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
@@ -139,9 +139,9 @@ test('the guided tour walks through the sample hangar and can be resumed', async
   await card.getByRole('button', { name: 'Next' }).click()
   await expect(page).toHaveURL(/\/tour\/settings\/public$/)
   await card.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('dialog', { name: 'Publish a repository' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Deploy a repository' })).toBeVisible()
   await card.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByRole('dialog', { name: 'Ready to fly your own?' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Ready to run your own?' })).toBeVisible()
 })
 
 test('the front page and guides have their own titles and no sideways scroll', async ({ page }) => {
@@ -168,7 +168,9 @@ test('widgets that cannot load keep their spots on the home screen', async ({ pa
   // Each one says so inside its own frame, under its own title, and offers a fresh page.
   const failed = page.locator('.hg-widget').filter({ has: page.locator('[data-widget-error]') })
   await expect(failed.first()).toBeVisible()
-  await expect(failed.filter({ hasText: 'Departures' })).toContainText('Hangar was updated.')
+  await expect(failed.filter({ hasText: 'Deploys in progress' })).toContainText(
+    'Hangar was updated.',
+  )
   await expect(failed.first().getByRole('button', { name: 'Reload page' })).toBeVisible()
   await expect(page.locator('.dg-error')).toHaveCount(0)
 
@@ -193,10 +195,10 @@ test('the Guide in the dashboard is the manual, with a search across it', async 
   // A link between chapters stays in the Guide.
   await page
     .locator('.hg-docs-body')
-    .getByRole('link', { name: 'Jobs', exact: true })
+    .getByRole('link', { name: 'Schedule', exact: true })
     .press('Enter')
   await expect(page).toHaveURL(/\/tour\/guide\/jobs$/)
-  await expect(page.getByRole('heading', { name: 'Jobs', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Schedule', level: 1 })).toBeVisible()
 
   const search = page.getByRole('searchbox', { name: 'Search the guide' })
   await search.fill('restic password')

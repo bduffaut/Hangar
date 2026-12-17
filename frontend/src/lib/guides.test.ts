@@ -27,8 +27,8 @@ type Place = [slug: string, section?: string]
 
 const TABS: Record<string, Place> = {
   overview: ['app-page', 'overview'],
-  deployments: ['app-page', 'deployments'],
-  radio: ['app-page', 'radio'],
+  deployments: ['app-page', 'deploys'],
+  radio: ['app-page', 'logs'],
   environment: ['app-page', 'environment'],
   jobs: ['jobs'],
   visitors: ['app-page', 'visitors'],
@@ -46,14 +46,16 @@ const SETTINGS: Record<string, Place> = {
 }
 
 const MODULES: Record<string, Place> = {
-  instruments: ['modules', 'instruments'],
-  radar: ['modules', 'radar'],
+  instruments: ['modules', 'metrics'],
+  radar: ['modules', 'security'],
   cluster: ['computers'],
 }
 
 /** The dashboard's pages. `null` for pages that are not part of a signed-in dashboard. */
 const VIEWS: Record<string, Place | null> = {
   AccountView: ['account'],
+  AddView: ['manual', 'add-an-app'],
+  AppListView: ['manual', 'your-apps'],
   AppInstallView: ['catalog-apps', 'how-to-install-an-app'],
   AppsView: ['catalog-apps'],
   ComputersView: ['computers'],
@@ -63,17 +65,17 @@ const VIEWS: Record<string, Place | null> = {
   GithubCallbackView: null,
   GuideView: ['manual'],
   HomeView: ['home-screen'],
-  InstrumentsView: ['modules', 'instruments'],
+  InstrumentsView: ['modules', 'metrics'],
   LandingView: null,
   LegalView: null,
   LinkView: ['people-and-teams', 'how-to-invite-someone'],
   LoginView: null,
   MoveImportView: ['backups-and-moves', 'moving-an-app-to-another-hangar'],
-  NewProjectView: ['publish-code', 'how-to-publish-a-repository'],
+  NewProjectView: ['publish-code', 'how-to-deploy-a-repository'],
   NotFoundView: null,
   ProjectView: ['app-page'],
   PublishView: ['publish-code'],
-  RadarView: ['modules', 'radar'],
+  RadarView: ['modules', 'security'],
   SettingsView: ['server-settings'],
   SetupView: ['getting-started'],
   StartView: ['manual', 'where-things-are'],
@@ -95,11 +97,11 @@ const APP_PANELS: Record<string, Place> = {
   EnvEditor: ['app-page', 'environment'],
   HttpsEditor: ['app-settings', 'private-https-address'],
   PreviewsSwitch: ['previews', 'how-to-turn-previews-on'],
-  ProjectDeployments: ['app-page', 'deployments'],
+  ProjectDeployments: ['app-page', 'deploys'],
   ProjectInstruments: ['app-page', 'overview'],
   ProjectJobs: ['jobs'],
   ProjectOverview: ['app-page', 'overview'],
-  ProjectRadio: ['app-page', 'radio'],
+  ProjectRadio: ['app-page', 'logs'],
   ProjectSettingsForm: ['app-settings'],
   ProjectVisitors: ['app-page', 'visitors'],
   RunOutput: ['jobs', 'how-to-run-a-command-once'],

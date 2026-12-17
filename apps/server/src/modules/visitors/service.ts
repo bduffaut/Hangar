@@ -181,7 +181,7 @@ function stateOf(error: unknown): { state: VisitorsState; message: string } {
   }
   return {
     state: 'unreachable',
-    message: `Umami answered with an error (${(error as Error).message}). Its Radio tab shows what it printed.`,
+    message: `Umami answered with an error (${(error as Error).message}). Its Logs tab shows what it printed.`,
   }
 }
 

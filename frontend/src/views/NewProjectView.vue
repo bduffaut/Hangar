@@ -12,6 +12,7 @@ import {
   type SettingsView,
   type TriggerMode,
   triggerModeCopy,
+  addCopy,
 } from '@hangar/shared'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -234,6 +235,7 @@ async function create() {
   <PageHeader
     :title="navCopy.newProject"
     subtitle="Connect a repository. Hangar builds the latest commit and gives it its own address."
+    :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"
   />
 
   <div class="hg-new-layout">
@@ -287,11 +289,11 @@ async function create() {
 
       <HgPanel
         title="Name and addresses"
-        description="Where people will find the app. Every project gets a network address; public addresses go through your Cloudflare Tunnel."
+        description="Where people will find the app. Every app gets a network address; public addresses go through your Cloudflare Tunnel."
       >
         <div class="hg-new-fields">
           <BaseField
-            label="Project name"
+            label="App name"
             for="new-name"
             help="Lowercase letters, digits, and dashes. It names the app's addresses."
           >
@@ -316,7 +318,7 @@ async function create() {
                 id-prefix="new-address"
               />
               <p class="hg-muted hg-new-hint">
-                Suggested: the project name on your default domain. Leave the name empty to use the
+                Suggested: the app name on your default domain. Leave the name empty to use the
                 domain itself, choose another of your domains, add more, or remove them all to keep
                 the app on your network.
               </p>
@@ -434,7 +436,7 @@ async function create() {
         <label for="new-deploy">
           Deploy right away
           <span class="hg-muted"
-            >Off: create the project now and deploy it later from its page.</span
+            >Off: create the app now and deploy it later from its page.</span
           >
         </label>
       </div>
@@ -443,7 +445,7 @@ async function create() {
           type="submit"
           variant="primary"
           :icon="deployNow ? 'rocket' : 'plus'"
-          :label="deployNow ? 'Create and deploy' : 'Create project'"
+          :label="deployNow ? 'Create and deploy' : 'Create the app'"
           :loading="busy"
           :disabled="blocked"
         />

@@ -66,9 +66,9 @@ const build = computed(() => () => {
 
 <template>
   <div class="hg-outcomes">
-    <p class="hg-muted hg-outcomes-note">How the last 12 deployments of each project ended.</p>
+    <p class="hg-muted hg-outcomes-note">How the last 12 deploys of each app ended.</p>
     <p v-if="withHistory.length === 0" class="hg-muted">
-      Results appear after the first deployment.
+      Results appear after the first deploy.
     </p>
     <div
       v-else
@@ -78,7 +78,7 @@ const build = computed(() => () => {
       <BaseChart
         type="bar"
         :build="build"
-        label="Recent deployment results per project"
+        label="Recent deploy results per app"
         height="100%"
       />
     </div>

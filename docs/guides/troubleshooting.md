@@ -10,7 +10,7 @@ It checks Docker, Hangar's containers, Tailscale, HTTPS, the tunnel, and free di
 starts with ✓ (fine) or ✗ (a problem), and every problem comes with the command or step that fixes
 it. "All clear." means everything passed. It changes nothing, so run it as often as you like.
 
-## The Control Tower does not open
+## The dashboard does not open
 
 - **Is Tailscale on** on the device you are using, and signed in to the same account as the
   Hangar computer? Open the Tailscale app and check that the Hangar computer is listed as
@@ -42,19 +42,19 @@ The Tailscale sign-in link is valid for a few minutes. If it expired, run
 
 ## HTTPS does not work
 
-- **The Control Tower is still on `http://`.** Turn on **HTTPS Certificates** in Tailscale's
+- **The dashboard is still on `http://`.** Turn on **HTTPS Certificates** in Tailscale's
   [DNS settings](https://login.tailscale.com/admin/dns), then run `sudo hangar-tailscale`. The
   first `https://` visit can take a few seconds while Tailscale gets the certificate.
 - **The doctor says "HTTPS for https://… is not set up in Tailscale".** Run
   `sudo hangar-tailscale`.
 - **An app's private `https://…:8401` address does not open.** The doctor checks these too. If it
   says the helper is not running, start it with `sudo systemctl enable --now hangar-https.path`.
-  These addresses need HTTPS Certificates on, like the Control Tower's.
+  These addresses need HTTPS Certificates on, like the dashboard's.
 
 ## A deploy failed
 
-A failed deploy is **Grounded**, and the version that was running keeps running. Open the
-deployment: the **Flight Recorder** shows the build log, and the failure explains what went wrong
+A failed deploy shows **Failed**, and the version that was running keeps running. Open the
+deploy: the **Build log** shows what the build printed, and the failure explains what went wrong
 and how to fix it.
 
 | What failed                                       | What to do                                                                                                                                                                                               |
@@ -67,7 +67,7 @@ and how to fix it.
 
 ## An app is live but does not work
 
-- **See what it says.** The app's **Radio** tab shows what the running app prints, live. For apps
+- **See what it says.** The app's **Logs** tab shows what the running app prints, live. For apps
   made of several parts (Immich, Paperless-ngx, Nextcloud), pick a part to hear it.
 - **It stopped after a restart or update.** If its data is on another drive and the drive is not
   mounted, the app stops and says so. Plug the drive in and press **Update**.
@@ -118,7 +118,7 @@ sudo docker logs hangar-tunnel --tail 100 # Cloudflare tunnel
 sudo docker logs hangar-db --tail 100     # Hangar's database
 ```
 
-An app's own output is in its **Radio** tab; a build's is in its **Flight Recorder**.
+An app's own output is in its **Logs** tab; a build's is in its **Build log**.
 
 ## Still stuck?
 

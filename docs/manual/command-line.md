@@ -1,6 +1,6 @@
 # The command line and hangar.yml
 
-Everything in the Control Tower can also be done from a terminal on the server, or from your laptop
+Everything in the dashboard can also be done from a terminal on the server, or from your laptop
 over SSH. SSH is how Hangar knows it's you: there is no other port or password, and whoever can run
 these commands is treated as the first admin.
 
@@ -16,7 +16,7 @@ ssh you@server sudo hangar status
 | `hangar deploy <app>`                         | Builds the latest commit and follows the log until it is live. `--sha <sha>` deploys one commit; `--detach` returns at once. |
 | `hangar logs <app>`                           | What the app is printing. `-f` keeps following, `--build` shows the latest build log, `--part <name>` picks a part.          |
 | `hangar exec <app> -- <command>`              | Runs a command inside the app, like `hangar exec web -- ls /data`.                                                           |
-| `hangar history <app>`                        | The app's recent deployments.                                                                                                |
+| `hangar history <app>`                        | The app's recent deploys.                                                                                                    |
 | `hangar config show`                          | `hangar.yml` as Hangar would write it now.                                                                                   |
 | `hangar config edit`                          | Opens the file in your editor, checks it and applies it.                                                                     |
 | `hangar config validate`                      | Checks the file without changing anything.                                                                                   |
@@ -46,7 +46,7 @@ Run each with `sudo`.
 
 ## hangar.yml
 
-Everything you set up in the Control Tower is also written to `/opt/hangar/config/hangar.yml`: every
+Everything you set up in the dashboard is also written to `/opt/hangar/config/hangar.yml`: every
 app and how it runs, your domains, how HTTPS is served, and which modules are on. You can ignore it
 and use the dashboard, or edit it, keep it in git and copy it to a new server. Both stay in step: a
 change in the dashboard rewrites the file a moment later, and an edit to the file is checked and

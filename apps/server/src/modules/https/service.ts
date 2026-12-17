@@ -11,7 +11,7 @@ import { listHttpsPorts, setHttpsPort } from './repo.ts'
 // core only decides which ports are wanted and writes them to a file the computer's own helper
 // reads (`hangar-tailscale sync`), because core cannot, and should not, run `tailscale` itself.
 
-/** Whether the tailnet has HTTPS certificates, so the Control Tower already has an https name. */
+/** Whether the tailnet has HTTPS certificates, so the dashboard already has an https name. */
 export const httpsAvailable = (ctx: Ctx): boolean =>
   ctx.config.tailscaleHttps && ctx.config.tailscaleHostname !== null
 

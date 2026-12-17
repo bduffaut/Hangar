@@ -4,7 +4,7 @@ Every app answers on your Tailscale network as soon as it is deployed. To let an
 your own domain, like `blog.example.com`, connect a **Cloudflare Tunnel**. It is free, needs no
 router changes, and keeps your home IP address private.
 
-Only the apps you give a public address are public. The Control Tower never is: Hangar refuses
+Only the apps you give a public address are public. The dashboard never is: Hangar refuses
 dashboard requests that arrive through the tunnel.
 
 ## What you need
@@ -69,7 +69,7 @@ address:
 | **Not reachable**     | The address did not reach Hangar             | Check the `*` hostname in step 2, and that the domain's DNS is on Cloudflare.            |
 | **Points elsewhere**  | Another server answered                      | An older DNS record or another tunnel has this name. Remove it in Cloudflare's DNS page. |
 | **Not running**       | No running app is behind this address        | Start or deploy the app.                                                                 |
-| **App not answering** | The address works, but the app did not reply | Open its **Radio** tab to see what it prints. See [Troubleshooting](troubleshooting.md). |
+| **App not answering** | The address works, but the app did not reply | Open its **Logs** tab to see what it prints. See [Troubleshooting](troubleshooting.md).  |
 
 ## Instant deploys from GitHub
 

@@ -11,7 +11,7 @@ at the top. Each app stays private to your own devices unless you choose to publ
 3. Press **Install** (the button names the app, like **Install Jellyfin**).
 
 Hangar downloads it, starts it, makes the passwords it needs and gives it an address on your
-network. Its page opens, and its tile appears in the Launcher. Admin-only apps (ones that can see
+network. Its page opens, and its tile appears in Quick open. Admin-only apps (ones that can see
 the whole computer) only show to admins.
 
 ## How to update an app

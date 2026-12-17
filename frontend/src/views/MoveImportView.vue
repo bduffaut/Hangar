@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { APP_ARCHIVE_EXTENSION, ARCHIVE_PASSPHRASE_MIN, moveCopy } from '@hangar/shared'
+import {
+  APP_ARCHIVE_EXTENSION,
+  ARCHIVE_PASSPHRASE_MIN,
+  moveCopy,
+  addCopy,
+} from '@hangar/shared'
 import { computed, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { messageOf, uploadAppArchive } from '../api/client.ts'
 import HgPanel from '../components/HgPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -71,13 +76,11 @@ async function bringIn() {
 </script>
 
 <template>
-  <PageHeader :title="moveCopy.importTitle" :subtitle="moveCopy.importMeaning">
-    <template #before>
-      <RouterLink :to="{ name: 'apps' }" class="hg-back">
-        <BaseIcon name="chevron" :size="14" class="hg-back-icon" /> Apps
-      </RouterLink>
-    </template>
-  </PageHeader>
+  <PageHeader
+    :title="moveCopy.importTitle"
+    :subtitle="moveCopy.importMeaning"
+    :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"
+  />
 
   <HgPanel class="hg-move-in">
     <form class="hg-form" @submit.prevent="bringIn">

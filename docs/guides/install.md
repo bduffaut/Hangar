@@ -48,7 +48,7 @@ with the same account as in step 1, and approve the computer. The installer carr
 
 When it finishes, it prints "Wheels up! Your hangar is ready." and:
 
-- your **Control Tower** address, such as `https://hangar.tail1234.ts.net`, and a QR code for your
+- your **dashboard** address, such as `https://hangar.tail1234.ts.net`, and a QR code for your
   phone
 - a one-time **setup code** (the boarding pass)
 
@@ -65,19 +65,19 @@ When it finishes, it prints "Wheels up! Your hangar is ready." and:
 
 ## 4. Open your dashboard
 
-On your phone or laptop, with Tailscale on, open the Control Tower address. Enter the setup code,
-choose a username and password, and the Preflight Checklist walks you through the rest:
+On your phone or laptop, with Tailscale on, open the dashboard address. Enter the setup code,
+choose a username and password, and **Set up Hangar** walks you through the rest:
 
 1. Confirm the address: the one other devices use to reach the computer. Keep the one shown.
 2. Connect GitHub, or skip it for now (see [Connect GitHub](github.md)).
-3. Take a test flight: a sample site deploys so you see it work.
+3. Try a first deploy: a sample site deploys so you see it work.
 
-When the test flight shows **Airborne** and its page opens, Hangar is working.
+When the first deploy shows **Live** and its page opens, Hangar is working.
 
-## 5. Publish your first app
+## 5. Add your first app
 
-Press **Publish**, pick a repository, and Hangar builds and starts it. Or open **Apps** and
-install a ready-made one. Either answers right away on your Tailscale network. To put one on the
+Press **Add an app**, choose **Deploy from GitHub**, pick a repository, and Hangar builds and
+starts it. Or choose **Install a ready-made app**. Either answers right away on your Tailscale network. To put one on the
 internet at your own domain, follow [Put your apps on the internet](go-public.md).
 
 ## If something goes wrong
@@ -103,7 +103,7 @@ If you only want Hangar on your home network, install with `HANGAR_TAILSCALE=0`:
 curl -fsSL https://github.com/bduffaut/Hangar/releases/latest/download/install.sh | sudo HANGAR_TAILSCALE=0 bash
 ```
 
-The Control Tower then answers at `http://tower.<ip>.sslip.io` to every device on your network.
+The dashboard then answers at `http://tower.<ip>.sslip.io` to every device on your network.
 You can add Tailscale later with `sudo hangar-tailscale`.
 
 ## Next

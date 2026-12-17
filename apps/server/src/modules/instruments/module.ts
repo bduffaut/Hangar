@@ -19,7 +19,7 @@ import { instrumentsSettings } from './settings.ts'
 
 export const instrumentsModule = defineModule({
   id: MODULE_ID,
-  name: 'Instruments',
+  name: 'Metrics',
   description:
     "Charts of the computer's CPU, memory, disk and temperature, and each app's own use, over the last hour, day or week.",
   settings: instrumentsSettings,
@@ -30,7 +30,7 @@ export const instrumentsModule = defineModule({
   tasks: [
     { name: 'join-apps', everyMinutes: 2, run: (ctx) => joinRunningApps(ctx).then(() => {}) },
   ],
-  pages: [{ path: '/m/instruments', title: 'Instruments', icon: 'gauge' }],
+  pages: [{ path: '/m/instruments', title: 'Metrics', icon: 'gauge' }],
   routes(http) {
     const { ctx } = http
     const source = createPrometheusSource(prometheusUrl())

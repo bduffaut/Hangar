@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { navCopy } from '@hangar/shared'
 import type { ComputerView } from '@hangar/shared'
 import type { FitAddon } from '@xterm/addon-fit'
 import type { Terminal } from '@xterm/xterm'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import PageHeader from '../components/PageHeader.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
@@ -16,7 +17,6 @@ import { BaseButton, BaseMessage, BaseSkeleton } from '../ui/index.ts'
 // A terminal on an added computer (D91), in the browser. Each session is a tmux session there, so
 // closing this page or losing signal leaves the work running; opening it again picks it up.
 const route = useRoute()
-const router = useRouter()
 const session = useSessionStore()
 
 const id = computed(() => String(route.params.id))
@@ -212,14 +212,9 @@ const statusWords = computed(
   <PageHeader
     :title="computer ? `${computer.name} terminal` : 'Terminal'"
     :subtitle="`Session ${name}. It keeps running on the computer when you close this page.`"
+    :crumbs="[{ label: navCopy.computers, to: { name: 'cluster' } }]"
   >
     <template #actions>
-      <BaseButton
-        size="sm"
-        variant="ghost"
-        label="Computers"
-        @click="router.push({ name: 'cluster' })"
-      />
     </template>
   </PageHeader>
 

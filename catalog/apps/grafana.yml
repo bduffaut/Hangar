@@ -31,7 +31,7 @@ files:
       # Written by Hangar when Grafana was installed. Hangar never writes it again while it exists.
       apiVersion: 1
       datasources:
-        - name: Instruments
+        - name: Hangar metrics
           uid: hangar-instruments
           type: prometheus
           access: proxy
@@ -354,6 +354,6 @@ firstVisitorIsAdmin: false
 firstSteps:
   - Find the password under Environment (GF_SECURITY_ADMIN_PASSWORD), then open the app and sign in
     as admin.
-  - With Instruments on, open Dashboards, then Hangar, then This computer. Add other data sources
+  - With Metrics on, open Dashboards, then Hangar, then This computer. Add other data sources
     under Connections, or import a dashboard from grafana.com/dashboards.
 tier: standard

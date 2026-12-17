@@ -104,7 +104,7 @@ export function threatFindings(input: {
     return [...by].sort(([a], [b]) => a.localeCompare(b))
   }
 
-  // Failed sign-ins to the Control Tower, and refused sign-ins (401) at the apps.
+  // Failed sign-ins to the dashboard, and refused sign-ins (401) at the apps.
   const guessed = new Map<string, { tower: number; apps: number; names: Set<string> }>()
   for (const [ip, list] of group(input.signIns)) {
     guessed.set(ip, { tower: list.length, apps: 0, names: new Set(list.map((s) => s.subject)) })
@@ -121,7 +121,7 @@ export function threatFindings(input: {
     const total = g.tower + g.apps
     const where = [
       g.tower
-        ? `${g.tower} failed sign-in${g.tower === 1 ? '' : 's'} to the Control Tower${g.names.size ? ` (as ${[...g.names].slice(0, 3).join(', ')}${g.names.size > 3 ? ' and others' : ''})` : ''}`
+        ? `${g.tower} failed sign-in${g.tower === 1 ? '' : 's'} to the dashboard${g.names.size ? ` (as ${[...g.names].slice(0, 3).join(', ')}${g.names.size > 3 ? ' and others' : ''})` : ''}`
         : '',
       g.apps ? `${g.apps} refused sign-in${g.apps === 1 ? '' : 's'} at the apps` : '',
     ]

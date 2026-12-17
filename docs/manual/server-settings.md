@@ -7,7 +7,7 @@ on its left.
 
 How devices reach this server.
 
-- **Your private address** is the Control Tower's address on your Tailscale network. Open it from
+- **Your private address** is the dashboard's address on your Tailscale network. Open it from
   any of your devices with Tailscale: install Tailscale, sign in with the same account, open the
   address, and bookmark it. Nobody else can reach it. See [Tailscale](../guides/tailscale.md).
 - **Address** is the address devices on your home network use. If the server's IP changes, type
@@ -18,7 +18,7 @@ How devices reach this server.
 
 ## Public access
 
-Puts apps on the internet through a free Cloudflare Tunnel. The Control Tower itself is never on
+Puts apps on the internet through a free Cloudflare Tunnel. The dashboard itself is never on
 the internet, only the apps you give a public address.
 
 1. **Connect a tunnel.** In the Cloudflare dashboard, open Zero Trust, then Networks, then Tunnels,
@@ -57,7 +57,7 @@ each app's settings. See [Count your visitors](../guides/visitors.md).
 ## System
 
 - **This machine**: the Hangar version, processor, threads, kernel and the space app images take.
-- **Modules**: turn Instruments and Radar on or off. See [Instruments, Radar and Grafana](modules.md).
+- **Modules**: turn Metrics and Security on or off. See [Metrics, Security and Grafana](modules.md).
 - **Email**: the mail server alert emails go through. See [Alerts](alerts.md#how-to-set-up-email).
 - **Other containers**: containers on this computer that Hangar did not start. Hangar only shows
   them; manage them where they came from.
@@ -67,7 +67,7 @@ each app's settings. See [Count your visitors](../guides/visitors.md).
 ## Configuration
 
 The whole server as one file, `hangar.yml`, that you can read, change and apply from the browser.
-Everything you set up elsewhere in the Control Tower is written here too: every app and how it runs,
+Everything you set up elsewhere in the dashboard is written here too: every app and how it runs,
 your domains, how HTTPS is served, and which modules are on. See
 [The command line and hangar.yml](command-line.md#hangaryml) for what each part means.
 

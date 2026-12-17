@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The app frame: a side nav on the left (a bottom bar and a slim top bar on phones), and the page
 // to its right on the plain canvas (D94). Each navigation fades the page in.
-import { alertsCopy, navCopy, paletteCopy } from '@hangar/shared'
+import { alertsCopy, menuCopy, navCopy, paletteCopy } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../brand/BrandMark.vue'
@@ -30,9 +30,13 @@ const projects = useProjectsStore()
 const showStart = computed(() => projects.loaded && projects.projects.length === 0)
 const router = useRouter()
 const route = useRoute()
-/** Project and deployment pages belong under Overview; a new project is started from Publish. */
+/** An app's pages belong under Your apps; every way of adding one under Add an app. */
 const inProjects = computed(() => ['project', 'deployment'].includes(String(route.name)))
-const inPublish = computed(() => route.name === 'new-project')
+const inAdd = computed(() =>
+  ['publish', 'new-project', 'apps', 'app-install', 'compose-import', 'move-import'].includes(
+    String(route.name),
+  ),
+)
 const theme = useTheme()
 const mainNav = ref<HTMLElement | null>(null)
 const showCurrent = useCurrentInView(mainNav)
@@ -66,8 +70,8 @@ const paletteActions = computed<Command[]>(() => [
     id: 'action-add',
     label: paletteCopy.actions.addApp,
     group: paletteCopy.groups.actions,
-    keywords: 'publish deploy new project github',
-    to: { name: 'publish' },
+    keywords: 'publish deploy new project github install catalog',
+    to: { name: 'add' },
   },
   {
     id: 'action-install',
@@ -106,49 +110,117 @@ interface NavItem {
   tour?: string
   /** Also current on these pages. */
   section?: boolean
+  /** Also in the bar along the bottom on phones; the rest is under Menu. */
+  phone?: boolean
+  /** Current only when `section` says so (two items on one page). */
+  only?: boolean
+  /** Route params, for a link into a section of a page. */
+  params?: Record<string, string>
 }
-const nav = computed<NavItem[]>(() =>
-  [
-    { to: 'home', label: navCopy.overview, icon: 'home', section: inProjects.value } as NavItem,
+interface NavGroup {
+  id: string
+  label?: string
+  items: NavItem[]
+}
+const present = <T,>(list: (T | false | undefined)[]) => list.filter((x): x is T => Boolean(x))
+/** Module pages (D77) that this dashboard has a view for, by route name. */
+const modulePage = (route: string): NavItem | null => {
+  const page = modules.pages.find((p) => MODULE_ROUTES[p.path] === route)
+  return page ? { to: route, label: page.title, icon: page.icon as IconName } : null
+}
+// The side nav in groups of a few (D94): Overview, Apps, Server, Team, Help.
+const groups = computed<NavGroup[]>(() =>
+  present<NavGroup>([
     {
-      to: 'publish',
-      label: navCopy.publish,
-      icon: 'upload',
-      tour: 'publish',
-      section: inPublish.value,
-    } as NavItem,
+      id: 'top',
+      items: present<NavItem>([
+        { to: 'home', label: navCopy.overview, icon: 'home', phone: true },
+        showStart.value && { to: 'start', label: navCopy.getStarted, icon: 'flag' },
+      ]),
+    },
     {
-      to: 'apps',
-      label: navCopy.apps,
-      icon: 'grid',
-      section: route.name === 'app-install' || route.name === 'compose-import',
-    } as NavItem,
-    showStart.value && ({ to: 'start', label: navCopy.getStarted, icon: 'flag' } as NavItem),
-    session.isAdmin && ({ to: 'users', label: navCopy.users, icon: 'people' } as NavItem),
-    session.isAdmin &&
-      ({
-        to: 'settings',
-        label: navCopy.settings,
-        icon: 'settings',
-        section: route.name === 'settings',
-      } as NavItem),
-    // Pages of the modules that are on (D77), when this dashboard has a view for them.
-    ...modules.pages.flatMap((page) => {
-      const name = MODULE_ROUTES[page.path]
-      return name ? [{ to: name, label: page.title, icon: page.icon as IconName } as NavItem] : []
-    }),
-    { to: 'guide', label: navCopy.guide, icon: 'book', tour: 'guide' } as NavItem,
-  ].filter((item): item is NavItem => Boolean(item)),
+      id: 'apps',
+      label: navCopy.groups.apps,
+      items: [
+        {
+          to: 'projects',
+          label: navCopy.projects,
+          icon: 'grid',
+          section: inProjects.value,
+          phone: true,
+        },
+        {
+          to: 'add',
+          label: navCopy.addApp,
+          icon: 'plus',
+          tour: 'publish',
+          section: inAdd.value,
+          phone: true,
+        },
+      ],
+    },
+    {
+      id: 'server',
+      label: navCopy.groups.server,
+      items: present<NavItem>([
+        modulePage('instruments') ?? false,
+        modulePage('radar') ?? false,
+        !!modulePage('cluster') && {
+          ...modulePage('cluster')!,
+          section: route.name === 'terminal',
+        },
+        session.isAdmin && {
+          to: 'settings',
+          params: { section: 'backups' },
+          label: navCopy.backups,
+          icon: 'database',
+          only: true,
+          section: route.name === 'settings' && route.params.section === 'backups',
+        },
+        session.isAdmin && {
+          to: 'settings',
+          label: navCopy.settings,
+          icon: 'settings',
+          only: true,
+          section: route.name === 'settings' && route.params.section !== 'backups',
+        },
+      ]),
+    },
+    session.isAdmin && {
+      id: 'team',
+      label: navCopy.groups.team,
+      items: [{ to: 'users', label: navCopy.users, icon: 'people' }],
+    },
+    {
+      id: 'help',
+      label: navCopy.groups.help,
+      items: [{ to: 'guide', label: navCopy.guide, icon: 'book', tour: 'guide', phone: true }],
+    },
+  ]).filter((group) => group.items.length > 0),
 )
+/** Every place in the menu, for the command palette. */
+const nav = computed<NavItem[]>(() => groups.value.flatMap((group) => group.items))
+const navKey = (item: NavItem) => `${item.to}:${item.params?.section ?? ''}`
+const isCurrent = (item: NavItem) =>
+  item.only ? Boolean(item.section) : Boolean(item.section) || route.name === item.to
+
+// Phones: the bar along the bottom holds the four places used most, and Menu opens the rest.
+const menuOpen = ref(false)
+watch(
+  () => route.fullPath,
+  () => (menuOpen.value = false),
+)
+function onMenuKey(event: KeyboardEvent) {
+  if (event.key === 'Escape' && menuOpen.value) menuOpen.value = false
+}
+onMounted(() => window.addEventListener('keydown', onMenuKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onMenuKey))
 
 const themes: { value: ThemePreference; icon: IconName; label: string }[] = [
   { value: 'dark', icon: 'moon', label: navCopy.themeDark },
   { value: 'light', icon: 'sun', label: navCopy.themeLight },
   { value: 'system', icon: 'monitor', label: navCopy.themeSystem },
 ]
-const currentTheme = computed(
-  () => themes.find((t) => t.value === theme.preference.value) ?? themes[0]!,
-)
 function cycleTheme() {
   const index = themes.findIndex((t) => t.value === theme.preference.value)
   theme.setPreference(themes[(index + 1) % themes.length]!.value)
@@ -177,17 +249,39 @@ async function signOut() {
       </RouterLink>
 
       <nav ref="mainNav" class="hg-rail-nav" aria-label="Main">
-        <RouterLink
-          v-for="item in nav"
-          :key="item.to"
-          :to="{ name: item.to }"
-          class="hg-rail-item"
-          :class="{ 'is-section': item.section }"
-          :data-tour="item.tour"
+        <div
+          v-for="group in groups"
+          :key="group.id"
+          class="hg-rail-group"
+          :role="group.label ? 'group' : undefined"
+          :aria-labelledby="group.label ? `nav-${group.id}` : undefined"
         >
-          <BaseIcon :name="item.icon" :size="19" />
-          <span class="hg-rail-label">{{ item.label }}</span>
-        </RouterLink>
+          <span v-if="group.label" :id="`nav-${group.id}`" class="hg-rail-heading">{{
+            group.label
+          }}</span>
+          <RouterLink
+            v-for="item in group.items"
+            :key="navKey(item)"
+            :to="{ name: item.to, params: item.params }"
+            class="hg-rail-item"
+            :class="{ 'is-section': isCurrent(item), 'is-phone': item.phone }"
+            :aria-current="isCurrent(item) ? 'page' : undefined"
+            :data-tour="item.tour"
+          >
+            <BaseIcon :name="item.icon" :size="19" />
+            <span class="hg-rail-label">{{ item.label }}</span>
+          </RouterLink>
+        </div>
+        <button
+          type="button"
+          class="hg-rail-item hg-rail-menu is-phone"
+          :aria-expanded="menuOpen"
+          aria-controls="hg-phone-menu"
+          @click="menuOpen = !menuOpen"
+        >
+          <BaseIcon name="layout" :size="19" />
+          <span class="hg-rail-label">{{ menuCopy.open }}</span>
+        </button>
       </nav>
 
       <div class="hg-rail-tools">
@@ -228,15 +322,6 @@ async function signOut() {
           </span>
           <span class="hg-rail-label" aria-hidden="true">{{ alertsCopy.title }}</span>
         </button>
-        <button
-          type="button"
-          class="hg-rail-item"
-          :aria-label="currentTheme.label"
-          @click="cycleTheme"
-        >
-          <BaseIcon :name="currentTheme.icon" :size="19" />
-          <span class="hg-rail-label" aria-hidden="true">{{ currentTheme.label }}</span>
-        </button>
         <RouterLink
           :to="{ name: 'account' }"
           class="hg-rail-item"
@@ -251,6 +336,44 @@ async function signOut() {
         </button>
       </div>
     </aside>
+
+    <!-- Phones: every place in the menu, in its groups, over the page. -->
+    <div v-if="menuOpen" class="hg-phone-scrim" aria-hidden="true" @click="menuOpen = false" />
+    <div
+      v-if="menuOpen"
+      id="hg-phone-menu"
+      class="hg-phone-menu"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="menuCopy.title"
+    >
+      <div class="hg-phone-menu-head">
+        <strong>{{ menuCopy.title }}</strong>
+        <button
+          type="button"
+          class="hg-phone-menu-close"
+          :aria-label="menuCopy.close"
+          @click="menuOpen = false"
+        >
+          <BaseIcon name="x" :size="20" />
+        </button>
+      </div>
+      <nav :aria-label="menuCopy.title">
+        <div v-for="group in groups" :key="group.id" class="hg-phone-group">
+          <span v-if="group.label" class="hg-rail-heading">{{ group.label }}</span>
+          <RouterLink
+            v-for="item in group.items"
+            :key="navKey(item)"
+            :to="{ name: item.to, params: item.params }"
+            class="hg-phone-item"
+            :aria-current="isCurrent(item) ? 'page' : undefined"
+          >
+            <BaseIcon :name="item.icon" :size="20" />
+            {{ item.label }}
+          </RouterLink>
+        </div>
+      </nav>
+    </div>
 
     <div class="hg-shell-body">
       <ConnectionBanner />
@@ -321,8 +444,27 @@ async function signOut() {
 }
 .hg-rail-nav {
   display: grid;
-  gap: 2px;
+  gap: var(--hg-space-4);
   align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  margin-inline: calc(-1 * var(--hg-space-3));
+  padding-inline: var(--hg-space-3);
+  scrollbar-width: thin;
+}
+.hg-rail-group {
+  display: grid;
+  gap: 2px;
+}
+.hg-rail-heading {
+  padding: 0 var(--hg-space-3) var(--hg-space-1);
+  color: var(--hg-ink-muted);
+  font-size: var(--hg-size-sm);
+  font-weight: var(--hg-weight-medium);
+}
+/* Menu lives only in the phone bar. */
+.hg-rail-menu {
+  display: none;
 }
 .hg-rail-tools {
   margin-top: auto;
@@ -382,16 +524,13 @@ async function signOut() {
   transform: scaleY(0);
   transition: transform var(--hg-motion-base) var(--hg-motion-easing);
 }
-.hg-rail-nav .hg-rail-item.router-link-exact-active,
 .hg-rail-nav .hg-rail-item.is-section {
   color: var(--hg-ink);
   background: color-mix(in srgb, var(--hg-accent) 10%, transparent);
 }
-.hg-rail-nav .hg-rail-item.router-link-exact-active::before,
 .hg-rail-nav .hg-rail-item.is-section::before {
   transform: scaleY(1);
 }
-.hg-rail-nav .hg-rail-item.router-link-exact-active .hg-icon,
 .hg-rail-nav .hg-rail-item.is-section .hg-icon {
   color: var(--hg-accent);
 }
@@ -521,6 +660,22 @@ async function signOut() {
   .hg-rail-nav .hg-rail-item::before {
     left: calc(-1 * var(--hg-space-2));
   }
+  .hg-rail-nav {
+    gap: var(--hg-space-2);
+    margin-inline: calc(-1 * var(--hg-space-2));
+    padding-inline: var(--hg-space-2);
+  }
+  .hg-rail-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .hg-rail-group + .hg-rail-group {
+    padding-top: var(--hg-space-2);
+    border-top: 1px solid var(--hg-line);
+  }
 }
 
 /* Phones: a slim bar at the top, the navigation in a bar along the bottom within thumb reach. */
@@ -570,13 +725,24 @@ async function signOut() {
     z-index: 5;
     display: flex;
     gap: 0;
+    margin: 0;
     padding: 0 var(--hg-space-1) env(safe-area-inset-bottom);
-    overflow-x: auto;
+    overflow: visible;
     background: var(--hg-glass);
     border-top: 1px solid var(--hg-glass-edge);
     -webkit-backdrop-filter: blur(14px) saturate(1.2);
     backdrop-filter: blur(14px) saturate(1.2);
     scrollbar-width: none;
+  }
+  .hg-rail-nav .hg-rail-group {
+    display: contents;
+  }
+  .hg-rail-nav .hg-rail-heading,
+  .hg-rail-nav .hg-rail-item:not(.is-phone) {
+    display: none;
+  }
+  .hg-rail-menu {
+    display: flex;
   }
   .hg-rail-nav .hg-rail-item {
     flex: 1 0 4rem;
@@ -600,16 +766,80 @@ async function signOut() {
     height: 2px;
     transform: scaleX(0);
   }
-  .hg-rail-nav .hg-rail-item.router-link-exact-active::before,
   .hg-rail-nav .hg-rail-item.is-section::before {
     transform: scaleX(1);
   }
-  .hg-rail-nav .hg-rail-item.router-link-exact-active,
   .hg-rail-nav .hg-rail-item.is-section {
     background: transparent;
   }
   .hg-shell-main {
     padding: var(--hg-space-5) var(--hg-space-4) calc(5.5rem + env(safe-area-inset-bottom));
   }
+}
+
+/* The phone menu: a sheet over the page with every place, in its groups. */
+.hg-phone-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--hg-canvas) 60%, transparent);
+}
+.hg-phone-menu {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 31;
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: var(--hg-space-4) var(--hg-space-4) calc(var(--hg-space-5) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hg-line);
+  border-radius: var(--hg-radius-xl) var(--hg-radius-xl) 0 0;
+  background: var(--hg-panel);
+  box-shadow: var(--hg-shadow-3);
+}
+.hg-phone-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--hg-space-3);
+}
+.hg-phone-menu-close {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: var(--hg-radius-md);
+  background: transparent;
+  color: var(--hg-ink-muted);
+  cursor: pointer;
+}
+.hg-phone-group {
+  display: grid;
+  gap: 2px;
+  padding: var(--hg-space-2) 0;
+}
+.hg-phone-group + .hg-phone-group {
+  border-top: 1px solid var(--hg-line);
+}
+.hg-phone-group .hg-rail-heading {
+  padding-top: var(--hg-space-2);
+}
+.hg-phone-item {
+  display: flex;
+  align-items: center;
+  gap: var(--hg-space-3);
+  min-height: 2.75rem;
+  padding: 0 var(--hg-space-3);
+  border-radius: var(--hg-radius-md);
+  color: var(--hg-ink);
+  text-decoration: none;
+}
+.hg-phone-item[aria-current='page'] {
+  background: color-mix(in srgb, var(--hg-accent) 10%, transparent);
+}
+.hg-phone-item[aria-current='page'] .hg-icon {
+  color: var(--hg-accent);
 }
 </style>

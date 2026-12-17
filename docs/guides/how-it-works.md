@@ -15,7 +15,7 @@ their published images.
  Visitors ──▶ Cloudflare ──▶ tunnel ──────────────▶ your apps  ┘
 ```
 
-- **The Control Tower** is the dashboard. It runs on your Hangar computer and answers only on your
+- **The dashboard** is the dashboard. It runs on your Hangar computer and answers only on your
   Tailscale network, so only your own devices can open it.
 - **Builds** happen on the same computer. Hangar uses your repository's Dockerfile, or detects the
   framework (Node.js, Vite, Next.js, Astro, Python, Go, static sites, and more) and builds it for
@@ -51,18 +51,18 @@ An app can also have:
 5. If the build or the start fails, the old version keeps running. You can also roll back to any
    earlier version in one click, without rebuilding.
 
-A deployment's status reads like a flight:
+A deploy's status says where it is:
 
-| Status         | Means                                                  |
-| -------------- | ------------------------------------------------------ |
-| **Holding**    | Waiting for its turn to build                          |
-| **Preflight**  | Building                                               |
-| **Taking off** | Starting the new version and checking that it answers  |
-| **Airborne**   | Live and serving                                       |
-| **Grounded**   | The build or the check failed; the old version is kept |
-| **Scrubbed**   | Cancelled before it finished                           |
+| Status        | Means                                                  |
+| ------------- | ------------------------------------------------------ |
+| **Queued**    | Waiting for its turn to build                          |
+| **Building**  | Building                                               |
+| **Starting**  | Starting the new version and checking that it answers  |
+| **Live**      | Live and serving                                       |
+| **Failed**    | The build or the check failed; the old version is kept |
+| **Cancelled** | Cancelled before it finished                           |
 
-Each deployment's **Flight Recorder** is its build log. An app's **Radio** tab shows what the
+Each deploy has a **Build log**. An app's **Logs** tab shows what the
 running app prints, live.
 
 **Ready-made apps** work the same way, except that Hangar downloads the app's published image
@@ -80,7 +80,7 @@ could disappear and your Hangar would keep running.
 
 Everything is on your Hangar computer:
 
-- **Hangar's own data** in `/opt/hangar` and Docker volumes: the database (accounts, projects,
+- **Hangar's own data** in `/opt/hangar` and Docker volumes: the database (accounts, apps,
   settings, encrypted environment variables and tokens), and database backups.
 - **Your built images**, the five most recent successful ones per app, for rollbacks.
 - **Each app's kept folders**: Docker volumes named `hangar-data-<app>-<folder>`, or folders on a

@@ -1,10 +1,10 @@
-// The Preflight Checklist from a fresh install: boarding pass, address, GitHub (skipped), and a
-// test flight that deploys the sample site from Hangar's public repository.
+// Setting up Hangar from a fresh install: setup code, address, GitHub (skipped), and a
+// first deploy that deploys the sample site from Hangar's public repository.
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { ACCOUNT, CACHE, SCREENSHOTS, setupCode, shot } from './helpers.ts'
 
-test('a new owner completes the Preflight Checklist and takes a test flight', async ({ page }) => {
+test('a new owner sets up Hangar and tries a first deploy', async ({ page }) => {
   mkdirSync(SCREENSHOTS, { recursive: true })
   await page.goto('/')
   await expect(page).toHaveURL(/\/setup$/)
@@ -12,13 +12,13 @@ test('a new owner completes the Preflight Checklist and takes a test flight', as
   await shot(page, 'setup-1-account')
 
   // A wrong code is explained plainly.
-  await page.getByLabel('Boarding pass').fill('WRONG-CODE')
+  await page.getByLabel('Setup code').fill('WRONG-CODE')
   await page.getByLabel('Username').fill(ACCOUNT.username)
   await page.getByLabel('Password', { exact: true }).fill(ACCOUNT.password)
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByText('That setup code is not correct.')).toBeVisible()
 
-  await page.getByLabel('Boarding pass').fill(setupCode())
+  await page.getByLabel('Setup code').fill(setupCode())
   await page.getByRole('button', { name: 'Create account' }).click()
 
   await expect(page.getByRole('heading', { name: 'Confirm the address' })).toBeVisible()
@@ -30,7 +30,7 @@ test('a new owner completes the Preflight Checklist and takes a test flight', as
   await expect(page.getByRole('heading', { name: 'Connect GitHub (optional)' })).toBeVisible()
   await page.getByRole('button', { name: 'Skip for now' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Take a test flight' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Try a first deploy' })).toBeVisible()
   await page.getByRole('button', { name: 'Deploy the sample' }).click()
   await expect(page.locator('.hg-flight [data-status]')).toHaveAttribute('data-status', 'ready', {
     timeout: 5 * 60_000,
@@ -44,7 +44,7 @@ test('a new owner completes the Preflight Checklist and takes a test flight', as
   const sample = await page.context().request.get('http://test-flight.127-0-0-1.sslip.io/')
   expect(await sample.text()).toContain('fixture: static-site')
 
-  await page.getByRole('button', { name: 'Go to the Control Tower' }).click()
+  await page.getByRole('button', { name: 'Go to the dashboard' }).click()
   await expect(page).toHaveURL(/\/$/)
   await page.context().storageState({ path: `${CACHE}/session.json` })
 })

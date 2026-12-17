@@ -294,8 +294,8 @@ const saveTunnel = (token: string | null) =>
             <span class="hg-public-mark" aria-hidden="true">2</span>
             <h3 id="pa-domains">Add your domains</h3>
             <p class="hg-muted hg-note">
-              Any domain on your Cloudflare account. The default is suggested for new projects; each
-              project chooses its own addresses on any of them.
+              Any domain on your Cloudflare account. The default is suggested for new apps; each
+              app chooses its own addresses on any of them.
             </p>
             <ul v-if="settings.publicDomains.length" class="hg-domain-list">
               <li v-for="domain in settings.publicDomains" :key="domain" class="hg-domain">

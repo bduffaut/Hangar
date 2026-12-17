@@ -1,7 +1,7 @@
 # An app's page
 
-Every app has a page, opened from its row on the home screen or from the Launcher's stopped or
-failed tiles. Its state stays in view at the top on every tab, with the buttons to **Deploy**,
+Every app has a page, opened from **Your apps**, its row on the home screen, or Quick open's
+stopped or failed tiles. The line above its name, **Your apps / name**, leads back to the list. Its state stays in view at the top on every tab, with the buttons to **Deploy**,
 **Restart** and **Stop** or **Start** it.
 
 ## Overview
@@ -21,14 +21,14 @@ Each public address shows what the last real request found:
 | **Not reachable**     | This address did not reach Hangar            |
 | **No tunnel**         | Hangar has no tunnel to the internet yet     |
 
-## Deployments
+## Deploys
 
-Every deployment, newest first, with how it was started (a GitHub push, a new commit found,
-deployed by hand, or a rollback). Open one to read its build log in the Flight Recorder. Press
-**Roll back** beside an earlier version to go back to it. See
-[Publish your own code](publish-code.md#how-to-roll-back).
+Every deploy, newest first, with how it was started (a GitHub push, a new commit found,
+deployed by hand, or a rollback). Open one to read its **Build log**. Press **Roll back** beside
+an earlier version to go back to it. See
+[Deploy your own code](publish-code.md#how-to-roll-back).
 
-## Radio
+## Logs
 
 Live output from the running app: what it prints, as it prints it. An app made of several parts
 (from a compose file or a catalog app with a database) has a switch for each part. If the
@@ -45,9 +45,9 @@ Settings your app reads, like API keys.
 Values are encrypted on disk and hidden until you press **Show** beside one. The build gets them
 as secrets. A change applies on the next deploy.
 
-## Jobs
+## Schedule
 
-Commands the app runs on a schedule, and a box to run one now. See [Jobs](jobs.md).
+Commands the app runs on a schedule, and a box to run one now. See [Schedule](jobs.md).
 
 ## Visitors
 

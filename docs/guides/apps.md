@@ -142,11 +142,11 @@ different image.
 
 Immich and Paperless-ngx each run as several containers: the app plus its own database and
 queue. Hangar starts, updates, and stops them together, makes their passwords for you, and keeps
-the databases where only their app can reach them. The app's **Radio** tab lists the parts with
+the databases where only their app can reach them. The app's **Logs** tab lists the parts with
 how each is doing; pick one to see its live output, for example when the database will not
 start.
 
-![Radio lists The app, database, redis, and immich-machine-learning, each with a green light, and plays the database's output](../images/guides/immich-parts.png)
+![Logs lists The app, database, redis, and immich-machine-learning, each with a green light, and plays the database's output](../images/guides/immich-parts.png)
 
 ## Any other app
 
@@ -163,7 +163,7 @@ start.
 
 ## On the internet
 
-An app can also get a public address, like any project: turn on **Also put it on the internet**
+An app can also get a public address, like any other app: turn on **Also put it on the internet**
 when installing, or add an address under the app's **Settings → Public addresses**. See
 [Put your apps on the internet](go-public.md). For a media server or your photos, staying private
 is usually best: Tailscale already reaches them from anywhere.

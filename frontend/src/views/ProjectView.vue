@@ -5,6 +5,7 @@ import {
   type ProjectInsight,
   projectTabsCopy,
   toastCopy,
+  appsListCopy,
 } from '@hangar/shared'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -220,7 +221,11 @@ const context = computed(() => {
 
 <template>
   <template v-if="project">
-    <PageHeader :title="project.name" :subtitle="context">
+    <PageHeader
+      :title="project.name"
+      :subtitle="context"
+      :crumbs="[{ label: appsListCopy.title, to: { name: 'projects' } }]"
+    >
       <!-- The state stays in view on every tab; the full cockpit is on Overview. -->
       <template v-if="project.latest || project.desiredState === 'stopped'" #meta>
         <StatusBadge v-if="project.desiredState === 'stopped'" status="parked" />
@@ -343,11 +348,11 @@ const context = computed(() => {
 
   <EmptyState
     v-else
-    :title="`There is no project called ${name}.`"
+    :title="`There is no app called ${name}.`"
     body="It may have been deleted, or the address has a typo."
   >
-    <RouterLink v-slot="{ navigate }" :to="{ name: 'home' }" custom>
-      <BaseButton variant="primary" label="Back to projects" @click="navigate" />
+    <RouterLink v-slot="{ navigate }" :to="{ name: 'projects' }" custom>
+      <BaseButton variant="primary" label="Back to your apps" @click="navigate" />
     </RouterLink>
   </EmptyState>
 </template>

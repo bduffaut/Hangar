@@ -1267,7 +1267,7 @@ export const BUILT_IN_CATALOG: CatalogApp[] = [
       {
         "volume": "provisioning",
         "path": "datasources/hangar.yaml",
-        "content": "# Written by Hangar when Grafana was installed. Hangar never writes it again while it exists.\napiVersion: 1\ndatasources:\n  - name: Instruments\n    uid: hangar-instruments\n    type: prometheus\n    access: proxy\n    url: http://hangar-instruments-prometheus:9090\n    isDefault: true\n    editable: false\n    jsonData:\n      timeInterval: 15s\n"
+        "content": "# Written by Hangar when Grafana was installed. Hangar never writes it again while it exists.\napiVersion: 1\ndatasources:\n  - name: Hangar metrics\n    uid: hangar-instruments\n    type: prometheus\n    access: proxy\n    url: http://hangar-instruments-prometheus:9090\n    isDefault: true\n    editable: false\n    jsonData:\n      timeInterval: 15s\n"
       },
       {
         "volume": "provisioning",
@@ -1317,7 +1317,7 @@ export const BUILT_IN_CATALOG: CatalogApp[] = [
     "firstVisitorIsAdmin": false,
     "firstSteps": [
       "Find the password under Environment (GF_SECURITY_ADMIN_PASSWORD), then open the app and sign in as admin.",
-      "With Instruments on, open Dashboards, then Hangar, then This computer. Add other data sources under Connections, or import a dashboard from grafana.com/dashboards."
+      "With Metrics on, open Dashboards, then Hangar, then This computer. Add other data sources under Connections, or import a dashboard from grafana.com/dashboards."
     ],
     "tier": "standard"
   },

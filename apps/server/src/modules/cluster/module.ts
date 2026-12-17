@@ -184,7 +184,7 @@ export const clusterModule = defineModule({
       // must never be able to open one with the admin's cookie.
       const origin = request.headers.origin
       if (!origin || !(await http.access.get()).origins.has(origin)) {
-        throw new UserError(403, 'bad_origin', 'This request did not come from the Control Tower.')
+        throw new UserError(403, 'bad_origin', 'This request did not come from the dashboard.')
       }
       const session = await authenticate(ctx, request, reply)
       if (session.user.role !== 'admin') {

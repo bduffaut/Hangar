@@ -25,35 +25,35 @@ everything and prints your dashboard's private address and a one-time setup code
 **Done when** the installer ends with "Wheels up! Your hangar is ready." and shows an address like
 `https://hangar.tail1234.ts.net`.
 
-## 2. Open the Control Tower
+## 2. Open the dashboard
 
 On your phone or laptop, with Tailscale on, open that address. Enter the setup code and create
-your account. The Preflight Checklist then asks you to confirm the computer's address, connect
-GitHub (you can skip this), and take a test flight: a small sample site that builds and goes live.
+your account. **Set up Hangar** then asks you to confirm the computer's address, connect GitHub
+(you can skip this), and try a first deploy: a small sample site that builds and goes live.
 
-**Done when** the test flight shows **Airborne** and its address opens a page. That proves building,
+**Done when** the first deploy shows **Live** and its address opens a page. That proves building,
 starting, and routing all work on this computer.
 
 ## 3. Run your first app
 
 Pick one, or both:
 
-- **Your own code.** Connect GitHub ([Connect GitHub](github.md)), open **Publish**, pick a
-  repository, and press **Publish**. Hangar detects the framework (or uses your Dockerfile), builds
+- **Your own code.** Connect GitHub ([Connect GitHub](github.md)), open **Add an app → Deploy
+  from GitHub**, pick a repository, and press **Deploy**. Hangar detects the framework (or uses your Dockerfile), builds
   it, and starts it. Every new commit on the branch deploys by itself.
-- **A ready-made app.** Open **Apps**, pick one (Jellyfin, Immich, Vaultwarden, and more than 30
+- **A ready-made app.** Open **Add an app → Install a ready-made app**, pick one (Jellyfin, Immich, Vaultwarden, and more than 30
   others), and press **Install**. See [Install apps](apps.md).
 
-**Done when** the app's page shows its address and the status is **Airborne**. The address works on
+**Done when** the app's page shows its address and the status is **Live**. The address works on
 every device signed in to your Tailscale network, and on no other.
 
-If the deploy ends **Grounded**, open it: the build log and a plain explanation of what failed are
+If the deploy ends **Failed**, open it: the build log and a plain explanation of what failed are
 there. [Troubleshooting](troubleshooting.md#a-deploy-failed) lists the usual causes.
 
 ## 4. Put a site on the internet (optional)
 
 Connect a free Cloudflare Tunnel once, add your domain, and give any app a public address, such as
-`blog.example.com`. No router changes, and your home IP stays private. The Control Tower itself
+`blog.example.com`. No router changes, and your home IP stays private. The dashboard itself
 never goes public.
 
 [Put your apps on the internet](go-public.md) has every step.

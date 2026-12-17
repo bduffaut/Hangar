@@ -82,7 +82,7 @@ export async function sweepPosture(ctx: Ctx, settings: RadarSettings, now = new 
   const published = await ctx.docker.publishedPorts().catch(() => null)
   if (!sockets || !published) {
     gaps.push(
-      "Radar couldn't read which ports this computer answers on, so open ports weren't checked.",
+      "Security couldn't read which ports this computer answers on, so open ports weren't checked.",
     )
     for (const c of PORT_CHECKS) covered.delete(c)
   }
@@ -120,7 +120,7 @@ export async function sweepPosture(ctx: Ctx, settings: RadarSettings, now = new 
   }
   if (unreadable)
     gaps.push(
-      `Radar couldn't read the variables of ${unreadable === 1 ? '1 app' : `${unreadable} apps`}.`,
+      `Security couldn't read the variables of ${unreadable === 1 ? '1 app' : `${unreadable} apps`}.`,
     )
 
   const found = postureFindings({
@@ -150,7 +150,7 @@ export async function sweepAnomalies(ctx: Ctx, settings: RadarSettings, now = ne
       settings,
       [],
       covered,
-      ['Turn on Instruments so Radar can spot unusual CPU and memory use.'],
+      ['Turn on Metrics so Security can spot unusual CPU and memory use.'],
       now,
     )
   }
@@ -190,7 +190,7 @@ export async function sweepAnomalies(ctx: Ctx, settings: RadarSettings, now = ne
       settings,
       [],
       [],
-      ["Instruments' Prometheus didn't answer, so readings weren't checked."],
+      ["Metrics' Prometheus didn't answer, so readings weren't checked."],
       now,
     )
   }
@@ -221,7 +221,7 @@ export async function sweepThreats(ctx: Ctx, settings: RadarSettings, now = new 
   const log = await readAccessLog(ctx.config.proxyAccessLog)
   if (log === null) {
     gaps.push(
-      "The proxy's log of refused requests isn't there yet, so only Control Tower sign-ins were checked. It appears once the proxy restarts with this version.",
+      "The proxy's log of refused requests isn't there yet, so only dashboard sign-ins were checked. It appears once the proxy restarts with this version.",
     )
   }
   const found = threatFindings({ signIns, requests: log ? parseAccessLog(log, since) : [] })

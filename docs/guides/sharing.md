@@ -8,7 +8,7 @@ or Mealie; apps that read its folders, like Jellyfin, are an admin's to install.
 
 ## 1. Give them access to the computer
 
-The Control Tower answers only on your Tailscale network, so the person needs to reach your
+The dashboard answers only on your Tailscale network, so the person needs to reach your
 Hangar computer:
 
 - **Same household, one Tailscale account?** Nothing to do: they sign in to Tailscale with it.

@@ -6,23 +6,48 @@ the app guides) come after the manual in the same list.
 
 ## Where things are
 
-The Control Tower has a menu down the left side (along the bottom on a phone).
+The dashboard has a menu down the left side, in groups. On a phone, the four places used most are
+in a bar along the bottom, and **Menu** opens the rest.
 
 | Menu item       | What you do there                                                               |
 | --------------- | ------------------------------------------------------------------------------- |
-| **Overview**    | The home screen: live readings, deploys under way, and your apps.               |
-| **Get started** | First steps, in order. Shows until they are done.                               |
-| **Apps**        | Install ready-made apps, run any image, import a compose file, bring an app in. |
-| **Publish**     | Put your own code from GitHub on the server, or start from a template.          |
-| **Instruments** | History of the computer and each app. Shows once the module is on.              |
-| **Radar**       | Weak spots Hangar found, most serious first.                                    |
-| **People**      | Accounts, invites, teams and limits. Admins only.                               |
-| **Settings**    | The server: network, public access, storage, backups, visitors, system, config. |
-| **Account**     | Your password, GitHub, sessions, and where your alerts go.                      |
-| **Guide**       | This manual.                                                                    |
+| **Overview**    | The home screen: the server at a glance, deploys in progress, and your apps.    |
+| **Get started** | First steps, in order. Shows until you have an app.                             |
+| **Apps**        |                                                                                 |
+| Your apps       | Every app in one table: its status, address and last deploy.                    |
+| Add an app      | Deploy from GitHub, install a ready-made app, or the advanced ways in.          |
+| **Server**      |                                                                                 |
+| Metrics         | History of the server and each app. Shows once the module is on.                |
+| Security        | Weak spots Hangar found, most serious first.                                    |
+| Computers       | Other computers that run jobs or join the cluster. Shows once the module is on. |
+| Backups         | Nightly copies of your apps and putting one back. Admins only.                  |
+| Settings        | The server: network, public access, storage, visitors, system, configuration.   |
+| **Team**        |                                                                                 |
+| People          | Accounts, invites, teams and limits. Admins only.                               |
+| **Help**        |                                                                                 |
+| Guide           | This manual.                                                                    |
 
-The bell at the top opens your alerts. Each app has its own page, opened from its row on the home
-screen.
+Your account (password, GitHub, sessions, alerts, how the dashboard looks) is at the bottom of
+the menu, with search, the bell for alerts, and **Sign out**.
+
+Pages inside another page show where they are above their title, like **Your apps / blog**. Each
+part of that line is a link back.
+
+### Add an app
+
+**Add an app** is the one way to add anything. It offers two common choices:
+
+- **Deploy from GitHub**: pick one of your repositories. See [Deploy your own code](publish-code.md).
+- **Install a ready-made app**: the catalog. See [Install ready-made apps](catalog-apps.md).
+
+Under **Advanced** are the other ways in: **Run any image**, **Import a compose file**, **Bring in
+an app** from another Hangar server (admins), and **Set up by hand**, which shows every setting.
+
+### Your apps
+
+**Your apps** lists every app in a table with a heading on each column: **Name**, **Status**,
+**Address** and **Last deploy**. Type in **Find an app** to narrow the list. Click a name to open
+the app's page, or an address to open the app itself. **Add an app** is at the top right.
 
 ## How to find anything fast
 
@@ -67,29 +92,31 @@ If any step fails, the previous version keeps serving and nothing changes for vi
 
 ## What each status means
 
-| Status         | Meaning                                           |
-| -------------- | ------------------------------------------------- |
-| **Holding**    | Waiting for its turn to build                     |
-| **Preflight**  | Building your app                                 |
-| **Taking off** | Starting the new version and checking it responds |
-| **Airborne**   | Built and serving traffic                         |
-| **Grounded**   | The build or the health check failed              |
-| **Scrubbed**   | Stopped before it finished                        |
-| **Parked**     | Stopped by hand. Start it again from its page.    |
+| Status        | Meaning                                           |
+| ------------- | ------------------------------------------------- |
+| **Queued**    | Waiting for its turn to build                     |
+| **Building**  | Building your app                                 |
+| **Starting**  | Starting the new version and checking it responds |
+| **Live**      | Built and serving visitors                        |
+| **Failed**    | The build or the health check failed              |
+| **Cancelled** | Stopped before it finished                        |
+| **Stopped**   | Stopped by hand. Start it again from its page.    |
+
+Each status has its own icon and color everywhere it appears, so it reads the same without color.
 
 ## The chapters
 
-- [The home screen](home-screen.md): the flight deck, widgets, and your layout.
+- [The home screen](home-screen.md): the server at a glance, widgets, and your layout.
 - [Install ready-made apps](catalog-apps.md): the catalog, any image, compose files.
-- [Publish your own code](publish-code.md): repositories, templates, deploys, rollback.
-- [An app's page](app-page.md): overview, deployments, Radio, environment, jobs, visitors.
+- [Deploy your own code](publish-code.md): repositories, templates, deploys, rollback.
+- [An app's page](app-page.md): overview, deploys, logs, environment, schedule, visitors.
 - [An app's settings](app-settings.md): addresses, HTTPS, databases, storage, devices, advanced.
-- [Jobs](jobs.md): commands that run on a schedule, or once.
+- [Schedule](jobs.md): commands that run on a schedule, or once.
 - [Pull request previews](previews.md): a test copy of each pull request.
 - [Copies, teams and people](people-and-teams.md): replicas, sharing, invites, limits.
 - [Alerts](alerts.md): the bell, your phone, email, quiet hours.
 - [Backups and moving apps](backups-and-moves.md): nightly copies, going back, moving servers.
-- [Instruments, Radar and Grafana](modules.md): the modules and what they show.
+- [Metrics, Security and Grafana](modules.md): the modules and what they show.
 - [Server settings](server-settings.md): each part of Settings.
 - [The command line and hangar.yml](command-line.md): running Hangar from a terminal.
 - [Your account](account.md): password, GitHub, sessions.

@@ -19,13 +19,13 @@ const lights = computed(() => {
 })
 
 const summary = computed(() => {
-  if (props.recent.length === 0) return 'No deployments yet'
+  if (props.recent.length === 0) return 'No deploys yet'
   const counts = new Map<string, number>()
   for (const d of props.recent) {
     const label = statusCopy[d.status].label
     counts.set(label, (counts.get(label) ?? 0) + 1)
   }
-  return `Last ${props.recent.length} deployments: ${[...counts].map(([l, n]) => `${n} ${l}`).join(', ')}`
+  return `Last ${props.recent.length} deploys: ${[...counts].map(([l, n]) => `${n} ${l}`).join(', ')}`
 })
 </script>
 

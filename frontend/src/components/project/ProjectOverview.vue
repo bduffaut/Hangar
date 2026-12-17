@@ -337,7 +337,7 @@ const visitorChange = computed(() => {
             class="hg-deploy-chart"
             type="bar"
             :build="deployChart"
-            label="Deployments per day over the last 30 days, by outcome"
+            label="Deploys per day over the last 30 days, by outcome"
             height="9rem"
           />
         </HgPanel>

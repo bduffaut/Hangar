@@ -18,7 +18,7 @@ import { BaseMessage, BaseSegmented, BaseSkeleton } from '../ui/index.ts'
 
 // Instruments (D81): the computer's readings and each app's over an hour, a day or a week, from
 // the module's Prometheus. The live 5-second readings on the home page stay as they are.
-useDocumentTitle('Instruments')
+useDocumentTitle('Metrics')
 const session = useSessionStore()
 const modules = useModulesStore()
 
@@ -139,7 +139,7 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
 
 <template>
   <PageHeader
-    title="Instruments"
+    title="Metrics"
     :subtitle="
       session.isAdmin
         ? 'The computer and every app, over time. Kept for as long as hangar.yml says (15 days unless you change it).'
@@ -152,7 +152,7 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
   </PageHeader>
 
   <BaseMessage v-if="off" tone="info">
-    Instruments is turned off.
+    Metrics is turned off.
     {{
       session.isAdmin ? 'Turn it on under Settings, System, Modules.' : 'An admin can turn it on.'
     }}

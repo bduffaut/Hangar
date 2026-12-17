@@ -7,7 +7,7 @@ says what it protects, and what it does not.
 
 | What                                | Who can reach it                                                              |
 | ----------------------------------- | ----------------------------------------------------------------------------- |
-| The Control Tower (dashboard)       | Devices on your Tailscale network. Never the internet.                        |
+| The dashboard (dashboard)           | Devices on your Tailscale network. Never the internet.                        |
 | An app's private address            | Devices on your Tailscale network.                                            |
 | An app's private `https://` address | Devices on your Tailscale network.                                            |
 | An app's public address             | Anyone on the internet, through the Cloudflare Tunnel. Only when you add one. |
@@ -30,7 +30,7 @@ can ask for it, to find devices at home) also answers on your home network, at i
 
 ## What protects your Hangar
 
-- **The Control Tower is never on the internet.** It answers only on your Tailscale network, and
+- **The dashboard is never on the internet.** It answers only on your Tailscale network, and
   Hangar refuses dashboard requests that arrive through the public tunnel, whatever their
   address.
 - **Accounts** use argon2id password hashes, sessions stored as hashes, CSRF tokens, and limits on
@@ -59,7 +59,7 @@ can ask for it, to find devices at home) also answers on your home network, at i
   Tailscale's own sign-in, with its two-factor options, is the first door.
 - **Many apps make their first visitor the admin.** Set up an app right after installing it,
   before you share the computer or give it a public address.
-- **Published images are what their makers ship.** Install apps from projects you trust, pinned
+- **Published images are what their makers ship.** Install apps from makers you trust, pinned
   to a version. Hangar does not scan images.
 - **Kept folders are not backed up yet.** See [Updates, backups, and removing Hangar](updating.md).
 - **Visitor numbers are seen by Umami's admin.** When an admin installs Umami, every account's

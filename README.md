@@ -6,7 +6,7 @@
 
 Hangar turns a spare laptop, mini PC, or Raspberry Pi into your own deploy platform. Connect a
 GitHub repository and every push builds and goes live on your own domain, with logs, rollbacks,
-and a dashboard called the Control Tower. Your code builds and runs at home, not on someone
+and a dashboard called the dashboard. Your code builds and runs at home, not on someone
 else's cloud.
 
 [![CI](https://github.com/bduffaut/Hangar/actions/workflows/ci.yml/badge.svg)](https://github.com/bduffaut/Hangar/actions/workflows/ci.yml)
@@ -17,7 +17,7 @@ else's cloud.
 [Take the tour](https://hangar.benduffaut.com/tour) ·
 [Install guide](https://hangar.benduffaut.com/docs/install)
 
-![The Control Tower: a server's readings, a deploy under way, and four apps](docs/images/dashboard.png)
+![The dashboard: a server's readings, a deploy under way, and four apps](docs/images/dashboard.png)
 
 </div>
 
@@ -29,7 +29,7 @@ else's cloud.
 - **Zero-downtime deploys.** Traffic moves to the new version only after it answers; a failed
   build leaves the running version alone.
 - **One-click rollback** to any earlier version, without rebuilding.
-- **A private dashboard.** The Control Tower answers only on your
+- **A private dashboard.** The dashboard answers only on your
   [Tailscale](https://tailscale.com) network, at an address like `https://hangar.tail1234.ts.net`:
   reachable from all your devices, anywhere, and from nobody else's.
 - **Your own domains, no open ports.** Apps you publish go through a free Cloudflare Tunnel, with
@@ -45,7 +45,7 @@ else's cloud.
 - **Your whole server in one file.** `hangar.yml` describes every app, address and setting, safe
   to keep in git (env vars are sealed). Edit it, or use the `hangar` command over SSH
   (`hangar deploy`, `status`, `logs`, `config apply`), and the dashboard follows.
-- **Instruments, Radar and Grafana.** Optional history of your computer's and apps' readings, a
+- **Metrics, Security and Grafana.** Optional history of your computer's and apps' readings, a
   security sweep that explains what it finds in plain sentences, and Grafana in one click.
 - **Backups and alerts.** Nightly encrypted backups to a disk, S3 or SFTP, with restore per app,
   and alerts to your phone through ntfy, Discord, Slack, email or a webhook.
@@ -64,7 +64,7 @@ curl -fsSL https://github.com/bduffaut/Hangar/releases/latest/download/install.s
 ```
 
 It installs Docker and Tailscale, asks you to sign the computer in to your Tailscale account, and
-prints your private Control Tower address and a one-time setup code. Open the address on any device
+prints your private dashboard address and a one-time setup code. Open the address on any device
 with Tailscale, enter the code, and the Preflight Checklist walks you through the rest. The
 [install guide](https://hangar.benduffaut.com/docs/install) has every step, for every level.
 

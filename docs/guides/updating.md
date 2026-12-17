@@ -63,7 +63,7 @@ USB devices, backups, and deploy history stay behind.
 
 Hangar's state is in three places. Back up all three, and keep the copies off the computer:
 
-1. **The database**: accounts, projects, settings, and encrypted environment variables and tokens.
+1. **The database**: accounts, apps, settings, and encrypted environment variables and tokens.
 2. **`/opt/hangar/.env`**: it holds the key that decrypts those variables and tokens. A database
    backup without it cannot be read. Keep it somewhere private, like a password manager.
 3. **Your apps' kept folders**: photos, documents, a password vault, an app's own database.
@@ -106,8 +106,8 @@ backup.
 
 | You delete                                  | What goes                                                                   | What stays                                                                                       |
 | ------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| **An app or project** (its **Settings**)    | Its containers, images, deployments, logs, and environment variables        | Its kept folders, unless you tick **Also delete its kept folders**. Libraries are never touched. |
-| **An account** (**People**, or **Account**) | The account and all its projects, as above                                  | Their kept folders. An admin can delete them under **Settings → Storage → Kept data**.           |
+| **An app** (its **Settings**)               | Its containers, images, deploys, logs, and environment variables            | Its kept folders, unless you tick **Also delete its kept folders**. Libraries are never touched. |
+| **An account** (**People**, or **Account**) | The account and all its apps, as above                                      | Their kept folders. An admin can delete them under **Settings → Storage → Kept data**.           |
 | **Hangar** (`sudo hangar-uninstall`)        | Hangar and every app it runs; the rest only if you say yes to each question | Kept folders, libraries, Docker, Tailscale, and containers Hangar did not create                 |
 
 Kept folders let you reinstall an app with the same name, in the same account, and find everything
@@ -131,7 +131,7 @@ sudo hangar-uninstall
 
 It stops Hangar and the apps it deployed, then asks separately before deleting:
 
-1. the database (projects, deployments, settings, encrypted environment variables),
+1. the database (apps, deploys, settings, encrypted environment variables),
 2. the app images Hangar built,
 3. `/opt/hangar`, with the secrets file and database backups (only if you deleted the database:
    a kept database needs it).

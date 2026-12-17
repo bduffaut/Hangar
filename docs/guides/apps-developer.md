@@ -36,7 +36,7 @@ already:
 Cloning over SSH is off: Hangar does not publish Forgejo's SSH port. Everything is kept in the
 app's `data` storage.
 
-Your own projects in Hangar still deploy from GitHub; Forgejo is for code you keep at home.
+Your own apps in Hangar still deploy from GitHub; Forgejo is for code you keep at home.
 
 ## code-server
 
@@ -46,7 +46,7 @@ Your own projects in Hangar still deploy from GitHub; Forgejo is for code you ke
    your own.
 3. Open a terminal (**Terminal → New Terminal**) and clone a repository into `/home/coder`.
 
-Projects, settings, and extensions are kept in the app's `home` storage. Its terminal runs inside
+Your code folders, settings, and extensions are kept in the app's `home` storage. Its terminal runs inside
 the app's own container, with the same limits as any app: it cannot reach the rest of the
 computer.
 

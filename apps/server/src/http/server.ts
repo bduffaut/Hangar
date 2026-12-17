@@ -69,7 +69,7 @@ const APP_NOT_RUNNING_PAGE = `<!doctype html>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#222}</style>
 </head><body><h1>This app isn't running</h1>
 <p>Nothing is deployed at this address right now, or the app has been stopped.
-Open the Control Tower to check its status.</p></body></html>`
+Open the dashboard to check its status.</p></body></html>`
 
 /**
  * Addresses of Traefik, the only proxy in front of core. Other peers on the hangar network (app
@@ -226,7 +226,7 @@ export function createHttpServer(ctx: Ctx): Http {
       // (including apps on sibling sslip.io names, which are "same-site") from sending requests.
       const origin = request.headers.origin
       if (!origin || !(await access.get()).origins.has(origin)) {
-        throw new UserError(403, 'bad_origin', 'This request did not come from the Control Tower.')
+        throw new UserError(403, 'bad_origin', 'This request did not come from the dashboard.')
       }
     }
   })
@@ -368,7 +368,7 @@ export function takeFlowCookie(request: FastifyRequest, reply: FastifyReply): st
 export function requestOrigin(request: FastifyRequest): string {
   const origin = request.headers.origin
   if (!origin)
-    throw new UserError(403, 'bad_origin', 'This request did not come from the Control Tower.')
+    throw new UserError(403, 'bad_origin', 'This request did not come from the dashboard.')
   return origin
 }
 

@@ -69,7 +69,7 @@ export function cpuFinding(s: Series, host: boolean): Draft | null {
     detail: `${who} has used ${pct(u.recent)} ${host ? 'of its CPU' : 'of one core'} for the last 15 minutes, against ${pct(u.usual)} usually. A job that runs once in a while does this, and so does a miner someone slipped in.`,
     steps: host
       ? [
-          'Open Instruments to see which app it is, or run `top` on the computer.',
+          'Open Metrics to see which app it is, or run `top` on the computer.',
           'If nothing you started explains it, check the apps updated or installed lately.',
         ]
       : [
@@ -96,7 +96,7 @@ export function memoryFinding(s: Series, host: boolean): Draft | null {
       ? `The computer has used ${pct(u.recent)} of its memory for the last 15 minutes, against ${pct(u.usual)} usually. When it runs out, Linux stops apps to free some.`
       : `${s.name} uses ${mb(u.recent)}, against ${mb(u.usual)} usually.`,
     steps: host
-      ? ['Open Instruments to see which app grew.']
+      ? ['Open Metrics to see which app grew.']
       : [
           `Open ${s.name}'s logs, and restart it if it is stuck. A memory limit in hangar.yml keeps it from taking the computer down.`,
         ],

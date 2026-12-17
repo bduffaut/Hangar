@@ -1,4 +1,4 @@
-// Every piece of user-facing text in the Control Tower lives here, so the voice stays consistent
+// Every piece of user-facing text in the dashboard lives here, so the voice stays consistent
 // and any wording (or the whole brand) can change in one place. Code never uses these words as
 // identifiers: statuses are `queued`, `building`, … everywhere else.
 //
@@ -11,30 +11,30 @@ import type { DeploymentStatus } from './statuses.ts'
 export const brand = {
   name: 'Hangar',
   tagline: 'Your own place to deploy apps',
-  dashboardName: 'Control Tower',
+  dashboardName: 'Dashboard',
   /** Shown in the browser tab after the page name, e.g. "Projects – Hangar". */
   titleSuffix: 'Hangar',
 }
 
 export interface StatusCopy {
-  /** Themed label, shown on badges. */
+  /** The status word (glossary, D94), shown on badges. */
   label: string
   /** What it actually means, shown as a tooltip or subtitle. */
   meaning: string
 }
 
 export const statusCopy: Record<DeploymentStatus, StatusCopy> = {
-  queued: { label: 'Holding', meaning: 'Waiting for its turn to build' },
-  building: { label: 'Preflight', meaning: 'Building your app' },
-  deploying: { label: 'Taking off', meaning: 'Starting the new version and checking it responds' },
-  ready: { label: 'Airborne', meaning: 'Built and serving traffic' },
-  failed: { label: 'Grounded', meaning: 'The build or the health check failed' },
-  cancelled: { label: 'Scrubbed', meaning: 'Stopped before it finished' },
+  queued: { label: 'Queued', meaning: 'Waiting for its turn to build' },
+  building: { label: 'Building', meaning: 'Building your app' },
+  deploying: { label: 'Starting', meaning: 'Starting the new version and checking it responds' },
+  ready: { label: 'Live', meaning: 'Built and serving visitors' },
+  failed: { label: 'Failed', meaning: 'The build or the health check failed' },
+  cancelled: { label: 'Cancelled', meaning: 'Stopped before it finished' },
 }
 
 /** An app someone stopped by hand: not a deployment status, but what a row should say instead. */
 export const parkedCopy: StatusCopy = {
-  label: 'Parked',
+  label: 'Stopped',
   meaning: 'Stopped by hand. Start it again from its page.',
 }
 
@@ -81,15 +81,15 @@ export const failureCopy: Record<FailureCode, FailureCopy> = {
     fix: 'Make sure the app listens on 0.0.0.0 and on the port in the PORT variable (or set the port in Settings).',
   },
   interrupted: {
-    explanation: 'Hangar restarted while this deployment was running.',
+    explanation: 'Hangar restarted while this deploy was running.',
     fix: 'Deploy again. Nothing else is needed.',
   },
   superseded: {
-    explanation: 'A newer deployment of this project took its place.',
+    explanation: 'A newer deploy of this app took its place.',
     fix: 'No action needed.',
   },
   cancelled_by_user: {
-    explanation: 'Someone cancelled this deployment.',
+    explanation: 'Someone cancelled this deploy.',
     fix: 'Deploy again when you are ready.',
   },
   internal: {
@@ -119,7 +119,7 @@ export const triggerModeCopy = {
 
 /** The summary beside the new project form: what will be created, as it is filled in. */
 export const flightPlanCopy = {
-  title: 'Flight plan',
+  title: 'Summary',
   description: 'What Hangar will set up, as you fill in the form.',
   repository: 'Repository',
   branch: 'Branch',
@@ -137,16 +137,22 @@ export const flightPlanCopy = {
 
 export const navCopy = {
   overview: 'Overview',
-  publish: 'Publish',
-  apps: 'Apps',
-  projects: 'Projects',
-  projectCount: (n: number) => `${n} ${n === 1 ? 'app' : 'apps'} in the hangar`,
+  publish: 'Deploy from GitHub',
+  apps: 'App catalog',
+  projects: 'Your apps',
+  projectCount: (n: number) => `${n} ${n === 1 ? 'app' : 'apps'}`,
+  /** Groups of the side nav (D94). */
+  groups: { apps: 'Apps', server: 'Server', team: 'Team', help: 'Help' },
+  metrics: 'Metrics',
+  security: 'Security',
+  computers: 'Computers',
+  backups: 'Backups',
   settings: 'Settings',
   users: 'People',
   account: 'Account',
   guide: 'Guide',
   signOut: 'Sign out',
-  newProject: 'New project',
+  newProject: 'Set up by hand',
   addApp: 'Add an app',
   thisServer: 'This server',
   getStarted: 'Get started',
@@ -161,6 +167,107 @@ export const navCopy = {
   themeLight: 'Light theme',
   themeSystem: 'Theme matches system',
   notPaired: 'Waiting to connect',
+} as const
+
+/**
+ * The glossary (D94): one word for each thing, everywhere people read. The code keeps its own names
+ * (project, deployment); only what people read uses these. A test checks that the retired words and
+ * the synonyms no longer appear in the dashboard, the copy or the manual.
+ */
+export const glossary = {
+  terms: {
+    app: 'app',
+    deploy: 'deploy',
+    dashboard: 'dashboard',
+    metrics: 'Metrics',
+    security: 'Security',
+    logs: 'Logs',
+    buildLog: 'Build log',
+    commit: 'Commit',
+    quickOpen: 'Quick open',
+    schedule: 'Schedule',
+    deploysInProgress: 'Deploys in progress',
+    recentDeploys: 'Recent deploys',
+  },
+  /** The old theme words, retired as labels. */
+  retired: [
+    'Control Tower',
+    'Instruments',
+    'Radar',
+    'Radio',
+    'Preflight',
+    'Taking off',
+    'Airborne',
+    'Grounded',
+    'Scrubbed',
+    'Parked',
+    'Holding',
+    'Flight Recorder',
+    'Tail number',
+    'Flight plan',
+    'Departures',
+    'Launcher',
+    'Traffic',
+    'Publish',
+  ],
+  /** Words with a glossary term of their own: project is an app, a deployment is a deploy. */
+  synonyms: ['project', 'projects', 'deployment', 'deployments'],
+} as const
+
+/** Add an app (D94): the one way in, with three choices. */
+export const addCopy = {
+  title: 'Add an app',
+  subtitle: 'Run your own code, a ready-made app, or anything else that comes as a container.',
+  choices: {
+    github: {
+      title: 'Deploy from GitHub',
+      body: 'Pick one of your repositories. Hangar builds it and keeps it up to date when you push.',
+      action: 'Choose a repository',
+    },
+    catalog: {
+      title: 'Install a ready-made app',
+      body: 'Jellyfin, Immich, Vaultwarden and more, set up in a couple of clicks.',
+      action: 'Browse the catalog',
+    },
+  },
+  advanced: 'Advanced',
+  advancedBody: 'For apps that already come as a container, or that live somewhere else.',
+  more: {
+    image: { title: 'Run any image', body: 'Any public container image, like nginx:alpine.' },
+    compose: {
+      title: 'Import a compose file',
+      body: 'Paste a docker-compose.yml and get one app per service.',
+    },
+    move: { title: 'Bring in an app', body: 'Move an app from another Hangar server.' },
+    manual: {
+      title: 'Set up by hand',
+      body: 'Fill in every setting yourself: repository, branch, build and address.',
+    },
+  },
+} as const
+
+/** Your apps (D94): every app in one table. */
+export const appsListCopy = {
+  title: 'Your apps',
+  subtitle: 'Every app on this server, its state and its address.',
+  columns: { name: 'Name', status: 'Status', address: 'Address', deploy: 'Last deploy' },
+  filter: 'Find an app',
+  noMatch: 'No app matches that.',
+  notLive: 'Not live yet',
+  stopped: 'Stopped',
+  noDeploys: 'No deploys yet',
+} as const
+
+/** The side navigation (D94): grouped, with a menu on phones. */
+export const menuCopy = {
+  open: 'Menu',
+  close: 'Close the menu',
+  title: 'Everything in Hangar',
+} as const
+
+/** Breadcrumbs above a detail page's title (D94). */
+export const crumbCopy = {
+  label: 'Breadcrumb',
 } as const
 
 /** The command palette (Ctrl K or ⌘K): every place and action by name. */
@@ -190,7 +297,8 @@ export const paletteCopy = {
 } as const
 
 export const instrumentsCopy = {
-  title: 'Instruments',
+  title: 'Metrics',
+  description: 'How hard this server is working: processor, memory, disk and temperature.',
   cpu: 'CPU',
   memory: 'Memory',
   disk: 'Disk',
@@ -202,7 +310,7 @@ export const instrumentsCopy = {
   threads: (n: number) => `${n} threads`,
   images: (size: string) => `${size} of app images`,
   version: 'Version',
-  waiting: 'Reading the instruments…',
+  waiting: 'Reading the server…',
   /** Battery states as the kernel names them. */
   batteryStatus: {
     Charging: 'Charging',
@@ -224,7 +332,7 @@ export const dashboardCopy = {
     body: 'Every widget goes back to where a new install puts it. Your apps are not affected.',
     action: 'Reset layout',
   },
-  categories: { traffic: 'Traffic', instruments: 'Instruments', machine: 'Machine', apps: 'Apps' },
+  categories: { traffic: 'Deploys', instruments: 'Metrics', machine: 'Server', apps: 'Apps' },
   /** A widget that could not load, shown in its own spot on the board. */
   widgetError: {
     title: "This didn't load.",
@@ -260,25 +368,25 @@ export const dashboardCopy = {
   },
   widgets: {
     departures: {
-      title: 'Departures',
-      description: 'Deployments under way, stage by stage.',
+      title: 'Deploys in progress',
+      description: 'Deploys under way, step by step.',
     },
     projects: {
-      title: 'Projects',
+      title: 'Your apps',
       description: 'Every app with its address, last commit, and status.',
     },
     launcher: {
-      title: 'Launcher',
+      title: 'Quick open',
       description: 'Open any of your apps in one click, like a folder of bookmarks.',
     },
-    activity: { title: 'Latest activity', description: 'The newest deployment of each project.' },
+    activity: { title: 'Recent deploys', description: 'The newest deploy of each app.' },
     visitors: {
       title: 'Visitors',
       description: 'People opening your public sites this week, site by site.',
     },
     outcomes: {
-      title: 'Deployment results',
-      description: 'How recent deployments ended, per project.',
+      title: 'Deploy results',
+      description: 'How recent deploys ended, per app.',
     },
     cpu: { title: 'CPU', description: 'Processor use and load, with its trend.' },
     memory: { title: 'Memory', description: 'Memory in use, with its trend.' },
@@ -286,18 +394,18 @@ export const dashboardCopy = {
     temperature: { title: 'CPU temperature', description: 'How hot the processor runs.' },
     battery: { title: 'Battery', description: 'Charge left, for laptops.' },
     uptime: { title: 'Up for', description: 'Time since the server last started.' },
-    machine: { title: 'Machine', description: 'Processor, kernel, and Hangar version.' },
+    machine: { title: 'Server', description: 'Processor, kernel, and Hangar version.' },
   },
 } as const
 
 export const projectTabsCopy = {
   overview: 'Overview',
   overviewMeaning: 'How the app has been doing over the last day',
-  deployments: 'Deployments',
-  radio: 'Radio',
+  deployments: 'Deploys',
+  radio: 'Logs',
   radioMeaning: 'Live output from the running app',
   environment: 'Environment',
-  jobs: 'Jobs',
+  jobs: 'Schedule',
   jobsMeaning: 'Commands it runs on a schedule, and a box to run one now',
   visitors: 'Visitors',
   visitorsMeaning: 'Who opens its public addresses, counted by Umami',
@@ -305,25 +413,25 @@ export const projectTabsCopy = {
 } as const
 
 export const flightRecorderCopy = {
-  title: 'Flight Recorder',
+  title: 'Build log',
   meaning: 'The build log',
   waiting: 'Waiting for the first lines…',
   jumpToLatest: 'Jump to latest',
   copy: 'Copy log',
   copied: 'Log copied',
   download: 'Download',
-  tailNumber: 'Tail number',
+  tailNumber: 'Commit',
   tailNumberMeaning: 'The short commit ID',
 } as const
 
 export const emptyCopy = {
   projects: {
-    title: "Your hangar is empty. Let's roll something in.",
-    body: 'Install a ready-made app like Jellyfin or Immich in a couple of clicks, or publish your own code from GitHub.',
-    action: 'Browse apps',
-    secondary: 'Publish your own code',
+    title: 'You have no apps yet',
+    body: 'Install a ready-made app like Jellyfin or Immich in a couple of clicks, or deploy your own code from GitHub.',
+    action: 'Add an app',
+    secondary: 'Deploy from GitHub',
   },
-  deployments: { title: 'No deployments yet', body: 'Press Deploy to build the latest commit.' },
+  deployments: { title: 'No deploys yet', body: 'Press Deploy to build the latest commit.' },
   env: {
     title: 'No environment variables',
     body: 'Add settings your app reads at runtime, like API keys. Values are encrypted and also available during builds.',
@@ -331,7 +439,7 @@ export const emptyCopy = {
   radio: {
     notRunning: 'The app is not running, so there is no live output.',
     quiet: 'Connected. The app has not printed anything yet.',
-    connecting: 'Tuning in…',
+    connecting: 'Connecting…',
     reconnecting: 'Connection lost. Reconnecting…',
     ended: 'The app stopped. Reconnect after it starts again.',
     partNotRunning:
@@ -349,12 +457,8 @@ export const emptyCopy = {
   },
 } as const
 
-export const loadingLines = [
-  'Taxiing to the runway…',
-  'Checking the instruments…',
-  'Waiting for clearance…',
-  'Reading the flight plan…',
-] as const
+/** Loading lines: the one place a little of the theme stays (D94). */
+export const loadingLines = ['Loading…', 'Taxiing to the runway…', 'Loading…'] as const
 
 /** Update checks for image apps (D47). */
 export const updateCopy = {
@@ -367,14 +471,14 @@ export const updateCopy = {
 } as const
 
 export const toastCopy = {
-  deployQueued: 'Deployment queued',
-  firstLive: 'Wheels up! Your app is airborne.',
+  deployQueued: 'Deploy queued',
+  firstLive: 'Your app is live.',
   live: (name: string) => `${name} is live`,
   failed: (name: string) => `${name} did not deploy`,
   saved: 'Saved',
   rollbackQueued: 'Rollback queued',
   cancelRequested: 'Cancel requested',
-  projectDeleted: 'Project deleted',
+  projectDeleted: 'App deleted',
   started: 'App started',
   stopped: 'App stopped',
   restarted: 'App restarted',
@@ -383,10 +487,10 @@ export const toastCopy = {
 
 export const confirmCopy = {
   deleteProject: {
-    title: 'Delete this project?',
-    body: 'This stops the app and deletes its containers, images, deployments, logs, and environment variables. It cannot be undone.',
+    title: 'Delete this app?',
+    body: 'This stops the app and deletes its containers, images, deploys, logs, and environment variables. It cannot be undone.',
     typeToConfirm: (name: string) => `Type ${name} to confirm`,
-    action: 'Delete project',
+    action: 'Delete app',
   },
   rollback: {
     title: 'Roll back to this version?',
@@ -425,7 +529,7 @@ export const accountCopy = {
   newPassword: 'New password',
   changePassword: 'Change password',
   githubDescription:
-    'Your own GitHub connection, used only for your projects. Needed for private repositories and for picking repositories from a list.',
+    'Your own GitHub connection, used only for your apps. Needed for private repositories and for picking repositories from a list.',
   githubAppDescription:
     'Connect once, then sign in with GitHub and pick repositories from a list. Hangar sees only the repositories you choose, and can read them but not change them.',
   connectGithub: 'Connect with GitHub',
@@ -434,7 +538,7 @@ export const accountCopy = {
   connectedToken: 'Connected with a token.',
   chooseRepos: 'Choose repositories',
   chooseReposHelp:
-    'Pick which of your repositories, or your organizations’, Hangar can see. Include the repositories of projects you already have.',
+    'Pick which of your repositories, or your organizations’, Hangar can see. Include the repositories of apps you already have.',
   useToken: 'Use a token instead',
   installedToast: 'GitHub is updated. Your repositories are ready to pick.',
   linkedToast: 'GitHub is connected.',
@@ -481,7 +585,7 @@ export const githubAppCopy = {
     action: 'Turn off',
   },
   newAddressHint:
-    'Added a new address for the Control Tower later? Add it, ending in /auth/github, as a callback URL in the app on GitHub.',
+    'Added a new address for the dashboard later? Add it, ending in /auth/github, as a callback URL in the app on GitHub.',
   created: 'Sign in with GitHub is ready.',
   finishing: 'Finishing the setup with GitHub…',
 } as const
@@ -489,7 +593,7 @@ export const githubAppCopy = {
 export const usersCopy = {
   title: 'People',
   subtitle:
-    'Everyone here signs in with their own account and sees their own projects, plus any their team shares with them. Each account can run code on this server, so invite only people you trust.',
+    'Everyone here signs in with their own account and sees their own apps, plus any their team shares with them. Each account can run code on this server, so invite only people you trust.',
   accounts: 'Accounts',
   invites: 'Invites',
   inviteDescription: 'There is no public sign-up. An invite link works once, for 7 days.',
@@ -501,15 +605,15 @@ export const usersCopy = {
   linkHint: 'They need to be able to reach this address.',
   roles: { admin: 'Admin', member: 'Member' },
   roleHelp:
-    'Admins also manage accounts, teams and server settings. Nobody sees anyone else’s projects unless they are shared with a team, admins included.',
+    'Admins also manage accounts, teams and server settings. Nobody sees anyone else’s apps unless they are shared with a team, admins included.',
   resetPassword: 'Reset link',
   noInvites: 'No open invites.',
-  projects: (n: number) => `${n} ${n === 1 ? 'project' : 'projects'}`,
+  projects: (n: number) => `${n} ${n === 1 ? 'app' : 'apps'}`,
   deleteConfirm: (name: string, projects: number) => ({
     title: `Delete ${name}?`,
     body:
       projects > 0
-        ? `This deletes the account and its ${projects === 1 ? 'project' : `${projects} projects`}, with their apps, images, logs, and environment variables. It cannot be undone.`
+        ? `This deletes the account and its ${projects === 1 ? 'app' : `${projects} apps`}, with their containers, images, logs, and environment variables. It cannot be undone.`
         : 'This deletes the account. It cannot be undone.',
     action: 'Delete account',
   }),
@@ -554,13 +658,13 @@ export const jobsCopy = {
   consolePlaceholder: 'npm run migrate',
   run: 'Run',
   stop: 'Stop',
-  title: 'Scheduled jobs',
+  title: 'Scheduled commands',
   meaning:
-    'Commands this app runs on a schedule, each in a fresh copy of the live app that goes away when it finishes. A stopped app skips its jobs.',
-  none: 'No jobs yet. Add one for a nightly cleanup, a report, or anything else that runs on a timer.',
-  add: 'Add a job',
+    'Commands this app runs on a schedule, each in a fresh copy of the live app that goes away when it finishes. A stopped app skips them.',
+  none: 'Nothing scheduled yet. Add a nightly cleanup, a report, or anything else that runs on a timer.',
+  add: 'Add a scheduled command',
   edit: 'Edit',
-  save: 'Save job',
+  save: 'Save',
   delete: 'Delete',
   runNow: 'Run now',
   name: 'Name',
@@ -583,8 +687,8 @@ export const jobsCopy = {
   truncated: 'Only the end of the output is kept.',
   deleteConfirm: (name: string) => ({
     title: `Delete ${name}?`,
-    body: 'The job stops running, and its past runs are deleted.',
-    action: 'Delete job',
+    body: 'It stops running, and its past runs are deleted.',
+    action: 'Delete',
   }),
   statuses: {
     running: 'Running',
@@ -682,7 +786,7 @@ export const linkCopy = {
 } as const
 
 export const authCopy = {
-  signInTitle: 'Sign in to the Control Tower',
+  signInTitle: 'Sign in to Hangar',
   username: 'Username',
   password: 'Password',
   signIn: 'Sign in',
@@ -696,15 +800,15 @@ export const authCopy = {
   unreachableTitle: 'Hangar is not responding',
 } as const
 
-/** The Preflight Checklist: first-run setup. Plain words only in instructions. */
+/** First-run setup. Plain words only in instructions. */
 export const setupCopy = {
-  title: 'Preflight Checklist',
+  title: 'Set up Hangar',
   intro: 'Four short steps to get Hangar ready. You can change everything later in Settings.',
   steps: {
     account: {
       title: 'Create your account',
-      body: 'Enter the boarding pass the installer printed. It is a one-time code that proves you own this server.',
-      codeLabel: 'Boarding pass',
+      body: 'Enter the setup code the installer printed. It is a one-time code that proves you own this server.',
+      codeLabel: 'Setup code',
       codeHelp: 'Lost it? On the server, run: sudo hangar-admin issue-setup-code',
       usernameHelp: '3 to 32 characters: lowercase letters, digits, dots, dashes, underscores',
       passwordHelp: 'At least 10 characters',
@@ -731,13 +835,13 @@ export const setupCopy = {
       skip: 'Skip for now',
     },
     testFlight: {
-      title: 'Take a test flight',
+      title: 'Try a first deploy',
       body: 'Deploy a small sample site to see the whole process: build, health check, and going live.',
       action: 'Deploy the sample',
       watchLog: 'Watch the build log',
       openIt: 'Open it:',
       skip: 'Skip',
-      done: 'Go to the Control Tower',
+      done: 'Go to the dashboard',
     },
   },
 } as const
@@ -755,23 +859,23 @@ export const guideCopy = {
   tour: [
     {
       target: 'deck',
-      title: 'The flight deck',
+      title: 'Server at a glance',
       body: 'Live readings from this computer, and how its deploys went over the last two weeks.',
     },
     {
       target: 'departures',
-      title: 'Departures',
-      body: 'Deployments under way move along this route, from waiting to building to live.',
+      title: 'Deploys in progress',
+      body: 'Deploys under way move along this route, from waiting to building to live.',
     },
     {
       target: 'projects',
       title: 'Your apps',
-      body: 'One row per app: its address, the commit it runs, and its status. The lights are its latest deployments, newest on the right.',
+      body: 'One row per app: its address, the commit it runs, and its status. The lights are its latest deploys, newest on the right.',
     },
     {
       target: 'new-project',
       title: 'Add an app',
-      body: 'Install a ready-made app like Jellyfin, or publish one of your GitHub repositories. Hangar runs it on this server and gives it an address.',
+      body: 'Install a ready-made app like Jellyfin, or deploy one of your GitHub repositories. Hangar runs it on this server and gives it an address.',
     },
     {
       target: 'customize',
@@ -790,9 +894,9 @@ export const guideCopy = {
 } as const
 
 export const notFoundCopy = {
-  title: 'This flight has already left the gate.',
-  body: 'The page you asked for does not exist.',
-  action: 'Back to projects',
+  title: 'Page not found',
+  body: 'The page you asked for does not exist. It may have moved.',
+  action: 'Back to the overview',
 } as const
 
 export const errorCopy = {
@@ -843,7 +947,7 @@ export const landingCopy = {
           'Vite detected. npm ci, then npm run build',
           'Starting the new version next to the old one',
           'Answered on port 4173 in 1.2 s',
-          'example.com now points to deployment #48',
+          'example.com now points to deploy #48',
         ],
       },
       {
@@ -857,7 +961,7 @@ export const landingCopy = {
           'Dockerfile found. Building the image',
           'Starting the new version next to the old one',
           'Answered on port 3000 in 0.8 s',
-          'api.example.com now points to deployment #112',
+          'api.example.com now points to deploy #112',
         ],
       },
       {
@@ -871,7 +975,7 @@ export const landingCopy = {
           'Astro detected. pnpm install, then pnpm build',
           'Starting the new version next to the old one',
           'Answered on port 4321 in 0.6 s',
-          'blog.example.com now points to deployment #31',
+          'blog.example.com now points to deploy #31',
         ],
       },
     ],
@@ -943,8 +1047,8 @@ export const landingCopy = {
       body: 'On any of your devices, open that address. Create your account, then connect GitHub.',
     },
     {
-      title: 'Publish a repository',
-      body: 'Pick a repository and press Publish. Every push after that deploys by itself.',
+      title: 'Deploy a repository',
+      body: 'Pick a repository and press Deploy. Every push after that deploys by itself.',
     },
   ],
   needsTitle: 'What your computer needs',
@@ -1012,7 +1116,7 @@ export const demoCopy = {
   bannerShort: 'Sample hangar',
   bannerAction: 'Install Hangar',
   bannerLeave: 'Leave the tour',
-  promptTitle: 'Ready to fly your own?',
+  promptTitle: 'Ready to run your own?',
   promptAction: (what: string) =>
     `To ${what}, install Hangar on a computer of your own. It is free, and takes about 10 minutes.`,
   promptTourDone:
@@ -1020,7 +1124,7 @@ export const demoCopy = {
   promptSteps: [
     'Install Tailscale on your phone or laptop, so you can reach your dashboard from anywhere.',
     'Run one command on a spare computer with Ubuntu or Debian.',
-    'Open your private dashboard and publish a repository.',
+    'Open your private dashboard and deploy a repository.',
   ],
   promptInstall: 'Read the install guide',
   promptHow: 'How it works',
@@ -1034,13 +1138,13 @@ export const demoCopy = {
     {
       route: { name: 'home' },
       target: 'deck',
-      title: 'The flight deck',
+      title: 'Server at a glance',
       body: 'This is the dashboard of a sample Hangar on a laptop called thinkpad: live readings from the computer, and how its deploys went over the last two weeks.',
     },
     {
       route: { name: 'home' },
       target: 'departures',
-      title: 'Departures',
+      title: 'Deploys in progress',
       body: 'Deploys under way move along this route, from waiting to building to live. In this sample a new one takes off every minute or so.',
     },
     {
@@ -1067,7 +1171,7 @@ export const demoCopy = {
     {
       route: { name: 'home' },
       target: 'publish',
-      title: 'Publish a repository',
+      title: 'Deploy a repository',
       body: 'Pick any of your GitHub repositories and Hangar builds it on this computer and gives it an address. That is the tour. Look around as much as you like.',
     },
   ],
@@ -1078,7 +1182,7 @@ export const demoCopy = {
   tourKeys: 'Arrow keys move between steps. Escape closes the tour.',
   /** What a visitor tried to do, by endpoint; anything else is "do that". */
   actions: {
-    createProject: 'publish an app',
+    createProject: 'deploy an app',
     deployProject: 'deploy',
     rollbackDeployment: 'roll back',
     cancelDeployment: 'cancel a deploy',
@@ -1102,16 +1206,16 @@ export const demoCopy = {
   fallbackAction: 'do that',
 } as const
 
-/** The Control Tower's private address on the owner's Tailscale network (D40). */
+/** The dashboard's private address on the owner's Tailscale network (D40). */
 export const privateCopy = {
   title: 'Your private address',
   description:
-    'Open the Control Tower from any of your devices with Tailscale: your phone, laptop, or tablet. Nobody else can reach it.',
+    'Open the dashboard from any of your devices with Tailscale: your phone, laptop, or tablet. Nobody else can reach it.',
   label: 'private address',
   devices:
     'On another device: install Tailscale, sign in with the same account, then open this address. Bookmark it, or add it to your home screen.',
   missing:
-    'Hangar was installed without Tailscale, so the Control Tower answers only on your local network. To reach it from anywhere, run sudo hangar-tailscale on the server.',
+    'Hangar was installed without Tailscale, so the dashboard answers only on your local network. To reach it from anywhere, run sudo hangar-tailscale on the server.',
 } as const
 
 /** First steps after signing in. */
@@ -1141,7 +1245,7 @@ export const startCopy = {
       title: 'Install your first app',
       body: 'Pick a ready-made app, like Jellyfin for films or Immich for photos. Hangar downloads it, sets it up, and gives it an address on your network.',
       action: 'Browse apps',
-      orPublish: 'Or publish your own code',
+      orPublish: 'Or deploy your own code',
       ok: 'Your first app is on this server.',
     },
     internet: {
@@ -1152,7 +1256,7 @@ export const startCopy = {
     },
     github: {
       title: 'Connect GitHub',
-      body: 'Only needed to publish your own code. Hangar uses the connection to list your repositories and download the ones you publish.',
+      body: 'Only needed to deploy your own code. Hangar uses the connection to list your repositories and download the ones you deploy.',
       action: 'Connect with GitHub',
       tokenInstead: 'GitHub sign-in is not set up here. Add a token under Account instead.',
       toAccount: 'Open Account',
@@ -1163,17 +1267,17 @@ export const startCopy = {
       action: 'Choose on GitHub',
       check: 'Check again',
       needsGithub: 'Connect GitHub first, then come back here.',
-      found: (n: number) => `${n} ${n === 1 ? 'repository' : 'repositories'} ready to publish.`,
+      found: (n: number) => `${n} ${n === 1 ? 'repository' : 'repositories'} ready to deploy.`,
     },
   },
 } as const
 
 export const publishCopy = {
-  title: 'Publish',
+  title: 'Deploy from GitHub',
   subtitle: (server: string) => `Pick a repository to build and run on ${server}.`,
   search: 'Find a repository',
-  publish: 'Publish',
-  publishing: 'Publishing…',
+  publish: 'Deploy',
+  publishing: 'Deploying…',
   open: 'Open',
   private: 'Private',
   updated: (when: string) => `Pushed ${when}`,
@@ -1183,18 +1287,18 @@ export const publishCopy = {
   notConnected: 'Connect GitHub first to see your repositories.',
   connect: 'Connect GitHub',
   advanced: 'More options',
-  published: (name: string) => `Publishing ${name}. Watch it build.`,
-  ready: 'Ready to publish',
+  published: (name: string) => `Deploying ${name}. Watch it build.`,
+  ready: 'Ready to deploy',
   running: 'Already on this server',
   how: {
-    title: 'What publishing does',
+    title: 'What deploying does',
     steps: [
       'Hangar reads the repository and works out how to build it, like a Node, Python, or static site.',
       'It builds the default branch on this server and starts it. You watch the build as it runs.',
       'The app gets its own address, and every push to the branch deploys again.',
     ],
   },
-  byHand: 'Set up a project by hand',
+  byHand: 'Set up an app by hand',
   byHandBody: 'Any Git address, another branch, or a ready-made image.',
 } as const
 
@@ -1221,7 +1325,7 @@ export const settingsCopy = {
 
 /** Settings → Configuration: hangar.yml in the browser. */
 export const newProjectCopy = {
-  envNotSaved: 'The project was created, but its variables were not saved. Add them here.',
+  envNotSaved: 'The app was created, but its variables were not saved. Add them here.',
 } as const
 
 export const unsavedCopy = {
@@ -1335,7 +1439,7 @@ export const alertsCopy = {
     temperature_high: 'The computer is running hot',
     backup_failed: 'A backup did not finish',
     config_invalid: 'hangar.yml could not be applied',
-    security_finding: 'Radar found something',
+    security_finding: 'Security found something',
   },
   adminOnly: 'Admins only',
   settingsTitle: 'Where alerts go',
