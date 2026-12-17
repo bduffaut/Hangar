@@ -8,6 +8,9 @@ work lands.
 
 ## Where to pick up (Dec 16)
 
+**Dec 17: the UX overhaul is under way** (section below): seven pull requests, each merged once CI
+passes.
+
 Everything that can be built and checked without Ben's hardware is merged. What is left needs a
 real machine, so it continues in Claude Code sessions on Ben's own computers:
 
@@ -31,6 +34,269 @@ checks, and the first tasks. Keep this file and both notes current as work lands
 **Every feature change updates the Guide in the same pull request.** The dashboard's Guide tab is
 the manual in `docs/manual/` (decision 23 below). Whatever a pull request adds or changes for a
 user, its chapter says how to do it, step by step, before the pull request merges.
+
+## UX overhaul (Dec 17)
+
+Ben's brief (Dec 17): the dashboard is hard to read and harder to use. Two vocabularies, many ways
+to add an app, long pages with explanations floating away from their controls, problems that only
+say "run this in a terminal", small text, and a Guide that is blank on the real server. This
+section is the audit, the decisions and the plan. It is built in seven pull requests, each merged
+once CI passes (Ben asked for no wait for review). Decision D94 in `docs/ARCHITECTURE.md` records
+the shape. Pictures of every page before the work are in [docs/ux/before](docs/ux/before), taken
+at 1440 and 390 px wide (`docs/ux/README.md` says how to take them again).
+
+### What the audit found
+
+Each finding from the brief was checked against the code and the pictures.
+
+1. **Two vocabularies.** Confirmed. A project's badge says **Airborne** while its own panel says
+   **Live** ([project overview](docs/ux/before/project-overview-desktop.jpg)). Statuses are
+   Holding, Preflight, Taking off, Airborne, Grounded, Scrubbed and Parked (`statusCopy`,
+   `parkedCopy`). Pages and panels are Instruments, Radar, Radio (logs), Departures, Launcher,
+   Traffic, Flight Recorder (build log), Tail number (commit), Flight plan and Control Tower.
+2. **Too many ways to add an app, with different names.** Confirmed: Publish in the nav, the
+   Publish button on each repository, "Set up a project by hand", the Apps catalog with four more
+   entry points in its side column (compose file, bring in, any image, by hand), Get started, and
+   search. The same thing is called a project on one page and an app on the next.
+3. **Computers is one long card.** Confirmed: 766 words on one page, 96 of 101 text elements
+   under 16 px, explanations in a column apart from the buttons they explain, Remove styled like
+   Pause, and "Windows started" or "Linux started" with no word of what they mean
+   ([computers](docs/ux/before/computers-desktop.jpg)).
+4. **The overview is crowded.** Confirmed: the Projects table has no column headers and cuts
+   names mid-word; CPU, memory and disk repeat what Instruments shows; Deployment results scrolls
+   inside its card; the Battery and CPU temperature tiles leave an empty gap; a topographic map
+   and moving flight paths sit behind the numbers ([overview](docs/ux/before/home-desktop.jpg)).
+5. **Problems that say "go to a terminal".** Confirmed. Radar flags Hangar's own cluster ports
+   (6443 and 10250, opened by `installer/cluster.sh`, which does not bind them to Tailscale) and
+   tells you to run `sudo ufw deny`. The log line `[security] NUXT_TRUST_PROXY is off` is not
+   counted as a problem, so the toolbar says "Problems 0" (`LogViewer.vue` only matches stderr and
+   words like error). The code holds 41 places that send someone to a command line
+   (baseline below).
+6. **The Guide is blank on the production server.** Found: the production image builds the
+   dashboard from a copy of the repo that leaves out `docs/` (`.dockerignore` drops `docs` and
+   `docker/core.Dockerfile` never copies it), so the manual bundled into the Guide is empty. It
+   works in development and on the demo site because both build from the full repo. Fixed in the
+   first pull request, with a test that fails if the copy goes missing.
+7. **Type and controls.** Confirmed: B612 at 15 px for body text, many 13 px labels, three
+   families plus a monospace, small all-caps labels, many controls under 40 px tall (32 of them on
+   an app's Settings tab), and on Publish every ready repository has its own magenta Publish
+   button. Contrast and speed are fine and stay as they are.
+
+### Principles the plan follows
+
+- **Nielsen's heuristics:** #1 visibility of status (one status word and color everywhere), #2
+  match with the real world (plain words, no theme jargon), #4 consistency (one noun, one Add),
+  #5 error prevention (previews and confirmations that name what is lost), #6 recognition over
+  recall (labels, column headers, breadcrumbs), #8 minimalist design (no repeated numbers, no
+  backdrop behind data), #9 help with errors (Fix it), #10 help in context (help panel).
+- **Norman's gulfs:** a problem shows what it means and the button that fixes it, so execution
+  and evaluation both happen on the page.
+- **Progressive disclosure:** the page shows the task; the long explanation goes in the help
+  panel and the Guide.
+- **Laws of UX:** Hick (fewer, grouped nav items and one Add chooser with three choices), Fitts
+  (40 px primary controls, 32 px others, 44 px on touch), Jakob (the common console layout: side
+  nav, breadcrumbs, page header, help on the right), Miller (groups of four to six), Tesler (the
+  server carries the complexity, the person presses Fix it), Gestalt proximity and common region
+  (an explanation sits under its control, inside its card), Von Restorff (one primary button per
+  view).
+- **Cloudscape patterns, rebuilt in our Vue components** (Cloudscape itself is not installed):
+  app layout with side navigation, breadcrumbs, page header (title, one line, actions on the
+  right), help panel with Info links, hands-on tutorials, details page with tabs, wizard, empty
+  states, and two content densities on a 4 px scale.
+- **Plain language** (GOV.UK and Cloudscape writing guides): sentence case, verbs on buttons, no
+  exclamation marks, about grade 8, at most two sentences per paragraph in the dashboard.
+- **WCAG 2.2 AA:** targets at least 24 px (we use 40 px primary and 32 px others), visible focus,
+  nothing that only works by dragging, and zero axe-core violations.
+
+### Words: the glossary
+
+`packages/shared/src/copy.ts` gets a `glossary` export, and every label uses it. The code keeps its
+names (`project`, `deployment`, the routes), so no data moves; only what people read changes.
+
+| Before                                              | After                                                   |
+| --------------------------------------------------- | ------------------------------------------------------- |
+| Project, app (both used)                            | **App**                                                 |
+| Deployment, publish, flight                         | **Deploy** (noun and verb)                              |
+| Holding, Preflight, Taking off, Airborne            | **Queued, Building, Starting, Live**                    |
+| Grounded, Scrubbed, Parked                          | **Failed, Cancelled, Stopped**                          |
+| Control Tower                                       | **Dashboard**                                           |
+| Instruments                                         | **Metrics**                                             |
+| Radar                                               | **Security**                                            |
+| Radio (app tab)                                     | **Logs**                                                |
+| Deployments (app tab)                               | **Deploys**                                             |
+| Jobs (app tab, scheduled commands)                  | **Schedule** (so it is not confused with computer jobs) |
+| Departures, Traffic, Latest activity                | **Deploys in progress, Deploys, Recent deploys**        |
+| Launcher                                            | **Quick open**                                          |
+| Flight Recorder, Tail number, Flight plan           | **Build log, Commit, Summary**                          |
+| Publish (as the way in), Get set up, Set up by hand | **Add an app**, with three choices                      |
+
+Each status has one icon and one semantic color everywhere: Queued and Stopped neutral, Building
+and Starting info, Live success, Failed danger, Cancelled neutral. The theme stays as garnish: the
+name Hangar, the logo, the runway on the sign-in and empty pages, and a few loading lines. A test
+scans `copy.ts` and every view for the old words standing alone and for synonyms of the glossary.
+
+### Navigation and page structure
+
+The side nav is grouped (Hick, Miller):
+
+- **Overview**
+- **Apps:** Your apps, Add an app
+- **Server:** Metrics, Security, Computers, Backups, Settings
+- **Team:** People
+- **Help:** Guide (and Get started while there are no apps)
+
+Paths stay as they are, so bookmarks keep working. New pages: **Your apps** (`/projects`, the list
+with column headers, status, address and last deploy) and **Add an app** (`/add`, a chooser):
+_Deploy from GitHub_ (the current Publish page, one primary per page), _Install a ready-made app_
+(the catalog at `/apps`) and _Advanced_ (any image, a compose file, bring in from another Hangar,
+set up by hand). Publish and the catalog leave the nav. Detail pages (an app, a deploy, a catalog
+app, a computer's terminal) get breadcrumbs.
+
+Every page header has a title, one line saying what the page is for, an **Info** link that opens
+the help panel, and its actions on the right with exactly one primary.
+
+### Help in context
+
+- **Help panel:** a column on the right (a sheet on phones) that opens from any Info link, closes,
+  and remembers its state. Its text comes from short markdown snippets in `docs/manual/help/`,
+  one per page or panel, each ending with a link to its chapter in the Guide, so the manual and
+  the help never drift (guides.test.ts checks that every page has a snippet).
+- **Tutorials:** the free-floating tour is replaced by step-by-step tutorials in the same panel
+  ("Step 2 of 4"), each restartable from its page: first deploy, a public address with a
+  Cloudflare Tunnel, add a computer and queue a job, nightly backups, and invite someone.
+- **Empty states:** every empty list says what goes there, why you would want it, and offers the
+  one action that fills it.
+
+### Fix it, don't tell me
+
+A problem comes with a button that fixes it: preview what will change, a confirmation when it is
+risky, then the result. The command stays under **Do it yourself** for those who want it.
+
+- **Security:** Hangar's own cluster ports are known and named as Hangar's. The installer binds
+  the k3s API and the kubelet to the Tailscale address, so new installs do not open them at all.
+  Findings that Hangar can fix itself (an app's settings, a published port) get a Fix it button
+  through the existing `fix` hook. Host firewall changes stay "Do it yourself" unless a narrow
+  helper on the host can do them safely (decided in phase 6; nothing gets the Docker socket or a
+  privileged container).
+- **Logs:** a list of known warnings in `packages/shared` (pattern, what it means, the fix). A
+  `[security]` or warning line counts as a problem, and a known one offers its fix, such as
+  setting `NUXT_TRUST_PROXY=true` and redeploying, with a preview of the change.
+- **Settings:** places that say "run this on the server" become buttons where the server can do
+  it.
+
+### Look and feel: tokens
+
+- **Type:** IBM Plex Sans for everything people read, at 16 px with a line height of 1.5; Barlow
+  Semi Condensed stays only for page titles and big numbers; JetBrains Mono for code and logs. B612
+  goes. Small text (13 px) is for metadata only. Paragraphs stop at about 70 characters.
+- **Scale:** one type scale (13, 14, 16, 18, 20, 24, 30, 36), spacing on a 4 px grid, three radii,
+  three elevations, and semantic colors (success, warning, danger, info, neutral) on top of the
+  existing palettes.
+- **Density:** comfortable by default; compact (Account settings) tightens spacing and control
+  heights, never the text size.
+- **Components:** the Base components take the tokens, sentence-case section headings replace
+  small capitals, icons and status dots get tooltips, tables get headers and truncate with an
+  ellipsis and a tooltip instead of mid-word, and destructive buttons are danger-styled with a
+  confirmation that names what is lost.
+- **Backdrop:** the topographic map and moving flight paths leave every data page; they stay on
+  the landing, sign-in, setup and empty pages. No card scrolls inside itself.
+- A test fails on raw pixel font sizes and hex colors in components.
+
+### Page by page
+
+- **Overview:** status first (apps live, failed, deploys in progress), then Your apps as a table
+  with headers, then Recent deploys. Server numbers become one small summary linking to Metrics.
+- **App details:** breadcrumb Apps › name, header with status, address and the one primary
+  (Deploy), tabs Overview, Deploys, Logs, Environment, Schedule, Visitors, Settings. The Settings
+  tab is split into titled sections with their own Save.
+- **Computers:** a list of computers with a details page per computer (tabs: Status, Jobs,
+  Terminal, Settings). Add a computer is a wizard. Each control's explanation sits under it.
+- **Add an app and Deploy from GitHub:** the chooser, then one primary per page (Deploy on the
+  selected repository, not on every row).
+- **Security, Metrics, Logs, Settings:** the page header pattern, Fix it where possible.
+
+### Taste calls (picked, with the alternative kept)
+
+Ben asked for the work to go ahead. Each call below took one option; the other is recorded here and
+pictured in `docs/ux/` where it was built.
+
+1. **Body face: IBM Plex Sans** (alternative: Inter). Plex has the slightly technical feel the
+   theme had, wider letters at small sizes, and a monospace sibling.
+2. **Backdrop off on data pages** (alternative: keep it, static and at 3% opacity).
+3. **App details keeps tabs across the top** (alternative: a second column of sections). Tabs
+   match the Cloudscape details page and phones.
+4. **"Schedule" for an app's scheduled commands** (alternative: keep "Jobs" and rename the
+   computer queue "Queue").
+5. **Your apps as its own page** (alternative: the overview stays the only list).
+
+### Measures
+
+Each one is measured before (now) and after (phase 7). The page metrics come from
+`e2e/site/review-metrics.spec.ts`, run on the demo site at 1440 px (`docs/ux/before/metrics-*.json`).
+
+| Measure                                         | Before                      | Target                          |
+| ----------------------------------------------- | --------------------------- | ------------------------------- |
+| Words on the overview                           | 420                         | under 250                       |
+| Words on Computers                              | 766                         | under 300 per tab               |
+| Words on an app's Settings tab                  | 681                         | under 400                       |
+| Text under 16 px, overview                      | 167 of 195 elements         | metadata only (under 25%)       |
+| Text under 16 px, Computers                     | 96 of 101                   | under 25%                       |
+| Controls under 40 px tall, app Settings         | 32 of 55                    | primary none, others ≥ 32 px    |
+| Controls under 24 px, all pages                 | 61 (Account 9, Guide 15)    | 0                               |
+| Primary buttons per view                        | 0 to 5 (app Settings 5)     | exactly 1 where there is one    |
+| Type families                                   | 3 (B612, Barlow, JetBrains) | 2 plus monospace                |
+| Places that send you to a terminal              | 41                          | 0 for the common tasks          |
+| Glossary violations (theme words, synonyms)     | not measured (many)         | 0, enforced by a test           |
+| axe-core violations                             | not measured                | 0 on every page                 |
+| Lighthouse (phone): a11y, best practices, speed | not measured                | 100, ≥ 95, ≥ 90                 |
+| JavaScript bundle                               | about 1.1 MB                | not larger, charts split out    |
+| SUS score                                       | not measured                | ≥ 80 (script in docs/ux/sus.md) |
+
+**The eight tasks** become Playwright tests on the demo site (phase 7), each with its click path.
+Today:
+
+| Task                                   | Today's path                                                                   | Steps | Terminal  |
+| -------------------------------------- | ------------------------------------------------------------------------------ | ----- | --------- |
+| Deploy a GitHub repository             | Publish › Publish on the row (named Publish, not Deploy)                       | 2     | no        |
+| Install Jellyfin                       | Apps › Jellyfin › Install › confirm                                            | 4     | no        |
+| Find why a deploy failed, see its logs | Overview › app › Deployments › the failed one › Flight Recorder › back › Radio | 6     | no        |
+| Give an app a custom domain            | app › Settings › Address › type › Save, then DNS or tunnel steps elsewhere     | 5+    | sometimes |
+| Add a PC and queue a job on it         | Computers › scroll › Add › copy two lines › PowerShell › back › Queue form     | 7+    | yes       |
+| Turn on nightly backups                | Settings › Backups › switch › choose › Save                                    | 5     | no        |
+| Invite someone                         | People › Invite › email and role › Create link › copy                          | 5     | no        |
+| Fix a Security finding                 | Radar › finding › read › SSH to the server › `sudo ufw deny …`                 | 3+    | yes       |
+
+**Five-second test:** after five seconds on a page, a person should be able to answer these.
+
+| Page        | Questions and expected answers                                                    |
+| ----------- | --------------------------------------------------------------------------------- |
+| Overview    | Is anything broken? (the status line) How many apps are live? Where do I add one? |
+| Your apps   | Which apps are live or failed? Where is each one reachable?                       |
+| App details | Is it live? What is its address? How do I deploy it again?                        |
+| Deploy      | Did it work? If not, why (the first error line)?                                  |
+| Add an app  | What are my three ways in, and which fits me?                                     |
+| Computers   | Which computers are ready, in use or offline? How do I add one?                   |
+| Security    | How many things need attention, and which one first?                              |
+| Metrics     | Is the server short of anything (CPU, memory, disk)?                              |
+| Settings    | Which section holds what I want?                                                  |
+| People      | Who has access, and how do I invite someone?                                      |
+
+### Order of work
+
+Each phase is one pull request with before and after pictures in `docs/ux/`, the manual updated,
+the demo working, and `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:site` passing.
+
+1. **Audit and plan** (this section), the Guide fix, the review pictures at 1440 and 390 px, page
+   metrics, and the SUS script.
+2. **Foundations:** tokens, IBM Plex Sans, 4 px spacing, semantic colors, density, the Base
+   components, the backdrop off data pages, the tokens-only test.
+3. **Words and navigation:** the glossary and copy pass, grouped nav, breadcrumbs, the page
+   header with Info and one primary, Add an app, Your apps, the glossary test.
+4. **Help:** the help panel, Info links, snippets, tutorials replacing the tour, empty states.
+5. **Pages:** Overview, app details, Computers as a details page, Add and Deploy from GitHub.
+6. **Fix it** on Security, Logs and Settings, and the guided flows.
+7. **Measures:** the eight tasks as tests, axe-core, word budgets, bundle size, and this section's
+   table filled in with the after numbers.
 
 ## Read this first: decisions to look at
 

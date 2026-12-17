@@ -1,5 +1,7 @@
 import { DEPLOYMENT_STATUSES, projectTabsCopy, settingsCopy, statusCopy } from '@hangar/shared'
 import { describe, expect, it } from 'vitest'
+import dockerignore from '../../../.dockerignore?raw'
+import dockerfile from '../../../docker/core.Dockerfile?raw'
 import {
   GUIDE_ORDER,
   MANUAL_ORDER,
@@ -206,5 +208,16 @@ describe('the guide pages', () => {
       .join('')
     expect(html).not.toMatch(/href="(?!https?:)[^"]*\.md/)
     expect(html).toContain('href="/docs/')
+  })
+})
+
+// The production image builds the dashboard from a copy of the repo that leaves out docs/. The
+// manual has to be copied in on purpose, or the Guide tab is blank on the server (D94).
+describe('the Guide in the production image', () => {
+  it('copies the manual and guides into the build', () => {
+    for (const dir of ['docs/manual', 'docs/guides', 'docs/images/guides']) {
+      expect(dockerfile, dir).toContain(`COPY ${dir} ${dir}`)
+      expect(dockerignore.split('\n'), dir).toContain(`!${dir}`)
+    }
   })
 })
