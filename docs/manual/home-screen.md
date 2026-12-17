@@ -47,7 +47,8 @@ own when you come back to the tab or your connection returns. Press **Try again*
 If Hangar was updated while the tab was open, the widget says **Hangar was updated.** The page
 reloads itself once to pick up the new version; press **Reload page** if it has not.
 
-## The tour
+## Tutorials
 
-The first time you sign in, a short tour points out each part of the home screen. To see it
-again, open **Guide** and press **Show the tour again**.
+The first time you sign in, the help panel opens on the tutorials: short walkthroughs of common
+tasks, like deploying your first app or turning on backups. See
+[Help beside each page](manual.md#help-beside-each-page).

@@ -1,12 +1,12 @@
-import { demoCopy, guideCopy } from '@hangar/shared'
+import { demoCopy } from '@hangar/shared'
 import { computed, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { askToSignUp, isDemo } from '../demo/mode.ts'
 
-// The guided tour. Each step points at an element marked with data-tour="<target>". On a real
-// Hangar it is a first-visit tour of the home screen, shown once per browser and restarted from
-// the Guide. On the site it walks through the sample hangar page by page (each step has a route),
-// and remembers where the visitor stopped so the tour can be resumed.
+// The guided tour of the site's sample hangar. Each step points at an element marked with
+// data-tour="<target>" and walks through the sample page by page (each step has a route), and it
+// remembers where the visitor stopped so the tour can be resumed. A real Hangar has tutorials in
+// the help panel instead (useHelp, D94).
 export interface TourStep {
   title: string
   body: string
@@ -23,9 +23,7 @@ interface Saved {
   done: boolean
 }
 
-const steps: readonly TourStep[] = isDemo()
-  ? (demoCopy.tour as readonly TourStep[])
-  : (guideCopy.tour as readonly TourStep[])
+const steps: readonly TourStep[] = isDemo() ? (demoCopy.tour as readonly TourStep[]) : []
 
 const step = ref<number | null>(null)
 const saved = ref<Saved | null>(load())

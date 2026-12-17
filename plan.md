@@ -228,6 +228,12 @@ pictured in `docs/ux/` where it was built.
 4. **"Schedule" for an app's scheduled commands** (alternative: keep "Jobs" and rename the
    computer queue "Queue").
 5. **Your apps as its own page** (alternative: the overview stays the only list).
+6. **Tutorials replace the first-visit tour on a real server; the site's /tour keeps its guided
+   tour** (alternative: tutorials on the site too). The site's visitors have no server and come
+   to look around, so a walk through the sample pages suits them; an owner wants to get a task
+   done, and a checklist beside the page does not cover what they are working on.
+7. **The help panel sits beside the page on screens wider than 80rem, and over it below that**
+   (alternative: always over the page). Beside the page it can stay open while you work.
 
 ### Measures
 
@@ -303,6 +309,11 @@ the demo working, and `pnpm lint && pnpm typecheck && pnpm test` and `pnpm test:
 against its retired words and synonyms. Route paths (`/projects/…`, `/publish`) and API names keep
 the old words, since links and scripts use them. The Info link and the one-primary rule in the page
 header move to phase 4, with the help panel they open.
+
+**Phase 4 notes.** Each page's short help is a file in `docs/manual/help/`, named by the `help`
+topic its PageHeader passes; `frontend/src/lib/help.test.ts` checks that every topic has a file,
+each stays under 120 words and its "Read more" link reaches a real heading, and each tutorial step
+goes to a real page. Tutorials live in `copy.ts` as `tutorials`, with ticks kept in the browser.
 
 ## Read this first: decisions to look at
 

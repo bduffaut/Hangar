@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The app frame: a side nav on the left (a bottom bar and a slim top bar on phones), and the page
 // to its right on the plain canvas (D94). Each navigation fades the page in.
-import { alertsCopy, menuCopy, navCopy, paletteCopy } from '@hangar/shared'
+import { alertsCopy, helpCopy, menuCopy, navCopy, paletteCopy } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandMark from '../brand/BrandMark.vue'
@@ -20,7 +20,9 @@ import AlertsDialog from './alerts/AlertsDialog.vue'
 import CommandPalette from './CommandPalette.vue'
 import ConnectionBanner from './ConnectionBanner.vue'
 import PageErrorBoundary from './PageErrorBoundary.vue'
+import HelpPanel from './HelpPanel.vue'
 import TourOverlay from './TourOverlay.vue'
+import { useHelp } from '../composables/useHelp.ts'
 
 const session = useSessionStore()
 const modules = useModulesStore()
@@ -38,6 +40,7 @@ const inAdd = computed(() =>
   ),
 )
 const theme = useTheme()
+const help = useHelp()
 const mainNav = ref<HTMLElement | null>(null)
 const showCurrent = useCurrentInView(mainNav)
 // Module pages join the menu once they are known.
@@ -288,6 +291,17 @@ async function signOut() {
         <button
           type="button"
           class="hg-rail-item"
+          :aria-label="helpCopy.open"
+          aria-controls="hg-help"
+          :aria-expanded="help.open.value"
+          @click="help.toggle($event.currentTarget)"
+        >
+          <BaseIcon name="help" :size="19" />
+          <span class="hg-rail-label" aria-hidden="true">{{ helpCopy.open }}</span>
+        </button>
+        <button
+          type="button"
+          class="hg-rail-item"
           :aria-label="`${paletteCopy.open} (${paletteShortcut})`"
           aria-haspopup="dialog"
           @click="paletteOpen = true"
@@ -384,6 +398,7 @@ async function signOut() {
         </div>
       </main>
     </div>
+    <HelpPanel />
   </div>
   <TourOverlay />
   <AlertsDialog v-model:visible="alertsOpen" />
@@ -407,7 +422,7 @@ async function signOut() {
 
 .hg-shell {
   display: grid;
-  grid-template-columns: var(--hg-width-rail) minmax(0, 1fr);
+  grid-template-columns: var(--hg-width-rail) minmax(0, 1fr) auto;
   min-height: 100dvh;
 }
 
@@ -634,7 +649,7 @@ async function signOut() {
 /* Mid-size screens: the rail keeps only its icons; names show as hints and to screen readers. */
 @media (max-width: 72rem) and (min-width: 44.01rem) {
   .hg-shell {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
   }
   .hg-rail {
     padding-inline: var(--hg-space-2);
