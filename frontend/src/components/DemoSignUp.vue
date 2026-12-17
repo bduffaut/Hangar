@@ -170,7 +170,7 @@ const how = { name: 'docs', params: { slug: 'how-it-works' } }
   border-radius: 50%;
   border: 1px solid var(--hg-accent-fill);
   color: var(--hg-accent-fill);
-  font-size: 0.75rem;
+  font-size: var(--hg-size-xs);
   font-weight: 700;
 }
 .hg-demo-actions {

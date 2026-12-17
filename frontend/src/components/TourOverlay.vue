@@ -364,7 +364,7 @@ const nextLabel = computed(() => (isLast.value ? guideCopy.tourDone : guideCopy.
   background: var(--hg-panel);
   border-top: 2px solid var(--hg-accent);
   color: var(--hg-ink);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--hg-shadow-3);
   visibility: hidden;
 }
 .hg-tour-card.is-placed {
@@ -444,7 +444,7 @@ const nextLabel = computed(() => (isLast.value ? guideCopy.tourDone : guideCopy.
   letter-spacing: -0.005em;
 }
 .hg-tour-text p {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.6;
   color: color-mix(in srgb, var(--hg-ink) 88%, var(--hg-ink-muted));
 }

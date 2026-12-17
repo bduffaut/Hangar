@@ -351,7 +351,7 @@ async function rollback() {
 
 <style scoped>
 .hg-back {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-decoration: none;
 }
 .hg-deploy-meta {
@@ -359,7 +359,7 @@ async function rollback() {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-current {
   color: var(--hg-status-ready);
@@ -496,7 +496,7 @@ async function rollback() {
   background: transparent;
   color: var(--hg-ink);
   font: inherit;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-align: left;
 }
 button.hg-step-body {

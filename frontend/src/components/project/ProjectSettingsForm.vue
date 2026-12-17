@@ -574,11 +574,11 @@ function goTo(id: string) {
   gap: var(--hg-space-4);
 }
 .hg-addresses-lan {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   overflow-wrap: anywhere;
 }
 .hg-addresses-help {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-addresses-help summary {
@@ -631,7 +631,7 @@ function goTo(id: string) {
   padding: 0 var(--hg-space-3);
   border-left: 2px solid transparent;
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-decoration: none;
 }
 .hg-settings-index a:hover {
@@ -688,7 +688,7 @@ function goTo(id: string) {
 }
 .hg-webhook-label {
   font-weight: var(--hg-weight-regular);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-danger {
   border-left: 3px solid var(--hg-danger);
@@ -696,7 +696,7 @@ function goTo(id: string) {
 .hg-danger-body {
   margin: 0;
   max-width: 62ch;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-danger-action {
   margin-top: var(--hg-space-4);
@@ -709,7 +709,7 @@ function goTo(id: string) {
   display: flex;
   align-items: flex-start;
   gap: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-delete-data .hg-muted {
   display: block;

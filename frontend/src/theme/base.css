@@ -1,6 +1,5 @@
 /* Global base styles. Every value comes from the theme variables (theme/tokens.ts). */
-@import '@fontsource/b612/latin-400.css';
-@import '@fontsource/b612/latin-700.css';
+@import '@fontsource-variable/ibm-plex-sans/index.css';
 @import '@fontsource/barlow-semi-condensed/latin-600.css';
 @import '@fontsource/barlow-semi-condensed/latin-700.css';
 @import '@fontsource-variable/jetbrains-mono/index.css';
@@ -19,7 +18,6 @@ html {
   background: var(--hg-canvas);
   -webkit-text-size-adjust: 100%;
   text-rendering: optimizeLegibility;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Form controls do not inherit the page's typeface on their own. */
@@ -30,7 +28,10 @@ textarea {
   font-family: inherit;
 }
 
-/* Transparent, so the living chart (components/fx) shows through from behind the page. */
+/*
+ * Transparent, so the chart (components/fx) shows through on the pages that keep it: the public
+ * site, sign-in and setup. Dashboard pages sit on the plain canvas (D94).
+ */
 body {
   margin: 0;
   min-height: 100dvh;
@@ -43,9 +44,9 @@ h2,
 h3,
 h4 {
   margin: 0;
-  font-weight: var(--hg-weight-bold);
+  font-weight: var(--hg-weight-semibold);
   line-height: var(--hg-lh-tight);
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
@@ -67,9 +68,16 @@ h4 {
   font-size: var(--hg-size-md);
 }
 
+/* Figures line up in tables and readings. */
+table,
+.hg-data,
+.hg-reading {
+  font-variant-numeric: tabular-nums;
+}
+
 p {
   margin: 0;
-  max-width: 72ch;
+  max-width: 70ch;
   text-wrap: pretty;
 }
 
@@ -206,7 +214,6 @@ pre {
   margin: 0;
   padding: var(--hg-space-2) 0;
   border-bottom: 1px solid color-mix(in srgb, var(--hg-line) 60%, transparent);
-  font-size: var(--hg-size-sm);
 }
 .hg-readout > dt {
   color: var(--hg-ink-muted);
@@ -245,48 +252,16 @@ pre {
 }
 
 /*
- * Instrument glass: a translucent surface floating over the chart, blurred behind, with a hairline
- * and four small corner ticks like the frame of a cockpit display. Reserved for instruments that
- * need a surface; secondary readings sit straight on the chart. `.is-solid` drops the blur for
- * surfaces that scroll a lot (long tables) or sit over other glass.
+ * A card: the one surface for grouped content on dashboard pages (D94). Solid, with a hairline and
+ * a slight shadow; it never scrolls inside itself. `.is-solid` is kept for older markup and changes
+ * nothing now. The name stays from the chart-glass days so every page picks this up at once.
  */
 .hg-glass {
-  --hg-tick: 7px;
-  --hg-tick-color: color-mix(in srgb, var(--hg-ink-muted) 75%, transparent);
   position: relative;
-  background: var(--hg-glass);
-  border: 1px solid var(--hg-glass-edge);
-  border-radius: var(--hg-radius-sm);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow: 0 1px 0 0 color-mix(in srgb, var(--hg-ink) 4%, transparent) inset;
-}
-.hg-glass::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  pointer-events: none;
-  border-radius: inherit;
-  background:
-    linear-gradient(var(--hg-tick-color) 0 0) top left / var(--hg-tick) 1px no-repeat,
-    linear-gradient(var(--hg-tick-color) 0 0) top left / 1px var(--hg-tick) no-repeat,
-    linear-gradient(var(--hg-tick-color) 0 0) top right / var(--hg-tick) 1px no-repeat,
-    linear-gradient(var(--hg-tick-color) 0 0) top right / 1px var(--hg-tick) no-repeat,
-    linear-gradient(var(--hg-tick-color) 0 0) bottom left / var(--hg-tick) 1px no-repeat,
-    linear-gradient(var(--hg-tick-color) 0 0) bottom left / 1px var(--hg-tick) no-repeat,
-    linear-gradient(var(--hg-tick-color) 0 0) bottom right / var(--hg-tick) 1px no-repeat,
-    linear-gradient(var(--hg-tick-color) 0 0) bottom right / 1px var(--hg-tick) no-repeat;
-}
-.hg-glass.is-solid {
   background: var(--hg-panel);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-/* Without blur, translucent glass would let the chart compete with the text: go solid. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .hg-glass {
-    background: var(--hg-panel);
-  }
+  border: 1px solid var(--hg-line);
+  border-radius: var(--hg-radius-lg);
+  box-shadow: var(--hg-shadow-1);
 }
 
 /*
@@ -296,44 +271,30 @@ pre {
 @layer hangar {
   /* Buttons and fields set in the body size, so a row of them lines up with the text around it. */
   .p-button {
-    min-height: 2.5rem;
+    min-height: var(--hg-control-control);
     padding-inline: 1rem;
     font-size: var(--hg-size-base);
-    letter-spacing: 0.01em;
+    font-weight: var(--hg-weight-medium);
+    border-radius: var(--hg-radius-md);
+  }
+  .p-button:not(.p-button-secondary, .p-button-text, .p-button-danger, .p-button-outlined) {
+    min-height: var(--hg-control-primary);
   }
   .p-button.p-button-sm {
-    min-height: 2rem;
+    min-height: var(--hg-control-small);
     padding-inline: 0.75rem;
     font-size: var(--hg-size-sm);
   }
   .p-button.p-button-icon-only {
-    min-width: 2.5rem;
+    min-width: var(--hg-control-control);
     padding-inline: 0;
   }
   .p-button.p-button-icon-only.p-button-sm {
-    min-width: 2rem;
-  }
-  /* The primary action carries the magenta line, with a faint halo of it. */
-  .p-button:not(.p-button-secondary, .p-button-text, .p-button-danger, .p-button-outlined) {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.14),
-      0 0 0 1px color-mix(in srgb, var(--hg-accent) 30%, transparent);
-  }
-  .p-button:not(
-      .p-button-secondary,
-      .p-button-text,
-      .p-button-danger,
-      .p-button-outlined,
-      :disabled
-    ):hover {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.18),
-      0 0 0 1px color-mix(in srgb, var(--hg-accent) 50%, transparent),
-      0 0 20px -6px var(--hg-accent);
+    min-width: var(--hg-control-small);
   }
   .p-button.p-button-secondary:not(.p-button-text) {
-    background: color-mix(in srgb, var(--hg-raised) 70%, transparent);
-    border-color: var(--hg-glass-edge);
+    background: var(--hg-raised);
+    border-color: var(--hg-line);
     color: var(--hg-ink);
   }
   .p-button.p-button-secondary:not(.p-button-text, :disabled):hover {
@@ -352,13 +313,18 @@ pre {
     }
   }
 
-  /* Inputs: recessed into the glass, a magenta edge when focused. */
+  /* Inputs: recessed into the card, a magenta edge when focused. */
   .p-inputtext,
   .p-select,
   .p-textarea,
   .p-password-input {
-    background: color-mix(in srgb, var(--hg-canvas) 55%, transparent);
+    background: var(--hg-canvas);
     border-color: var(--hg-line);
+    border-radius: var(--hg-radius-md);
+  }
+  .p-inputtext,
+  .p-select {
+    min-height: var(--hg-control-control);
   }
   .p-inputtext,
   .p-select-label,
@@ -384,44 +350,34 @@ pre {
     }
   }
 
-  /* Dialogs are glass over a dimmed, slightly blurred chart. */
-  .p-dialog-mask {
-    -webkit-backdrop-filter: blur(3px);
-    backdrop-filter: blur(3px);
-  }
+  /* Dialogs: a solid card over the dimmed page. */
   .p-dialog {
-    background: color-mix(in srgb, var(--hg-panel) 92%, transparent);
-    border: 1px solid var(--hg-glass-edge);
-    border-top: 2px solid var(--hg-accent);
-    border-radius: var(--hg-radius-sm);
-    -webkit-backdrop-filter: blur(18px) saturate(1.2);
-    backdrop-filter: blur(18px) saturate(1.2);
-    box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.55);
+    background: var(--hg-panel);
+    border: 1px solid var(--hg-line);
+    border-radius: var(--hg-radius-xl);
+    box-shadow: var(--hg-shadow-3);
   }
   .p-dialog-title {
-    font-family: var(--hg-display);
     font-weight: var(--hg-weight-semibold);
-    font-size: var(--hg-size-xl);
-    line-height: var(--hg-lh-display);
-    letter-spacing: -0.01em;
+    font-size: var(--hg-size-lg);
+    line-height: var(--hg-lh-tight);
   }
 
   /* Toasts: glass edged in their tone. */
   .p-toast .p-toast-message {
-    --tone: var(--hg-link);
-    background: var(--hg-glass);
+    --tone: var(--hg-info);
+    background: var(--hg-panel);
     color: var(--hg-ink);
-    border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--hg-glass-edge));
-    border-radius: var(--hg-radius-sm);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2);
-    backdrop-filter: blur(16px) saturate(1.2);
-    box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.5);
+    border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--hg-line));
+    border-left: 4px solid var(--tone);
+    border-radius: var(--hg-radius-md);
+    box-shadow: var(--hg-shadow-2);
   }
   .p-toast .p-toast-message-success {
-    --tone: var(--hg-status-ready);
+    --tone: var(--hg-success);
   }
   .p-toast .p-toast-message-warn {
-    --tone: var(--hg-caution);
+    --tone: var(--hg-warning);
   }
   .p-toast .p-toast-message-error {
     --tone: var(--hg-danger);
@@ -445,9 +401,9 @@ pre {
   .p-popover,
   .p-menu,
   .p-confirmpopup {
-    border-color: var(--hg-glass-edge);
-    border-radius: var(--hg-radius-sm);
-    box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.55);
+    border-color: var(--hg-line);
+    border-radius: var(--hg-radius-md);
+    box-shadow: var(--hg-shadow-2);
   }
 
   /* Switches: a recessed track; magenta when on, like an engaged mode. */
@@ -463,10 +419,10 @@ pre {
   .p-tooltip .p-tooltip-text {
     background: var(--hg-raised);
     color: var(--hg-ink);
-    border: 1px solid var(--hg-glass-edge);
+    border: 1px solid var(--hg-line);
     border-radius: var(--hg-radius-sm);
-    font-size: var(--hg-size-xs);
-    padding: 0.35rem 0.55rem;
+    font-size: var(--hg-size-base);
+    padding: var(--hg-space-1) var(--hg-space-2);
   }
 }
 

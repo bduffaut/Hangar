@@ -85,9 +85,9 @@ const state = computed(() => {
   gap: var(--hg-space-2);
   padding: var(--hg-space-2) var(--hg-space-4);
   border-radius: 999px;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   border: 1px solid var(--hg-line);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  box-shadow: var(--hg-shadow-2);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }

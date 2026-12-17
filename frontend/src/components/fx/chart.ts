@@ -249,7 +249,7 @@ function copies(
 
 /** How far the terrain moves compared with the graticule: a little depth while panning. */
 const PARALLAX = 0.6
-const FONT = '500 11px "B612", system-ui, sans-serif'
+const FONT = '500 11px "IBM Plex Sans Variable", system-ui, sans-serif'
 
 /** Owns one canvas. Call `draw(time)`; everything else is cached until colors or size change. */
 export class ChartRenderer {

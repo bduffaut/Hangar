@@ -252,7 +252,7 @@ function onKey(event: KeyboardEvent) {
   border: 1px solid var(--hg-line);
   border-radius: var(--hg-radius-lg);
   background: var(--hg-panel);
-  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.5);
+  box-shadow: var(--hg-shadow-3);
   overflow: hidden;
 }
 .hg-palette-search {
@@ -282,8 +282,6 @@ function onKey(event: KeyboardEvent) {
 .hg-palette-group {
   padding: var(--hg-space-3) var(--hg-space-3) var(--hg-space-1);
   font-size: var(--hg-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--hg-ink-muted);
 }
 .hg-palette-row {
@@ -344,7 +342,7 @@ function onKey(event: KeyboardEvent) {
 }
 .hg-palette-note {
   margin: var(--hg-space-2) var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-palette-keys {

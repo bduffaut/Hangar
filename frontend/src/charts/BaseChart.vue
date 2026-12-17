@@ -45,7 +45,7 @@ onMounted(() => {
     chart?.destroy()
     chart = new Chart(canvas.value, { type: props.type, data, options })
   })
-  // Labels are measured in whatever font is ready; once B612 has loaded, measure them again so
+  // Labels are measured in whatever font is ready; once the body face has loaded, measure them again so
   // none are clipped.
   // Chart.js caches text widths, so the chart is rebuilt rather than updated.
   void document.fonts?.ready.then(() => {

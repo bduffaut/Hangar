@@ -196,7 +196,7 @@ const pct = (n: number) => `${(n * 100).toFixed(2)}%`
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-storage-size {
   font-variant-numeric: tabular-nums;

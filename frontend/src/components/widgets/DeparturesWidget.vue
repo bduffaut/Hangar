@@ -100,7 +100,7 @@ const lastLanded = computed(
   padding: 0 var(--hg-widget-inset, var(--hg-space-4)) var(--hg-space-4);
 }
 .hg-departures-quiet {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-flights {

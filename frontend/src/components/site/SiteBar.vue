@@ -70,7 +70,7 @@ import { BaseIcon } from '../../ui/index.ts'
   min-height: 2.75rem;
   padding: 0 var(--hg-space-3);
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-decoration: none;
   transition: color var(--hg-motion-fast) var(--hg-motion-easing);
 }

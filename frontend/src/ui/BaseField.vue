@@ -20,12 +20,12 @@ defineProps<{ label: string; for: string; help?: string; error?: string | null }
   align-content: start;
 }
 .hg-field-label {
-  font-weight: var(--hg-weight-regular);
-  font-size: var(--hg-size-sm);
+  font-weight: var(--hg-weight-medium);
+  font-size: var(--hg-size-base);
 }
 .hg-field-help,
 .hg-field-error {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-field-error {

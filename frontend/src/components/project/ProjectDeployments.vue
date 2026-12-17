@@ -323,7 +323,7 @@ const time = (iso: string) =>
 .hg-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-table thead th {
   text-align: left;

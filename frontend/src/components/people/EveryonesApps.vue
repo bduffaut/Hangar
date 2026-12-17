@@ -178,6 +178,6 @@ const fill = (used: number, limit: number | null) => (limit ? Math.min(1, used /
 }
 .hg-everyone-none {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 </style>

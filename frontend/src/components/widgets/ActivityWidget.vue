@@ -59,7 +59,7 @@ const rows = computed(() =>
 }
 .hg-activity-empty {
   padding: 0 var(--hg-widget-inset, var(--hg-space-4)) var(--hg-space-4);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-activity-row {
   display: grid;
@@ -69,7 +69,7 @@ const rows = computed(() =>
   padding: var(--hg-space-2) var(--hg-widget-inset, var(--hg-space-4));
   color: inherit;
   text-decoration: none;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-activity-row > :first-child {
   justify-self: start;

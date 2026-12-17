@@ -340,7 +340,7 @@ async function save() {
 }
 .hg-storage-group > p {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-storage-row {
   display: grid;
@@ -349,7 +349,7 @@ async function save() {
   gap: var(--hg-space-2);
 }
 .hg-storage-size {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-align: right;
 }
 .hg-storage-where {
@@ -358,7 +358,7 @@ async function save() {
   align-items: center;
   gap: var(--hg-space-3);
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-storage-where :deep(select),
 .hg-storage-where > :nth-child(2) {
@@ -369,18 +369,18 @@ async function save() {
   display: inline-flex;
   align-items: center;
   gap: var(--hg-space-1);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-storage-switch {
   display: flex;
   align-items: center;
   gap: var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-storage-list {
   margin: 0;
   padding-left: 1.2rem;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 @media (max-width: 36rem) {
   .hg-storage-row {

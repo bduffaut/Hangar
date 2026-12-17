@@ -121,15 +121,13 @@ async function test() {
   margin-right: auto;
   font-family: var(--hg-mono);
   font-size: var(--hg-size-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--hg-accent);
 }
 .hg-channel-on {
   display: inline-flex;
   align-items: center;
   gap: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 /* A grid, so the boxes line up in columns rather than ragged rows. */
 .hg-channel-kinds {
@@ -145,7 +143,7 @@ async function test() {
   display: inline-flex;
   align-items: center;
   gap: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-check input {
@@ -155,7 +153,7 @@ async function test() {
   display: flex;
   align-items: center;
   gap: var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 </style>

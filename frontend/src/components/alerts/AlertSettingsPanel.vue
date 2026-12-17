@@ -155,13 +155,13 @@ async function save() {
 .hg-quiet-zone {
   margin: 0;
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-channel-on {
   display: inline-flex;
   align-items: center;
   gap: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-quiet {
   display: grid;

@@ -123,7 +123,7 @@ const needs = computed(() => needsOf(props.app).slice(0, props.feature ? 4 : 3))
   -webkit-line-clamp: 3;
   line-clamp: 3;
   overflow: hidden;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.55;
   color: var(--hg-ink-muted);
 }

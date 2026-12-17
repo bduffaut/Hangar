@@ -387,7 +387,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
   margin: 0;
   padding: var(--hg-space-3) var(--hg-space-2);
   font-family: var(--hg-mono);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.6;
 }
 .hg-config-gutter {
@@ -441,7 +441,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
   padding-left: var(--hg-space-4);
   display: grid;
   gap: var(--hg-space-1);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-config-list li {
   display: flex;

@@ -75,7 +75,7 @@ const limited = computed(() => rows.value.some((r) => r.fill !== null))
 }
 .hg-limits dd {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-variant-numeric: tabular-nums;
 }
 .hg-limits-meter {

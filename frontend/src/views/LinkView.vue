@@ -143,7 +143,7 @@ async function submit() {
   gap: var(--hg-space-1);
 }
 .hg-link-note {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-link-or {
   display: grid;

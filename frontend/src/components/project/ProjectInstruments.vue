@@ -668,7 +668,7 @@ const shortImage = (image: string) => image.replace(/@sha256:[a-f0-9]+$/, '')
   font-size: var(--hg-size-sm);
 }
 .hg-routes-note {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 

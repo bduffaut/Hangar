@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { type DeploymentStatus, parkedCopy, statusCopy } from '@hangar/shared'
 import { computed } from 'vue'
+import BaseIcon, { type IconName } from '../ui/BaseIcon.vue'
 
-// A deployment status: a colored waypoint mark and its themed label, with the plain meaning on hover and
-// for screen readers. `parked` is an app stopped by hand, whatever its last deployment did.
+// A deploy status: one icon and one semantic color for each status, everywhere (D94), its label,
+// and the plain meaning on hover and for screen readers. `parked` is an app stopped by hand,
+// whatever its last deploy did.
 const props = defineProps<{ status: DeploymentStatus | 'parked'; size?: 'sm' | 'md' }>()
 const copy = computed(() => (props.status === 'parked' ? parkedCopy : statusCopy[props.status]))
-const inProgress = computed(() => ['queued', 'building', 'deploying'].includes(props.status))
+const inProgress = computed(() => ['building', 'deploying'].includes(props.status))
+const ICONS: Record<DeploymentStatus | 'parked', IconName> = {
+  queued: 'clock',
+  building: 'progress',
+  deploying: 'progress',
+  ready: 'check-circle',
+  failed: 'x-circle',
+  cancelled: 'minus-circle',
+  parked: 'stop-circle',
+}
 </script>
 
 <template>
@@ -17,7 +28,7 @@ const inProgress = computed(() => ['queued', 'building', 'deploying'].includes(p
     :class="[`is-${status}`, size === 'sm' && 'is-small']"
     :data-status="status"
   >
-    <span class="hg-status-dot" :class="{ 'is-live': inProgress }" aria-hidden="true" />
+    <BaseIcon :name="ICONS[status]" class="hg-status-icon" :class="{ 'is-spinning': inProgress }" />
     <span>{{ copy.label }}</span>
     <span class="hg-visually-hidden">: {{ copy.meaning }}</span>
   </span>
@@ -28,18 +39,18 @@ const inProgress = computed(() => ['queued', 'building', 'deploying'].includes(p
   --tone: var(--hg-status-queued);
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.2rem 0.6rem 0.2rem 0.55rem;
-  border-radius: var(--hg-radius-sm);
+  gap: var(--hg-space-1);
+  padding: 0.125rem var(--hg-space-2);
+  border-radius: var(--hg-radius-pill);
   background: color-mix(in srgb, var(--tone) 14%, transparent);
   color: var(--hg-ink);
-  font-family: var(--hg-data);
-  font-size: var(--hg-size-xs);
-  letter-spacing: 0.01em;
+  font-size: var(--hg-size-sm);
+  font-weight: var(--hg-weight-medium);
   white-space: nowrap;
 }
 .is-small {
-  padding: 0.1rem 0.45rem 0.1rem 0.4rem;
+  padding: 0 var(--hg-space-2);
+  font-size: var(--hg-size-xs);
 }
 .is-building {
   --tone: var(--hg-status-building);
@@ -57,23 +68,18 @@ const inProgress = computed(() => ['queued', 'building', 'deploying'].includes(p
 .is-parked {
   --tone: var(--hg-status-cancelled);
 }
-/* A waypoint diamond in the status color. */
-.hg-status-dot {
-  width: 0.42rem;
-  height: 0.42rem;
-  transform: rotate(45deg);
-  background: var(--tone);
+.hg-status-icon {
+  width: 1em;
+  height: 1em;
+  color: var(--tone);
+  flex: none;
 }
-.is-live {
-  animation: runway-pulse 1.6s ease-in-out infinite;
+.is-spinning {
+  animation: hg-status-spin 1.2s linear infinite;
 }
-@keyframes runway-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 60%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--tone) 0%, transparent);
+@keyframes hg-status-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

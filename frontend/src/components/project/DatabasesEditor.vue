@@ -163,7 +163,7 @@ async function remove() {
 .hg-addon-text {
   display: grid;
   gap: 2px;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   min-width: 0;
 }
 .hg-addon-text code {
@@ -181,16 +181,16 @@ async function remove() {
   --addon-ink: var(--hg-accent);
 }
 [data-kind='postgres'] {
-  --addon-ink: #4f8fd6;
+  --addon-ink: var(--hg-addon-postgres);
 }
 [data-kind='mysql'] {
-  --addon-ink: #e0913a;
+  --addon-ink: var(--hg-addon-mysql);
 }
 [data-kind='redis'] {
-  --addon-ink: #e0574f;
+  --addon-ink: var(--hg-addon-redis);
 }
 [data-kind='mongodb'] {
-  --addon-ink: #4fae6a;
+  --addon-ink: var(--hg-addon-mongodb);
 }
 .hg-addons-choices {
   display: grid;
@@ -237,7 +237,7 @@ async function remove() {
 .hg-addon-choice-text {
   display: grid;
   gap: 2px;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-addons-note {
   margin: var(--hg-space-3) 0 0;

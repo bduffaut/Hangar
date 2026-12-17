@@ -165,7 +165,7 @@ async function remove(team: TeamView) {
   min-width: 0;
 }
 .hg-teams-members {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   overflow-wrap: anywhere;
 }
 .hg-teams-actions,
@@ -182,7 +182,7 @@ async function remove(team: TeamView) {
   gap: var(--hg-space-2) var(--hg-space-4);
 }
 .hg-teams-pick legend {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: 600;
   margin-bottom: var(--hg-space-2);
 }

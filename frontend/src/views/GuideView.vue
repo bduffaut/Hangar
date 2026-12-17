@@ -223,7 +223,7 @@ function mark(text: string): { text: string; hit: boolean }[] {
   font-size: var(--hg-size-sm);
 }
 .hg-guide-hit-text {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.6;
   color: var(--hg-ink-muted);
 }

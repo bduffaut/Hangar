@@ -139,7 +139,7 @@ defineExpose({
   border-radius: var(--hg-radius-lg);
 }
 .hg-board-add p {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-board-add-list {
   list-style: none;

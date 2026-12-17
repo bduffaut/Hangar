@@ -117,6 +117,6 @@ async function restore(runId: string, at: string) {
   display: grid;
   gap: 2px;
   min-width: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 </style>

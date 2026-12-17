@@ -59,7 +59,7 @@ function act() {
   margin: 0;
 }
 .hg-widget-error-title {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: 600;
   color: var(--hg-ink);
 }

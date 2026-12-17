@@ -145,12 +145,12 @@ const STATE: Record<VisitorsState, { label: string; live: 'on' | 'off' | 'warn' 
   display: flex;
   align-items: center;
   gap: var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-visitors-sites {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-visitors-sites th,
 .hg-visitors-sites td {

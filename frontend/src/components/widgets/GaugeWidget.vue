@@ -216,7 +216,7 @@ const trendLabel = computed(() => `${props.reading} over the last 15 minutes`)
 }
 .hg-gauge-reading {
   font-family: var(--hg-data);
-  font-size: 2rem;
+  font-size: var(--hg-size-xxl);
   line-height: 1.1;
   letter-spacing: -0.02em;
   color: var(--tone);

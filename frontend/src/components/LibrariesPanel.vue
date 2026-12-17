@@ -292,7 +292,7 @@ async function removeVolume(volume: Volume) {
   min-width: 0;
   display: grid;
   gap: 2px;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   overflow-wrap: anywhere;
 }
 .hg-libs-add {
@@ -314,7 +314,7 @@ async function removeVolume(volume: Volume) {
   display: flex;
   gap: var(--hg-space-2);
   align-items: flex-start;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 @media (max-width: 36rem) {
   .hg-libs-add {

@@ -315,7 +315,7 @@ defineExpose({
 .hg-recorder-body {
   position: relative;
   font-family: var(--hg-mono);
-  font-size: 0.8125rem;
+  font-size: var(--hg-size-sm);
 }
 .hg-recorder-waiting {
   padding: var(--hg-space-5);

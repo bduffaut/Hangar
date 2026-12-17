@@ -183,7 +183,7 @@ async function remove() {
 .hg-mail-line,
 .hg-mail-hint {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-mail-line code {
   font-family: var(--hg-mono);

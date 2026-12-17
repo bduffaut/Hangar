@@ -40,7 +40,7 @@ defineProps<{
 /* Phones zoom into any field set smaller than 16px. */
 @media (pointer: coarse) {
   .hg-mono {
-    font-size: 1rem;
+    font-size: var(--hg-size-base);
   }
 }
 </style>

@@ -92,7 +92,7 @@ const copyKeeper = () =>
   padding: 0;
   display: grid;
   gap: var(--hg-space-1);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-health-parts li {
   display: flex;

@@ -415,7 +415,7 @@ const inlineRun = computed(() => (shown.value?.inline ? shown.value : null))
 }
 .hg-jobs-empty {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-job-list,
 .hg-run-list {
@@ -491,7 +491,7 @@ const inlineRun = computed(() => (shown.value?.inline ? shown.value : null))
   align-items: baseline;
   gap: var(--hg-space-2);
   min-width: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-run-what code {
   font-size: var(--hg-size-xs);
@@ -518,7 +518,7 @@ const inlineRun = computed(() => (shown.value?.inline ? shown.value : null))
   align-items: center;
   gap: var(--hg-space-2);
   padding-bottom: 0.5rem;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 @media (max-width: 40rem) {
   .hg-job {

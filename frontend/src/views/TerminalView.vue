@@ -335,7 +335,7 @@ const statusWords = computed(
 }
 .hg-term-sessions a {
   font-family: var(--hg-mono);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   padding: var(--hg-space-1) var(--hg-space-2);
   border-radius: var(--hg-radius-sm);
   border: 1px solid var(--hg-line);
