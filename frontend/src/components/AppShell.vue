@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// The app frame: a cockpit side rail on the left (a bottom bar and a slim top bar on phones), and
-// the page on the chart to its right. Each navigation is one moment: the page fades in while a
-// magenta course line draws across the top of it (the chart itself pans in ChartBackdrop).
+// The app frame: a side nav on the left (a bottom bar and a slim top bar on phones), and the page
+// to its right on the plain canvas (D94). Each navigation fades the page in.
 import { alertsCopy, navCopy, paletteCopy } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -159,8 +158,6 @@ const liveLabel = computed(() => (live.connected ? navCopy.liveLong : navCopy.re
 
 /** The page fades in again only when it is a different page, not a different tab of one. */
 const pageKey = computed(() => String(route.name ?? route.path))
-/** The course line draws again for every place, including another app's page. */
-const courseKey = computed(() => `${pageKey.value}/${String(route.params.name ?? '')}`)
 
 async function signOut() {
   // The site's tour has no sign-in page: back to the front page.
@@ -259,10 +256,6 @@ async function signOut() {
       <ConnectionBanner />
       <DemoSignUp v-if="session.demo" />
       <main id="main" class="hg-shell-main" tabindex="-1">
-        <div :key="courseKey" class="hg-course" aria-hidden="true">
-          <span class="hg-course-line" />
-          <span class="hg-course-track"><span class="hg-course-head" /></span>
-        </div>
         <div :key="pageKey" class="hg-page">
           <PageErrorBoundary><slot /></PageErrorBoundary>
         </div>
@@ -352,7 +345,7 @@ async function signOut() {
   background: transparent;
   color: var(--hg-ink-muted);
   font: inherit;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -377,7 +370,7 @@ async function signOut() {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The current page sits on the magenta course line. */
+/* The current page is marked with the accent. */
 .hg-rail-nav .hg-rail-item::before {
   content: '';
   position: absolute;
@@ -432,7 +425,7 @@ async function signOut() {
   border-radius: 999px;
   background: var(--hg-accent-fill);
   color: var(--hg-on-accent);
-  font-size: 0.625rem;
+  font-size: var(--hg-size-xs);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -478,70 +471,6 @@ async function signOut() {
   outline: none;
 }
 
-/*
- * The course line: on each navigation a magenta line draws across the top of the page with the
- * aircraft symbol at its head, then settles away. With reduced motion it never shows.
- */
-.hg-course {
-  position: absolute;
-  top: 0;
-  left: clamp(var(--hg-space-4), 3.5vw, 3.5rem);
-  right: clamp(var(--hg-space-4), 3.5vw, 3.5rem);
-  height: 2px;
-  pointer-events: none;
-  /* The aircraft flies to the end of the line and stays there: never let it widen the page. */
-  overflow-x: clip;
-  opacity: 0;
-  animation: hg-course-fade var(--hg-motion-route) linear;
-}
-.hg-course-line {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, var(--hg-accent) 18%);
-  transform-origin: left;
-  animation: hg-course-draw var(--hg-motion-route) var(--hg-motion-glide) both;
-}
-.hg-course-track {
-  position: absolute;
-  inset: 0;
-  /* Not held at the end: parked past the right edge it would widen the page. */
-  animation: hg-course-fly var(--hg-motion-route) var(--hg-motion-glide) backwards;
-}
-.hg-course-head {
-  position: absolute;
-  left: -5px;
-  top: -4px;
-  width: 0;
-  height: 0;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-  border-left: 9px solid var(--hg-accent);
-}
-@keyframes hg-course-draw {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-@keyframes hg-course-fly {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-@keyframes hg-course-fade {
-  0%,
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
 .hg-page {
   animation: hg-page-in 200ms var(--hg-motion-easing) backwards;
 }
@@ -552,9 +481,6 @@ async function signOut() {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hg-course {
-    display: none;
-  }
   .hg-page {
     animation: none;
   }
@@ -684,10 +610,6 @@ async function signOut() {
   }
   .hg-shell-main {
     padding: var(--hg-space-5) var(--hg-space-4) calc(5.5rem + env(safe-area-inset-bottom));
-  }
-  .hg-course {
-    left: var(--hg-space-4);
-    right: var(--hg-space-4);
   }
 }
 </style>

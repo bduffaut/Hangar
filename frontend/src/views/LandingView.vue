@@ -328,7 +328,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   max-width: 34rem;
 }
 .hg-hero-note {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-hero-replay {
@@ -346,7 +346,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   font-weight: var(--hg-weight-bold);
 }
 .hg-command-note {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
   max-width: none;
 }
@@ -417,7 +417,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   margin: var(--hg-space-2) 0 0;
   padding: 0;
   list-style: none;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.55;
 }
 .hg-points li {
@@ -519,7 +519,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
 }
 .hg-catalog-summary {
   grid-area: summary;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.5;
   color: var(--hg-ink-muted);
 }
@@ -582,7 +582,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   gap: var(--hg-space-2);
   width: 9.5rem;
   text-align: center;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: var(--hg-weight-bold);
 }
 .hg-reach-station :deep(.hg-icon) {
@@ -633,7 +633,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   color: var(--hg-accent);
 }
 .hg-reach-note {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-reach-link code {
@@ -675,13 +675,13 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   gap: var(--hg-space-4);
   padding: var(--hg-space-2) 0;
   border-top: 1px solid color-mix(in srgb, var(--hg-line) 70%, transparent);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-visits-pages code {
   font-size: var(--hg-size-sm);
 }
 .hg-visits .hg-visits-from {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 
@@ -747,7 +747,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   font-size: var(--hg-size-md);
 }
 .hg-steps p {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.6;
   color: var(--hg-ink-muted);
 }
@@ -800,7 +800,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   top: 6rem;
 }
 .hg-faq-intro p {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   line-height: 1.6;
   color: var(--hg-ink-muted);
   max-width: 22rem;

@@ -281,7 +281,7 @@ const chooseRepos = () =>
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--hg-accent) 22%, transparent);
 }
 .hg-start-next {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 @media (max-width: 64rem) {
   .hg-start-layout {
@@ -378,7 +378,7 @@ const chooseRepos = () =>
   color: var(--hg-ink-muted);
 }
 .hg-step-state {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .is-current .hg-step-state {
@@ -403,7 +403,7 @@ const chooseRepos = () =>
   flex-basis: 100%;
 }
 .hg-step-note {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 @media (max-width: 36rem) {
   .hg-step-body {

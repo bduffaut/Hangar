@@ -109,7 +109,7 @@ async function update() {
 .hg-update-text {
   display: grid;
   gap: var(--hg-space-1);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-update-actions {
   display: flex;

@@ -356,7 +356,7 @@ const share = (value: number, rows: { visitors: number }[]) => {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-visitors-list li {
   position: relative;
@@ -385,6 +385,6 @@ const share = (value: number, rows: { visitors: number }[]) => {
   align-items: center;
   gap: var(--hg-space-2);
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 </style>

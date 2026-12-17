@@ -412,6 +412,12 @@ export const addressCopy: Record<AddressStatus | 'checking', StatusCopy> = {
 }
 
 export const accountCopy = {
+  appearanceTitle: 'Appearance',
+  themeLabel: 'Color theme',
+  densityLabel: 'Density',
+  densityHelp: 'Compact fits more on the screen. Text stays the same size.',
+  densityComfortable: 'Comfortable',
+  densityCompact: 'Compact',
   title: 'Account',
   passwordTitle: 'Password',
   passwordBody: 'Changing it signs you out everywhere else.',

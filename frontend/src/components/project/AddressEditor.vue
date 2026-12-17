@@ -172,11 +172,11 @@ function remove(key: number) {
   display: flex;
   align-items: flex-start;
   gap: var(--hg-space-1);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-danger);
 }
 .hg-address-none {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-address-actions {
   display: flex;

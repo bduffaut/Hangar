@@ -95,7 +95,7 @@ const shortImage = (image: string) => imageRepository(image).split('/').slice(-1
   overflow-wrap: anywhere;
 }
 .hg-stack-text strong {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink);
 }
 figcaption {

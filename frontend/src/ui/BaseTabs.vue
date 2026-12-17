@@ -38,10 +38,12 @@ defineProps<{ tabs: { value: T; label: string; hint?: string }[] }>()
   padding: var(--hg-space-5) 0 0;
 }
 :deep(.p-tablist-tab-list) {
-  border-color: var(--hg-glass-edge);
+  border-color: var(--hg-line);
 }
 :deep(.p-tab) {
-  font-weight: var(--hg-weight-regular);
+  min-height: var(--hg-control-control);
+  font-size: var(--hg-size-base);
+  font-weight: var(--hg-weight-medium);
   padding-inline: 0;
   margin-right: var(--hg-space-5);
   color: var(--hg-ink-muted);

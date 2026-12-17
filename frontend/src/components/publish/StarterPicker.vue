@@ -112,7 +112,7 @@ async function create() {
 }
 .hg-starters-head p {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-starters-title {
   margin: 0 0 var(--hg-space-1);
@@ -175,7 +175,7 @@ async function create() {
 }
 .hg-starter-summary {
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-starter-private {
   display: flex;

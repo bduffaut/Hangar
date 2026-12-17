@@ -89,7 +89,13 @@ const chartFocus = computed(() => {
 </script>
 
 <template>
-  <ChartBackdrop :apps="chartApps" :station="chartStation" :focus="chartFocus" />
+  <!-- The chart stays behind the public site, sign-in and setup; dashboard pages are plain (D94). -->
+  <ChartBackdrop
+    v-if="!(route.meta.shell && session.signedIn)"
+    :apps="chartApps"
+    :station="chartStation"
+    :focus="chartFocus"
+  />
   <main v-if="session.unreachable" class="hg-unreachable" role="alert">
     <h1>{{ authCopy.unreachableTitle }}</h1>
     <p class="hg-muted">{{ errorCopy.network }}</p>

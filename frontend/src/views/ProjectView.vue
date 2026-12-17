@@ -390,14 +390,14 @@ const context = computed(() => {
   padding-left: 1.3rem;
   display: grid;
   gap: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   max-width: 72ch;
 }
 .hg-first-steps a {
   display: inline-flex;
   align-items: center;
   gap: var(--hg-space-1);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: var(--hg-weight-bold);
 }
 .hg-env-layout {
@@ -411,7 +411,7 @@ const context = computed(() => {
   gap: var(--hg-space-3);
 }
 .hg-env-notes h2 {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   font-weight: var(--hg-weight-regular);
   color: var(--hg-ink-muted);
   letter-spacing: 0;

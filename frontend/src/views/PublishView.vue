@@ -285,7 +285,7 @@ const chooseRepos = () =>
   padding: 0 var(--hg-space-5);
 }
 .hg-publish-nomatch {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-repo-group {
   display: grid;
@@ -322,7 +322,7 @@ const chooseRepos = () =>
   padding: 0;
   display: grid;
   gap: var(--hg-space-4);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-publish-steps li {
   counter-increment: step;
@@ -360,7 +360,7 @@ const chooseRepos = () =>
   gap: var(--hg-space-1);
   padding-top: var(--hg-space-4);
   border-top: 1px solid var(--hg-glass-edge);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 @media (max-width: 64rem) {
   .hg-publish-layout {
@@ -376,7 +376,7 @@ const chooseRepos = () =>
   align-items: center;
   gap: var(--hg-space-4);
   max-width: 32rem;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-publish-tools :deep(input) {
   flex: 1;
@@ -434,7 +434,7 @@ const chooseRepos = () =>
   gap: var(--hg-space-3);
 }
 .hg-repo-more {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   white-space: nowrap;
 }
 @media (max-width: 40rem) {

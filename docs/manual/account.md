@@ -41,7 +41,9 @@ reach you.
 
 ## Light or dark
 
-Under **Appearance**, pick **Dark**, **Light** or **Match system**. The choice is kept for this browser.
+Under **Appearance**, pick **Dark**, **Light** or **Match system**. **Density** is **Comfortable**
+by default; **Compact** fits more on the screen and keeps text the same size. Both choices are kept
+for this browser.
 
 ## Sign out everywhere
 

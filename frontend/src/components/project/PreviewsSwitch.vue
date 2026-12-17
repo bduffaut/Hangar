@@ -73,13 +73,13 @@ async function toggle(next: boolean) {
 }
 .hg-previews p {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-previews-row {
   display: flex;
   align-items: center;
   gap: var(--hg-space-3);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-previews-list {
   display: grid;
@@ -87,7 +87,7 @@ async function toggle(next: boolean) {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-previews-list li {
   display: flex;

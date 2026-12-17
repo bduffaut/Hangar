@@ -45,7 +45,7 @@ const copy = useClipboard()
   flex: 1;
   overflow-x: auto;
   white-space: nowrap;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   scrollbar-width: thin;
 }
 </style>

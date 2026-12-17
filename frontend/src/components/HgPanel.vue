@@ -69,7 +69,7 @@ withDefaults(
   letter-spacing: 0;
 }
 .hg-panel-description {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-panel-actions {
   display: flex;

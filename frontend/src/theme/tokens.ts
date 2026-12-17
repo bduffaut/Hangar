@@ -1,4 +1,4 @@
-// The single source of every color, font, and size in the Control Tower. Change a value here and
+// The single source of every color, font, and size in the dashboard. Change a value here and
 // both our own styles (CSS variables) and the component library (its preset) follow.
 import type { DeploymentStatus } from '@hangar/shared'
 
@@ -30,16 +30,18 @@ export interface Palette {
   /** Background of the build log and runtime output. */
   console: string
   consoleInk: string
-  /** Destructive actions. */
+  /** Destructive actions, failures, and errors. */
   danger: string
+  /** Semantic colors (D94): one meaning each, used for status, messages, and findings. */
+  success: string
+  warning: string
+  info: string
+  neutral: string
   /** Dims the page behind dialogs and the guided tour. */
   scrim: string
-  /**
-   * Instrument glass: the panel color, translucent, laid over the living chart and blurred
-   * (`.hg-glass`). Opaque enough that text on it keeps AA contrast over the busiest chart area.
-   */
+  /** Card surface (`.hg-glass`): the panel color, solid since the chart left dashboard pages. */
   glass: string
-  /** The hairline around glass, a touch brighter than `line` so the edge reads over the chart. */
+  /** The hairline around a card. */
   glassEdge: string
 }
 
@@ -64,9 +66,13 @@ export const palettes: Record<ColorScheme, Palette> = {
     console: '#07111C',
     consoleInk: '#D5DEE9',
     danger: '#FF6B6B',
+    success: '#4FDB8E',
+    warning: '#F5B841',
+    info: '#4FD1EA',
+    neutral: '#9AABC0',
     scrim: 'rgba(3, 8, 15, 0.72)',
-    glass: 'rgba(15, 30, 48, 0.78)',
-    glassEdge: 'rgba(143, 163, 186, 0.22)',
+    glass: '#0F1E30',
+    glassEdge: '#22384F',
   },
   light: {
     canvas: '#EEF2F6',
@@ -83,22 +89,26 @@ export const palettes: Record<ColorScheme, Palette> = {
     console: '#0E1A2B',
     consoleInk: '#D5DEE9',
     danger: '#C42B2B',
+    success: '#127A47',
+    warning: '#9A6200',
+    info: '#0A7894',
+    neutral: '#55667D',
     scrim: 'rgba(14, 26, 43, 0.5)',
-    glass: 'rgba(255, 255, 255, 0.84)',
-    glassEdge: 'rgba(78, 96, 121, 0.24)',
+    glass: '#FFFFFF',
+    glassEdge: '#CBD5E1',
   },
 }
 
 /**
- * Deployment status colors follow the color code of glass cockpit displays: cyan for a value
- * being set up (building), magenta for the active leg (taking off), green for engaged (live), red
- * for a warning. Each meets 3:1 against its panel as a mark and 4.5:1 as text (WCAG AA).
+ * Each deploy status takes the semantic color of what it means (D94): neutral while it waits or
+ * after it was cancelled, info while it builds and starts, success when live, danger when it
+ * failed. Each meets 3:1 against its panel as a mark and 4.5:1 as text (WCAG AA).
  */
 export const statusColors: Record<ColorScheme, Record<DeploymentStatus, string>> = {
   dark: {
     queued: '#9AABC0',
     building: '#4FD1EA',
-    deploying: '#F062C0',
+    deploying: '#4FD1EA',
     ready: '#4FDB8E',
     failed: '#FF6B6B',
     cancelled: '#7C8EA6',
@@ -106,7 +116,7 @@ export const statusColors: Record<ColorScheme, Record<DeploymentStatus, string>>
   light: {
     queued: '#55667D',
     building: '#0A7894',
-    deploying: '#A8247E',
+    deploying: '#0A7894',
     ready: '#127A47',
     failed: '#C42B2B',
     cancelled: '#6E7F96',
@@ -179,43 +189,70 @@ export const backdrop: Record<
 
 export const typography = {
   /**
-   * B612, the typeface Airbus designed for cockpit screens, for everything: one family keeps the
-   * page quiet and every reading legible at a glance.
+   * IBM Plex Sans for everything people read (D94): open letters at small sizes, figures that line
+   * up in tables, and a monospace sibling's feel. 16 px body, never under 13 px.
    */
-  family: '"B612", system-ui, -apple-system, "Segoe UI", sans-serif',
+  family:
+    '"IBM Plex Sans Variable", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
   /**
-   * Barlow Semi Condensed, the face of airport wayfinding signs, for page titles, hero lines, and
-   * big readings only. Set large and tight (see `.hg-display`).
+   * Barlow Semi Condensed, the face of airport signs, for page titles and big readings only: the
+   * one place the aviation theme shows in the type.
    */
-  display: '"Barlow Semi Condensed", "B612", system-ui, sans-serif',
-  /** Readings, addresses, statuses. The same face; kept separate so it can change on its own. */
-  data: '"B612", system-ui, -apple-system, "Segoe UI", sans-serif',
-  /**
-   * For what people type or copy exactly: commit IDs, addresses in inputs, logs. B612 Mono spaces
-   * its punctuation too widely for addresses ("127. 0. 0. 1"), so code gets its own face.
-   */
+  display: '"Barlow Semi Condensed", "IBM Plex Sans Variable", system-ui, sans-serif',
+  /** Readings, addresses, statuses: the body face with figures of one width. */
+  data: '"IBM Plex Sans Variable", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
+  /** For what people type or copy exactly: commit IDs, addresses in inputs, logs. */
   mono: '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace',
-  /** A modular scale (ratio 1.2) in rem. */
+  /**
+   * One type scale, in rem (16 px root): 13, 14, 16, 18, 20, 24, 30, 36, and 60 for the public
+   * site's hero. `xs` is for metadata only (timestamps, counts, badges); text people read is
+   * `base` or larger.
+   */
   size: {
-    xs: '0.75rem',
-    sm: '0.8125rem',
-    base: '0.9375rem',
-    md: '1.0625rem',
-    lg: '1.3125rem',
-    xl: '1.625rem',
-    xxl: '2.125rem',
+    xs: '0.8125rem',
+    sm: '0.875rem',
+    base: '1rem',
+    md: '1.125rem',
+    lg: '1.25rem',
+    xl: '1.5rem',
+    xxl: '1.875rem',
     /** Display titles. */
-    xxxl: '2.75rem',
+    xxxl: '2.25rem',
     /** Hero lines on the public site. */
     hero: '3.75rem',
   },
-  lineHeight: { display: '1.05', tight: '1.2', body: '1.55', console: '1.6' },
-  weight: { regular: '400', semibold: '600', bold: '700' },
+  lineHeight: { display: '1.1', tight: '1.25', body: '1.5', console: '1.6' },
+  weight: { regular: '400', medium: '500', semibold: '600', bold: '700' },
 } as const
 
-/** Chart linework: small corners (2-6px) everywhere; pills are for status only. */
-export const radius = { sm: '2px', md: '3px', lg: '4px', xl: '6px', pill: '999px' } as const
+/** Corners: small on controls, larger on cards and dialogs; pills are for status only. */
+export const radius = { sm: '4px', md: '6px', lg: '8px', xl: '12px', pill: '999px' } as const
 
+/** Elevation: cards sit just above the page, menus above that, dialogs on top. */
+export const elevation = {
+  1: '0 1px 2px rgb(0 0 0 / 0.12)',
+  2: '0 8px 24px -12px rgb(0 0 0 / 0.35)',
+  3: '0 24px 64px -24px rgb(0 0 0 / 0.55)',
+} as const
+
+/**
+ * Control heights (D94): primary actions 40 px, everything else at least 32 px, 44 px on touch
+ * screens. The compact density (Account) tightens spacing and these, never the text.
+ */
+export const controls = {
+  comfortable: { primary: '2.5rem', control: '2.5rem', small: '2rem' },
+  compact: { primary: '2.25rem', control: '2rem', small: '2rem' },
+} as const
+
+/** Brand colors of the add-on services, shown as their marks. */
+export const addonInk = {
+  postgres: '#4F8FD6',
+  mysql: '#E0913A',
+  redis: '#E0574F',
+  mongodb: '#4FAE6A',
+} as const
+
+/** Spacing on a 4 px grid. */
 export const space = {
   1: '0.25rem',
   2: '0.5rem',
@@ -224,11 +261,17 @@ export const space = {
   5: '1.5rem',
   6: '2rem',
   7: '3rem',
+  8: '4rem',
 } as const
 
+/** The compact density's spacing: the larger steps shrink by one. */
+export const compactSpace = { 4: '0.75rem', 5: '1rem', 6: '1.5rem', 7: '2rem', 8: '3rem' } as const
+
 export const layout = {
-  /** Comfortable reading width for forms and prose. */
+  /** Comfortable reading width for forms and prose (about 70 characters). */
   narrow: '40rem',
+  /** The help panel on wide screens. */
+  help: '22rem',
   /** Content width of reading pages. */
   wide: '76rem',
   /** The widest content gets, inside the app frame. */

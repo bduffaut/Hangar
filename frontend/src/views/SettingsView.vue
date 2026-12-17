@@ -465,7 +465,7 @@ const saveTunnel = (token: string | null) =>
     border-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-settings-nav a strong {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink);
 }
 .hg-settings-nav a span {
@@ -574,7 +574,7 @@ const saveTunnel = (token: string | null) =>
   gap: var(--hg-space-5);
 }
 .hg-note {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-connected {
   color: var(--hg-status-ready);
@@ -589,7 +589,7 @@ const saveTunnel = (token: string | null) =>
   padding-left: 1.25rem;
   display: grid;
   gap: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-switch-row {
   display: flex;
@@ -601,7 +601,7 @@ const saveTunnel = (token: string | null) =>
   gap: var(--hg-space-1);
 }
 .hg-switch-help {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 /* The three steps read as a route: numbered waypoints joined by a line, flown ones in magenta. */
 .hg-public {
@@ -702,7 +702,7 @@ const saveTunnel = (token: string | null) =>
 .hg-domain-how {
   display: grid;
   gap: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-domain-check {

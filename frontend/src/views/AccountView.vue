@@ -10,7 +10,7 @@ import AlertSettingsPanel from '../components/alerts/AlertSettingsPanel.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { goToGithub } from '../lib/github.ts'
 import { useSessionStore } from '../stores/session.ts'
-import { type ThemePreference, useTheme } from '../theme/useTheme.ts'
+import { type Density, type ThemePreference, useDensity, useTheme } from '../theme/useTheme.ts'
 import {
   BaseButton,
   BaseField,
@@ -29,6 +29,7 @@ const route = useRoute()
 const notify = useNotify()
 const confirm = useConfirmAction()
 const theme = useTheme()
+const density = useDensity()
 
 const currentPassword = ref('')
 const newPassword = ref('')
@@ -147,6 +148,14 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
   { label: 'Dark', value: 'dark' },
   { label: 'Light', value: 'light' },
   { label: 'Match system', value: 'system' },
+]
+const densityChoice = computed<Density>({
+  get: () => density.density.value,
+  set: (value) => density.setDensity(value),
+})
+const densityOptions: { label: string; value: Density }[] = [
+  { label: accountCopy.densityComfortable, value: 'comfortable' },
+  { label: accountCopy.densityCompact, value: 'compact' },
 ]
 </script>
 
@@ -298,8 +307,22 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
     <div class="hg-account-col">
       <MyLimits />
       <AlertSettingsPanel />
-      <HgPanel title="Appearance">
-        <BaseSegmented v-model="themeChoice" :options="themeOptions" label="Color theme" />
+      <HgPanel :title="accountCopy.appearanceTitle">
+        <div class="hg-form">
+          <BaseSegmented
+            v-model="themeChoice"
+            :options="themeOptions"
+            :label="accountCopy.themeLabel"
+          />
+          <div class="hg-density">
+            <BaseSegmented
+              v-model="densityChoice"
+              :options="densityOptions"
+              :label="accountCopy.densityLabel"
+            />
+            <p class="hg-muted">{{ accountCopy.densityHelp }}</p>
+          </div>
+        </div>
       </HgPanel>
 
       <HgPanel :title="accountCopy.sessionsTitle" :description="accountCopy.sessionsBody">
@@ -334,6 +357,10 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
 </template>
 
 <style scoped>
+.hg-density {
+  display: grid;
+  gap: var(--hg-space-2);
+}
 .hg-account {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
@@ -368,7 +395,7 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
   display: inline-flex;
   align-items: center;
   gap: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 @media (max-width: 64rem) {
@@ -386,7 +413,7 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
   gap: var(--hg-space-2);
 }
 .hg-note {
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-connected {
   color: var(--hg-status-ready);

@@ -75,7 +75,7 @@ const look: Record<AlertKind, { icon: IconName; tone: 'bad' | 'warn' | 'good' }>
 .hg-alerts-none {
   margin: 0;
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-alerts {
   display: grid;
@@ -115,7 +115,7 @@ const look: Record<AlertKind, { icon: IconName; tone: 'bad' | 'warn' | 'good' }>
 .hg-alert-text {
   display: grid;
   gap: 2px;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-alert-text strong {
   font-weight: 600;
@@ -133,6 +133,6 @@ const look: Record<AlertKind, { icon: IconName; tone: 'bad' | 'warn' | 'good' }>
 .hg-alerts-settings {
   margin-right: auto;
   align-self: center;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 </style>

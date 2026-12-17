@@ -423,7 +423,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   background: none;
   color: var(--hg-ink-muted);
   font: inherit;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -634,7 +634,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 .hg-section-blurb {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-featured > .hg-section-blurb {
@@ -713,7 +713,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 .hg-catalog-more {
   margin: 0;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 
 /* Narrower: the index becomes a row of categories above the results. */

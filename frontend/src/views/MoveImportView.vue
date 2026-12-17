@@ -152,7 +152,7 @@ async function bringIn() {
   margin: 0;
   padding-left: var(--hg-space-5);
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-move-submit {
   display: flex;

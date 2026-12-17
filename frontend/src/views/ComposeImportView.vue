@@ -275,7 +275,7 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
   align-items: center;
   gap: var(--hg-space-1);
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
   text-decoration: none;
 }
 .hg-back:hover {
@@ -358,7 +358,7 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
   gap: var(--hg-space-1) var(--hg-space-4);
   margin: 0;
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-compose-facts code {
   font-family: var(--hg-mono);
@@ -369,7 +369,7 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-compose-notes li {
   display: grid;

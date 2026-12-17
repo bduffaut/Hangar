@@ -439,7 +439,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 30rem) {
   .hg-replay-leg {
-    font-size: 0.6875rem;
+    font-size: var(--hg-size-xs);
   }
   .hg-replay-lights {
     display: none;

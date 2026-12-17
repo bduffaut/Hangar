@@ -5,7 +5,8 @@ taken from the demo site, the same dashboard the public site shows under `/tour`
 
 - `before/`: every page before the overhaul, at 1440 px (`*-desktop.jpg`) and 390 px
   (`*-phone.jpg`), with the page metrics in `metrics-desktop.json` and `metrics-phone.json`.
-- `after/`: the same pages after each phase, with the same names.
+- `after-N-<phase>/`: the same pages after phase N (`after-2-foundations`, `after-3-words`, …),
+  with the same names, so any two folders can be compared side by side.
 - `sus.md`: the System Usability Scale questionnaire and how to run it.
 
 ## Taking the pictures again
