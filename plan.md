@@ -262,29 +262,33 @@ pictured in `docs/ux/` where it was built.
 
 ### Measures
 
-Each one is measured before (now) and after (phase 7). The page metrics come from
-`e2e/site/review-metrics.spec.ts`, run on the demo site at 1440 px (`docs/ux/before/metrics-*.json`).
+Each one is measured before (phase 1) and after (phase 7). The page metrics come from
+`e2e/site/review-metrics.spec.ts`, run on the demo site at 1440 px (`docs/ux/before/metrics-*.json`
+and `docs/ux/after-7-measures/metrics-*.json`). `e2e/site/measures.spec.ts` now checks the
+accessibility, primary button, control size, sentence size and word budget rows on 20 pages in CI,
+and `e2e/site/tasks.spec.ts` walks the eight tasks.
 
-| Measure                                         | Before                      | Target                          |
-| ----------------------------------------------- | --------------------------- | ------------------------------- |
-| Words on the overview                           | 420                         | under 250                       |
-| Words on Computers                              | 766                         | under 300 per tab               |
-| Words on an app's Settings tab                  | 681                         | under 400                       |
-| Text under 16 px, overview                      | 167 of 195 elements         | metadata only (under 25%)       |
-| Text under 16 px, Computers                     | 96 of 101                   | under 25%                       |
-| Controls under 40 px tall, app Settings         | 32 of 55                    | primary none, others ≥ 32 px    |
-| Controls under 24 px, all pages                 | 61 (Account 9, Guide 15)    | 0                               |
-| Primary buttons per view                        | 0 to 5 (app Settings 5)     | exactly 1 where there is one    |
-| Type families                                   | 3 (B612, Barlow, JetBrains) | 2 plus monospace                |
-| Places that send you to a terminal              | 41                          | 0 for the common tasks          |
-| Glossary violations (theme words, synonyms)     | not measured (many)         | 0, enforced by a test           |
-| axe-core violations                             | not measured                | 0 on every page                 |
-| Lighthouse (phone): a11y, best practices, speed | not measured                | 100, ≥ 95, ≥ 90                 |
-| JavaScript bundle                               | about 1.1 MB                | not larger, charts split out    |
-| SUS score                                       | not measured                | ≥ 80 (script in docs/ux/sus.md) |
+| Measure                                         | Before                      | After (phase 7)                                                          | Target                          |
+| ----------------------------------------------- | --------------------------- | ------------------------------------------------------------------------ | ------------------------------- |
+| Words on the overview                           | 420                         | 215 (142 on the first screen)                                            | under 250                       |
+| Words on Computers                              | 766                         | 104 on the first tab                                                     | under 300 per tab               |
+| Words on an app's Settings tab                  | 681                         | 169                                                                      | under 400                       |
+| Text under 16 px, overview                      | 167 of 195 elements         | 55 of 109 (50%), sentences none                                          | metadata only (under 25%)       |
+| Text under 16 px, Computers                     | 96 of 101                   | 17 of 54 (31%), sentences none                                           | under 25%                       |
+| Text under 16 px, all pages                     | 1,321 of 1,567              | 469 of 1,432 (33%)                                                       | under 25%                       |
+| Controls under 40 px tall, app Settings         | 32 of 55                    | 16 of 32, none of them primary                                           | primary none, others ≥ 32 px    |
+| Controls under 24 px, all pages                 | 63                          | 35; in page content, only inline links and checkboxes inside their label | 0                               |
+| Primary buttons per view                        | 0 to 5 (22 in all)          | 0 or 1 (9 in all)                                                        | exactly 1 where there is one    |
+| Type families                                   | 3 (B612, Barlow, JetBrains) | 2 plus monospace (Plex, Barlow, JetBrains)                               | 2 plus monospace                |
+| Places that send you to a terminal              | 41                          | none in the eight tasks; the rest need root (SSH)                        | 0 for the common tasks          |
+| Glossary violations (theme words, synonyms)     | not measured (many)         | 0, `glossary.test.ts`                                                    | 0, enforced by a test           |
+| axe-core violations (WCAG 2.2 AA)               | not measured                | 0 on 20 pages, `measures.spec.ts`                                        | 0 on every page                 |
+| Lighthouse (phone): a11y, best practices, speed | not measured                | not measured (see Phase 7 notes)                                         | 100, ≥ 95, ≥ 90                 |
+| JavaScript on the first page                    | 928 KB (255 KB gzip)        | 926 KB (254 KB gzip)                                                     | not larger, charts split out    |
+| SUS score                                       | not measured                | not measured (needs people)                                              | ≥ 80 (script in docs/ux/sus.md) |
 
-**The eight tasks** become Playwright tests on the demo site (phase 7), each with its click path.
-Today:
+**The eight tasks** are Playwright tests on the demo site (`e2e/site/tasks.spec.ts`), each
+counting its clicks from the overview. All eight pass. Before, the paths were:
 
 | Task                                   | Today's path                                                                   | Steps | Terminal  |
 | -------------------------------------- | ------------------------------------------------------------------------------ | ----- | --------- |
@@ -352,6 +356,23 @@ to the page where the change is made (Open Backups, Open Environment). And **Do 
 steps where the change needs root on the server; those name the one command to run. Logs mark
 `[security]`, `[warn]` and `[error]` lines as problems, so the problem count no longer says 0
 beside a security warning.
+
+**Phase 7 notes.** The eight tasks now take: deploy from GitHub 3 clicks, install Jellyfin 4, find
+why a deploy failed 1 (the failed deploy is linked from the overview), give an app a domain 4, add
+a computer and queue a job with no terminal on the server, nightly backups 3, invite someone 2, and
+a Security finding fixed from its page with the change shown first. axe-core found label and name
+mismatches, two unlabelled inputs, a definition list, log line numbers too faint, and PrimeVue's
+password field adding attributes its role does not allow; all fixed, and `BasePassword` is now our
+own field with a Show button. Search, Alerts, Help and the tour load the first time they open, which
+keeps the first page at 926 KB against 928 KB before the overhaul, though the new help and Fix it
+code add about 20 KB to chunks loaded later.
+
+Not met, and why: small text is still a third of text elements, mostly table cells, timestamps,
+badges and chart labels, which the brief allows as metadata; every sentence on the 20 pages is at
+16 px or more (checked in CI). Of the 35 controls under 24 px, the ones in page content are links inside sentences and
+checkboxes whose whole label is the target, which WCAG 2.5.8 allows. Lighthouse needs Chrome, which this
+machine does not have, and CI runs it nowhere yet; the SUS score needs people, with the script in
+`docs/ux/sus.md`. The five-second test also needs people.
 
 ## Read this first: decisions to look at
 
