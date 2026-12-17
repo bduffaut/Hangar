@@ -1375,11 +1375,11 @@ export const demoModules = (): ModuleList => ({
   modules: [
     {
       id: 'instruments',
-      name: 'Instruments',
+      name: 'Metrics',
       description:
         "Charts of the computer's CPU, memory, disk and temperature, and each app's own use, over the last hour, day or week.",
       enabled: true,
-      pages: [{ path: '/m/instruments', title: 'Instruments', icon: 'gauge' }],
+      pages: [{ path: '/m/instruments', title: 'Metrics', icon: 'gauge' }],
       services: [
         { name: 'prometheus', running: true },
         { name: 'node-exporter', running: true },
@@ -1387,11 +1387,11 @@ export const demoModules = (): ModuleList => ({
     },
     {
       id: 'radar',
-      name: 'Radar',
+      name: 'Security',
       description:
         'Looks for weak spots (open ports, SSH, weak passwords, old versions), unusual CPU and memory use, and someone guessing passwords, and tells you what to do about each.',
       enabled: true,
-      pages: [{ path: '/m/radar', title: 'Radar', icon: 'radar' }],
+      pages: [{ path: '/m/radar', title: 'Security', icon: 'radar' }],
       services: [],
     },
     {
