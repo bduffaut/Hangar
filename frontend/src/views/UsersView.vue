@@ -298,7 +298,7 @@ async function remove(user: UserView) {
         <div class="hg-people-row">
           <BaseButton
             type="submit"
-            variant="primary"
+            variant="secondary"
             label="Save limits"
             :loading="busy === 'default-quota'"
             :disabled="busy !== null"

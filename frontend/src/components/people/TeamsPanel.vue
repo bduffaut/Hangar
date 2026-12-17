@@ -125,7 +125,7 @@ async function remove(team: TeamView) {
         <div class="hg-teams-row">
           <BaseButton
             type="submit"
-            variant="primary"
+            variant="secondary"
             :label="draft.id ? teamsCopy.save : teamsCopy.create"
             :loading="busy"
             :disabled="busy || !draft.name.trim()"

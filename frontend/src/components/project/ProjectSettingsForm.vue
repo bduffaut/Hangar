@@ -19,7 +19,7 @@ import {
   triggerModeCopy,
 } from '@hangar/shared'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, messageOf } from '../../api/client.ts'
 import { useProjectsStore } from '../../stores/projects.ts'
 import { useSessionStore } from '../../stores/session.ts'
@@ -204,56 +204,41 @@ async function remove() {
   }
 }
 
-// A side index of the sections, so the many settings read as a few groups instead of one long
-// stack. Sections that have nothing to show for this app (no Tailscale, no USB stick) are left
-// out of the index as well as the page.
+// A side index of the sections, and one section at a time (D95): the settings read as a short
+// list of groups, and the page shows only the group you picked, with its own save button. The
+// group is in the address (#ps-storage), so links and the back button work. Sections that have
+// nothing to show for this app (no Tailscale, no USB stick) are left out of the index.
+const route = useRoute()
 const sectionsEl = ref<HTMLElement | null>(null)
 const index = ref<{ id: string; label: string }[]>([])
-const activeSection = ref<string | null>(null)
 function readIndex() {
   const found = [...(sectionsEl.value?.querySelectorAll<HTMLElement>('[data-section]') ?? [])]
     .filter((el) => el.children.length > 0)
     .map((el) => ({ id: el.id, label: el.dataset.section ?? '' }))
   if (found.map((f) => f.id).join() !== index.value.map((f) => f.id).join()) index.value = found
 }
-let observer: IntersectionObserver | null = null
-function watchSections() {
-  observer?.disconnect()
-  if (typeof IntersectionObserver === 'undefined' || !sectionsEl.value) return
-  observer = new IntersectionObserver(
-    (entries) => {
-      const visible = entries.filter((e) => e.isIntersecting)
-      if (visible.length) activeSection.value = visible[0]!.target.id
-    },
-    { rootMargin: '-15% 0px -70% 0px' },
-  )
-  for (const el of sectionsEl.value.querySelectorAll('[data-section]')) observer.observe(el)
-}
+const activeSection = computed(() => {
+  const wanted = route.hash.replace(/^#/, '')
+  return index.value.some((i) => i.id === wanted) ? wanted : (index.value[0]?.id ?? 'ps-build')
+})
 // The sections' own panels decide whether to show (after loading what they need), so the index
 // is read again whenever what is inside the sections changes.
 let mutations: MutationObserver | null = null
 onMounted(async () => {
   await nextTick()
   readIndex()
-  watchSections()
   if (sectionsEl.value && typeof MutationObserver !== 'undefined') {
     mutations = new MutationObserver(readIndex)
     mutations.observe(sectionsEl.value, { childList: true, subtree: true })
   }
 })
 onUpdated(readIndex)
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  mutations?.disconnect()
-})
-function goTo(id: string) {
-  const el = document.getElementById(id)
-  if (!el) return
-  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
-  activeSection.value = id
+onBeforeUnmount(() => mutations?.disconnect())
+async function goTo(id: string) {
+  await router.replace({ ...route, hash: `#${id}` })
+  await nextTick()
   // Move focus to the section's heading, so keyboard users land where they asked to go.
-  const heading = el.querySelector<HTMLElement>('h2')
+  const heading = document.getElementById(id)?.querySelector<HTMLElement>('h2')
   if (heading) {
     heading.tabIndex = -1
     heading.focus({ preventScroll: true })
@@ -268,7 +253,7 @@ function goTo(id: string) {
         <li v-for="item in index" :key="item.id">
           <a
             :href="`#${item.id}`"
-            :aria-current="activeSection === item.id ? 'location' : undefined"
+            :aria-current="activeSection === item.id ? 'page' : undefined"
             @click.prevent="goTo(item.id)"
             >{{ item.label }}</a
           >
@@ -277,6 +262,7 @@ function goTo(id: string) {
     </nav>
     <div ref="sectionsEl" class="hg-settings-sections">
       <section
+        v-show="activeSection === 'ps-build'"
         id="ps-build"
         class="hg-settings-section"
         :data-section="isImage ? 'Image' : 'Build'"
@@ -376,7 +362,12 @@ function goTo(id: string) {
           </form>
         </HgPanel>
       </section>
-      <section id="ps-addresses" class="hg-settings-section" data-section="Addresses">
+      <section
+        v-show="activeSection === 'ps-addresses'"
+        id="ps-addresses"
+        class="hg-settings-section"
+        data-section="Addresses"
+      >
         <template v-if="!project.web">
           <!-- An app that is not a web page (D51): its ports instead of web addresses. -->
           <HgPanel
@@ -451,28 +442,68 @@ function goTo(id: string) {
           </HgPanel>
         </template>
       </section>
-      <section id="ps-https" class="hg-settings-section" data-section="Private https">
+      <section
+        v-show="activeSection === 'ps-https'"
+        id="ps-https"
+        class="hg-settings-section"
+        data-section="Private https"
+      >
         <HttpsEditor :project="project" />
       </section>
-      <section id="ps-databases" class="hg-settings-section" data-section="Databases">
+      <section
+        v-show="activeSection === 'ps-databases'"
+        id="ps-databases"
+        class="hg-settings-section"
+        data-section="Databases"
+      >
         <DatabasesEditor :project="project" />
       </section>
-      <section id="ps-storage" class="hg-settings-section" data-section="Storage">
+      <section
+        v-show="activeSection === 'ps-storage'"
+        id="ps-storage"
+        class="hg-settings-section"
+        data-section="Storage"
+      >
         <StorageEditor :project="project" />
       </section>
-      <section id="ps-backups" class="hg-settings-section" data-section="Backups">
+      <section
+        v-show="activeSection === 'ps-backups'"
+        id="ps-backups"
+        class="hg-settings-section"
+        data-section="Backups"
+      >
         <AppBackups :project="project" />
       </section>
-      <section id="ps-devices" class="hg-settings-section" data-section="USB device">
+      <section
+        v-show="activeSection === 'ps-devices'"
+        id="ps-devices"
+        class="hg-settings-section"
+        data-section="USB device"
+      >
         <DeviceEditor v-if="session.isAdmin && project.devices.length" :project="project" />
       </section>
-      <section id="ps-visitors" class="hg-settings-section" data-section="Visitors">
+      <section
+        v-show="activeSection === 'ps-visitors'"
+        id="ps-visitors"
+        class="hg-settings-section"
+        data-section="Visitors"
+      >
         <VisitorsSwitch :project="project" />
       </section>
-      <section id="ps-widget" class="hg-settings-section" data-section="Widget">
+      <section
+        v-show="activeSection === 'ps-widget'"
+        id="ps-widget"
+        class="hg-settings-section"
+        data-section="Widget"
+      >
         <AppWidgetSetup :project="project" />
       </section>
-      <section id="ps-webhook" class="hg-settings-section" data-section="Webhook">
+      <section
+        v-show="activeSection === 'ps-webhook'"
+        id="ps-webhook"
+        class="hg-settings-section"
+        data-section="Webhook"
+      >
         <HgPanel
           v-if="webhook"
           title="GitHub webhook"
@@ -495,17 +526,37 @@ function goTo(id: string) {
         </HgPanel>
         <PreviewsSwitch :project="project" />
       </section>
-      <section id="ps-advanced" class="hg-settings-section" data-section="Advanced">
+      <section
+        v-show="activeSection === 'ps-advanced'"
+        id="ps-advanced"
+        class="hg-settings-section"
+        data-section="Advanced"
+      >
         <AdvancedSettings :project="project" />
       </section>
-      <section id="ps-team" class="hg-settings-section" data-section="Team">
+      <section
+        v-show="activeSection === 'ps-team'"
+        id="ps-team"
+        class="hg-settings-section"
+        data-section="Team"
+      >
         <AppTeam :project="project" />
       </section>
       <template v-if="isOwner">
-        <section id="ps-move" class="hg-settings-section" data-section="Move">
+        <section
+          v-show="activeSection === 'ps-move'"
+          id="ps-move"
+          class="hg-settings-section"
+          data-section="Move"
+        >
           <AppMove :project="project" />
         </section>
-        <section id="ps-delete" class="hg-settings-section" data-section="Delete">
+        <section
+          v-show="activeSection === 'ps-delete'"
+          id="ps-delete"
+          class="hg-settings-section"
+          data-section="Delete"
+        >
           <HgPanel title="Delete app" class="hg-danger">
             <p class="hg-muted hg-danger-body">{{ confirmCopy.deleteProject.body }}</p>
             <div class="hg-danger-action">
@@ -606,12 +657,11 @@ function goTo(id: string) {
 .hg-settings-section {
   display: grid;
   gap: var(--hg-space-5);
-  scroll-margin-top: var(--hg-space-6);
 }
 .hg-settings-section:empty {
   display: none;
 }
-/* The index: a short column of sections on the chart, the one in view on the course line. */
+/* The index: a short column of sections, the one shown marked on the line. */
 .hg-settings-index {
   position: sticky;
   top: var(--hg-space-5);
@@ -637,7 +687,7 @@ function goTo(id: string) {
 .hg-settings-index a:hover {
   color: var(--hg-ink);
 }
-.hg-settings-index a[aria-current='location'] {
+.hg-settings-index a[aria-current='page'] {
   color: var(--hg-ink);
   border-left-color: var(--hg-accent);
 }
@@ -666,7 +716,7 @@ function goTo(id: string) {
     border-radius: var(--hg-radius-md);
     white-space: nowrap;
   }
-  .hg-settings-index a[aria-current='location'] {
+  .hg-settings-index a[aria-current='page'] {
     border-color: var(--hg-accent);
   }
 }
