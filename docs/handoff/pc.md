@@ -10,6 +10,13 @@ Computers is built and deployed (D90): follow `docs/manual/computers.md` to add 
 its default NAT networking, and Tailscale runs inside Ubuntu as its own device. The notes below
 that differ from the manual are from before it was built.
 
+## Update (Dec 17)
+
+This PC is added: it joined the cluster as `bens-pc-55284e`, and `plan.md` has what was checked
+under "Checked on the real PC". Docker Desktop's WSL integration is on for `pnpm dev`; the setup
+works around its `/Docker/host` mount. Next: the watcher and keeper on Windows, then "First tasks"
+2 to 6.
+
 ## What this machine is for
 
 Two jobs:

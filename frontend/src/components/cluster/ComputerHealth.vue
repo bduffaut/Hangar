@@ -10,11 +10,17 @@ import { BaseButton, BaseMessage } from '../../ui/index.ts'
 const props = defineProps<{ computer: ComputerView }>()
 const health = computed(() => props.computer.health)
 
-const NAMES: Record<string, string> = {
-  tailscaled: 'Tailscale',
-  'k3s-agent': 'Jobs',
-  'hangar-charter': 'Hangar agent',
-  'hangar-terminal': 'Terminal',
+const PARTS: Record<string, { name: string; does: string }> = {
+  tailscaled: { name: 'Tailscale', does: 'the private link between this PC and Hangar' },
+  'k3s-agent': { name: 'Jobs', does: 'runs the jobs Hangar sends (k3s)' },
+  'hangar-charter': {
+    name: 'Hangar agent',
+    does: 'tells Hangar whether someone is using the PC, and stops jobs when they are',
+  },
+  'hangar-terminal': {
+    name: 'Terminal',
+    does: 'the terminal below, and the programs kept running',
+  },
 }
 const KEEPER = `& ([scriptblock]::Create((irm ${location.origin}/api/m/cluster/files/keeper.ps1)))`
 
@@ -37,6 +43,14 @@ const copyKeeper = () =>
           >Linux started {{ relativeTime(health.linuxStartedAt) }}.</template
         >
       </p>
+      <p v-if="health.services.every((s) => s.running)" class="hg-muted">
+        Every part Hangar needs on this computer is running, and each starts again by itself if it
+        stops.
+      </p>
+      <BaseMessage v-else tone="warn">
+        A part marked in red is not running. It usually starts again within seconds; if it stays
+        red, open a terminal on the PC and run <code>sudo systemctl status</code> with its name.
+      </BaseMessage>
       <ul class="hg-health-parts" aria-label="Parts Hangar needs on this computer">
         <li
           v-for="s in health.services"
@@ -45,9 +59,13 @@ const copyKeeper = () =>
           :title="s.restarts ? `Started again ${s.restarts} times since Linux started` : undefined"
         >
           <span class="hg-health-dot" aria-hidden="true" />
-          {{ NAMES[s.name] ?? s.name }}
+          <strong>{{ PARTS[s.name]?.name ?? s.name }}</strong>
           <span class="hg-visually-hidden">{{ s.running ? 'running' : 'not running' }}</span>
-          <small v-if="s.restarts">↻{{ s.restarts }}</small>
+          <span v-if="PARTS[s.name]" class="hg-muted">{{ PARTS[s.name]!.does }}</span>
+          <small v-if="s.restarts" class="hg-muted"
+            >· started again by itself {{ s.restarts }}
+            {{ s.restarts === 1 ? 'time' : 'times' }}</small
+          >
         </li>
       </ul>
       <BaseMessage v-if="health.startsWithWindows === false" tone="warn" class="hg-health-keeper">
@@ -72,18 +90,15 @@ const copyKeeper = () =>
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hg-space-2);
+  display: grid;
+  gap: var(--hg-space-1);
+  font-size: var(--hg-size-sm);
 }
 .hg-health-parts li {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--hg-space-1);
-  padding: 2px var(--hg-space-2);
-  border: 1px solid var(--hg-line);
-  border-radius: 999px;
-  font-size: var(--hg-size-xs);
+  gap: 0 var(--hg-space-2);
 }
 .hg-health-dot {
   width: 0.5rem;
@@ -93,8 +108,8 @@ const copyKeeper = () =>
 .is-up .hg-health-dot {
   background: var(--hg-status-ready);
 }
-.is-down {
-  border-color: var(--hg-status-failed);
+.is-down strong {
+  color: var(--hg-status-failed);
 }
 .is-down .hg-health-dot {
   background: var(--hg-status-failed);

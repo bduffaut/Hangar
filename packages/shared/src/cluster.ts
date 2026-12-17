@@ -114,6 +114,11 @@ export const computerView = z.object({
   awayUntil: z.string().nullable(),
   paused: z.boolean(),
   idleMinutes: z.number(),
+  /**
+   * Someone is signed in to Windows but its watcher is not reporting, so Hangar cannot tell
+   * whether they are using it and gives it no jobs. Run install-watcher.ps1 on it.
+   */
+  watcherMissing: z.boolean(),
   health: computerHealth.nullable(),
   terminal: z.object({
     /** Allowed in Hangar for this computer. */

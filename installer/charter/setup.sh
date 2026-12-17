@@ -45,6 +45,16 @@ if [ -x /usr/lib/wsl/lib/nvidia-smi ] || command -v nvidia-smi >/dev/null 2>&1; 
   fi
 fi
 
+# Docker Desktop's WSL integration mounts /Docker/host with a space in its options
+# ("C:\Program Files\…"), and k3s refuses to start while such a line is in /proc/mounts ("wrong
+# number of fields"). Docker's own command does not use that mount, so it goes before each start,
+# including the starts after a restart, when Docker Desktop has mounted it again.
+install -d /etc/systemd/system/k3s-agent.service.d
+cat >/etc/systemd/system/k3s-agent.service.d/hangar-docker-desktop.conf <<'UNIT'
+[Service]
+ExecStartPre=-/bin/sh -c 'if mountpoint -q /Docker/host; then umount -l /Docker/host; fi'
+UNIT
+
 echo "Joining the cluster…"
 curl -fsSL https://get.k3s.io |
   INSTALL_K3S_VERSION="$(field version)" K3S_URL="$(field server)" K3S_TOKEN="$(field token)" \

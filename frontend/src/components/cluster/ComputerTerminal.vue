@@ -104,12 +104,18 @@ async function removeKept(name: string) {
       />
       <label :for="`terminal-${computer.id}`">Allow a terminal from Hangar</label>
     </div>
+    <p class="hg-muted">
+      A command line on this PC, in your browser, from your Mac or phone over Tailscale. It runs as
+      your Ubuntu account. Each session keeps running when you close the page, so you can pick it up
+      later from anywhere. Turning this off closes every session and stops the programs below.
+    </p>
     <template v-if="t.enabled">
       <p v-if="!t.connected" class="hg-muted">
         Its terminal agent is not connected. Check that the computer is on, or run its setup command
         again to add the agent.
       </p>
       <template v-else>
+        <p v-if="!t.sessions.length" class="hg-muted">No sessions open. Start one below.</p>
         <ul class="hg-cterm-list" aria-label="Sessions">
           <li v-for="s in t.sessions" :key="s.name">
             <code>{{ s.name }}</code>
@@ -134,7 +140,7 @@ async function removeKept(name: string) {
             label="Session"
             :for="`session-${computer.id}`"
             :error="freshError ?? undefined"
-            help="Opens it, or starts it if it is new."
+            help="A name for the session, like main. The same name opens it again later."
           >
             <BaseInput :id="`session-${computer.id}`" v-model="fresh" autocapitalize="none" />
           </BaseField>
@@ -147,10 +153,11 @@ async function removeKept(name: string) {
         </form>
       </template>
 
-      <h4>Kept running</h4>
+      <h4>Programs kept running</h4>
       <p class="hg-muted">
-        Hangar starts these in their own session when the computer starts, and again whenever they
-        stop.
+        Long-running programs, such as Claude Code's remote control, that Hangar starts when the PC
+        starts and starts again whenever they stop. Each runs in its own session, so you can open it
+        above to see what it is doing.
       </p>
       <ul v-if="t.kept.length" class="hg-cterm-list">
         <li v-for="k in t.kept" :key="k.name">

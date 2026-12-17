@@ -14,6 +14,10 @@ export interface ComputerRow {
   idleMinutes: number
 }
 
+/** Signed in to Windows, but its watcher says nothing about the mouse and keyboard. */
+export const watcherMissing = (computer: ComputerRow): boolean =>
+  !!computer.report?.signedIn && computer.report.idleSeconds === null
+
 /** Someone signed in or unlocked after away mode was switched on: they are home. */
 export function cameHome(computer: ComputerRow): boolean {
   const at = computer.report?.signedInAt

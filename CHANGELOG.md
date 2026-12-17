@@ -6,6 +6,16 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Computers: clearer page, and Docker Desktop on the PC (2026-12-17)
+
+- The Computers page says how it works, what each state means and what happens next, what each
+  button does, and what each part under **Is everything running?** is for.
+- A PC whose Windows watcher is not running says so, with the line to run, instead of only "In
+  use".
+- The job form explains each field.
+- Setup on a PC with Docker Desktop's WSL integration on no longer leaves the jobs agent unable to
+  start, including after a restart.
+
 ### Security and reliability audit (2026-12-16)
 
 - **Apps with a private https address no longer receive your Hangar sign-in.** Browsers share cookies

@@ -16,15 +16,46 @@ itself. Only admins can use this.
 1. On Windows, install WSL2 with Ubuntu (`wsl --install -d Ubuntu-24.04` in PowerShell) and, for a
    graphics card, the NVIDIA driver in Windows.
 2. Open **Computers**, type a name under **Add a computer**, and press **Add**.
-3. Run the command it shows inside Ubuntu. Open the Tailscale link if it asks.
-4. On Windows, paste the two lines the setup prints into PowerShell opened as administrator. They
-   fetch their scripts straight from your Hangar. The first
-   starts a small watcher that says whether the mouse and keyboard are in use; until it runs the
-   computer gets no jobs. The second starts Linux with Windows, so the computer comes back by itself
-   after a restart.
+3. Run the command it shows inside **Ubuntu**, not in PowerShell: it is a Linux command. It asks
+   for your Ubuntu password. Open the Tailscale link if it shows one.
+4. On Windows, paste the two lines the setup prints into PowerShell opened as administrator (Start,
+   type PowerShell, right-click it, **Run as administrator**). They fetch their scripts straight
+   from your Hangar. The first starts a small watcher that says whether the mouse and keyboard are
+   in use; until it runs the computer gets no jobs. The second starts Linux with Windows, so the
+   computer comes back by itself after a restart.
 
 Run the setup command from your own account with `sudo`, not as root. The terminal runs as that
-account.
+account. The setup can be run again at any time with the same command: it skips what is already
+done.
+
+Docker Desktop's WSL integration works alongside it. The setup removes Docker Desktop's
+`/Docker/host` folder link before the jobs agent starts, because the agent refuses to start while
+it is there; Docker's own commands do not use it.
+
+## What a computer's state means
+
+Each computer shows one word for what it is doing, and a sentence that says why.
+
+- **Ready for work:** nobody is using it, so it takes the next waiting job.
+- **Working:** it is running a job.
+- **In use:** someone is at it, so jobs wait. It takes work again after the idle time (10 minutes
+  by default) without the mouse or keyboard, unless a game or full-screen app is open. If it says
+  the Windows watcher is not running, run the PowerShell line it shows, as administrator.
+- **Away mode:** it takes jobs whatever the mouse does, until the date shown.
+- **Paused:** you paused it.
+- **Setting up:** it talks to Hangar but cannot run jobs yet. Check **Jobs** under **Is everything
+  running?**.
+- **Offline:** it stopped answering: it is off, asleep or lost its network. Its job went back to
+  the queue.
+- **Not heard from yet:** the setup command has not run on it.
+
+## What the controls do
+
+- **Away for 7 days** (change the number of days beside it): for leaving the PC. It takes jobs even
+  if the mouse moves, and Windows is kept from sleeping. Signing in or unlocking the PC ends it, and
+  so does **I'm back**.
+- **Pause** stops it taking jobs; a job it is running goes back to the queue. **Resume** undoes it.
+- **Remove** takes it out of Hangar.
 
 ## How to queue a job
 
@@ -56,11 +87,13 @@ the jobs agent, Hangar's agent and the terminal. A few things only you can set, 
 3. Windows Update may restart the PC during the week. That is fine: Linux comes back without anyone
    signing in. To keep restarts to the night, set **Active hours** under **Settings**, **Windows
    Update**, **Advanced options**.
-4. Press **Away for 7 days** on the computer, and check its **Health** shows every part running.
+4. Press **Away for 7 days** on the computer, and check **Is everything running?** shows every
+   part running.
 
-Under **Health**, each computer shows when Windows and Linux last started, and a dot for each part:
-Tailscale, Jobs, Hangar agent and Terminal. A small ↻ number counts how often a part started again
-by itself since Linux started. If Linux does not start with Windows yet, Hangar says so and shows
+Under **Is everything running?**, each computer shows when Windows and Linux last started, and each part with what it is for:
+**Tailscale** (the private link to Hangar), **Jobs** (k3s, which runs the jobs), **Hangar agent**
+(which says whether someone is using the PC) and **Terminal**. A part in red is not running. It also
+counts how often a part started again by itself since Linux started. If Linux does not start with Windows yet, Hangar says so and shows
 the command to run.
 
 ## Terminal
@@ -73,7 +106,7 @@ again to pick up where you were.
 Know what this opens: the terminal runs as your Ubuntu account, and on Windows that account can
 read and change your Windows files (under `/mnt/c`) and start Windows programs. It is a shell on
 the whole PC, and anyone who controls your Hangar server has it too. It is on by default; switching
-it off also stops the programs under **Kept running**.
+it off also stops the programs under **Programs kept running**.
 
 1. On the computer, check **Allow a terminal from Hangar** is on (it is by default).
 2. Under **Terminal**, press **Open** beside a session, or type a session name and press **Open
@@ -93,7 +126,7 @@ Mac and phone, and run on the PC's hardware.
    `/login` and sign in.
 2. Run `claude remote-control` once in the folder you want and answer its two questions, then press
    Ctrl+C.
-3. Under **Kept running**, press **Keep Claude Code running**, set the **Folder**, and press **Keep
+3. Under **Programs kept running**, press **Keep Claude Code running**, set the **Folder**, and press **Keep
    it running**.
 
 Hangar starts it in its own session, named `claude`, when the computer starts, and again within
