@@ -142,11 +142,16 @@ async function test() {
 .hg-check {
   display: inline-flex;
   align-items: center;
+  min-height: 1.75rem;
+  cursor: pointer;
   gap: var(--hg-space-2);
   font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
   accent-color: var(--hg-accent);
 }
 .hg-channel-test {
