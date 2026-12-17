@@ -147,6 +147,7 @@ async function explain(f: RadarFinding) {
 
 <template>
   <PageHeader
+    help="security"
     title="Security"
     :subtitle="
       session.isAdmin
@@ -173,9 +174,7 @@ async function explain(f: RadarFinding) {
       <HgPanel surface="solid">
         <p v-if="!open.length" class="hg-radar-clear">
           Nothing needs you.
-          <span v-if="lastLook" class="hg-muted"
-            >Last checked {{ relativeTime(lastLook) }}.</span
-          >
+          <span v-if="lastLook" class="hg-muted">Last checked {{ relativeTime(lastLook) }}.</span>
         </p>
         <p v-else class="hg-radar-clear">
           <strong>{{ open.length }} {{ open.length === 1 ? 'thing' : 'things' }} to look at</strong>

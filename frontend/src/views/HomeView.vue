@@ -7,7 +7,9 @@ import FlightDeck from '../components/FlightDeck.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useMachine } from '../composables/useMachine.ts'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
+import { useHelp } from '../composables/useHelp.ts'
 import { useTour } from '../composables/useTour.ts'
+import { isDemo } from '../demo/mode.ts'
 import { useDashboardLayout } from '../dashboard/index.ts'
 import { formatUptime } from '../lib/format.ts'
 import { useLiveStore } from '../stores/live.ts'
@@ -41,7 +43,9 @@ const uptime = computed(() => {
 
 onMounted(async () => {
   await Promise.all([layout.load(), projects.ensureLoaded().catch(() => {})])
-  tour.startIfNew()
+  // The sample hangar has its guided tour; a real server opens the tutorials once instead.
+  if (isDemo()) tour.startIfNew()
+  else useHelp().showTutorialsIfNew()
 })
 
 async function finish() {
@@ -61,7 +65,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageHeader :title="name">
+  <PageHeader help="overview" :title="name">
     <template #meta>
       <span class="hg-home-status" :class="{ 'is-offline': !live.connected }" role="status">
         <span class="hg-live-dot" :class="{ 'is-off': !live.connected }" aria-hidden="true" />

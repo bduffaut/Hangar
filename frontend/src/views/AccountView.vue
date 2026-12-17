@@ -161,6 +161,7 @@ const densityOptions: { label: string; value: Density }[] = [
 
 <template>
   <PageHeader
+    help="account"
     :title="accountCopy.title"
     :subtitle="session.username ? `Signed in as ${session.username}.` : undefined"
   >

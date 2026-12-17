@@ -131,6 +131,7 @@ const chooseRepos = () =>
 
 <template>
   <PageHeader
+    help="deploy-from-github"
     :title="publishCopy.title"
     :subtitle="publishCopy.subtitle(serverName)"
     :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"

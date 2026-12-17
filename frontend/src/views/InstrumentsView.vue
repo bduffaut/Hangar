@@ -139,6 +139,7 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
 
 <template>
   <PageHeader
+    help="metrics"
     title="Metrics"
     :subtitle="
       session.isAdmin

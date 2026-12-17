@@ -3,6 +3,7 @@ import type { VisitorsSettingsView, VisitorsState } from '@hangar/shared'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
+import EmptyState from './EmptyState.vue'
 import HgPanel from './HgPanel.vue'
 import { BaseButton, BaseMessage, BaseSkeleton, BaseSwitch } from '../ui/index.ts'
 
@@ -117,7 +118,19 @@ const STATE: Record<VisitorsState, { label: string; live: 'on' | 'off' | 'warn' 
           </tr>
         </tbody>
       </table>
-      <p v-else class="hg-muted">No app has a public address yet.</p>
+      <EmptyState
+        v-else
+        title="No app has a public address yet"
+        body="Visitors are counted only for apps people reach from the internet."
+      >
+        <RouterLink
+          v-slot="{ navigate }"
+          :to="{ name: 'settings', params: { section: 'public' } }"
+          custom
+        >
+          <BaseButton label="Set up public access" @click="navigate" />
+        </RouterLink>
+      </EmptyState>
 
       <div>
         <BaseButton

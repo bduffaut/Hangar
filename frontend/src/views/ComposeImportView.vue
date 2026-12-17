@@ -127,6 +127,7 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
 
 <template>
   <PageHeader
+    help="add-an-app"
     title="Import a compose file"
     subtitle="Paste a docker-compose.yml or pick one from GitHub. Hangar shows what it would create before it creates anything."
     :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"

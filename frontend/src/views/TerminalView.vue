@@ -210,12 +210,12 @@ const statusWords = computed(
 
 <template>
   <PageHeader
+    help="computers"
     :title="computer ? `${computer.name} terminal` : 'Terminal'"
     :subtitle="`Session ${name}. It keeps running on the computer when you close this page.`"
     :crumbs="[{ label: navCopy.computers, to: { name: 'cluster' } }]"
   >
-    <template #actions>
-    </template>
+    <template #actions> </template>
   </PageHeader>
 
   <BaseMessage v-if="!session.isAdmin" tone="info">Only an admin can open a terminal.</BaseMessage>

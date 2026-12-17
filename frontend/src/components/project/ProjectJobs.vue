@@ -23,6 +23,7 @@ import {
   useConfirmAction,
   useNotify,
 } from '../../ui/index.ts'
+import EmptyState from '../EmptyState.vue'
 import HgPanel from '../HgPanel.vue'
 import RunOutput from './RunOutput.vue'
 import RunStatus from './RunStatus.vue'
@@ -230,11 +231,13 @@ const inlineRun = computed(() => (shown.value?.inline ? shown.value : null))
     </HgPanel>
 
     <HgPanel :title="jobsCopy.title" :description="jobsCopy.meaning">
-      <template #actions>
+      <template v-if="jobs?.length" #actions>
         <BaseButton size="sm" icon="plus" :label="jobsCopy.add" @click="openForm()" />
       </template>
       <BaseSkeleton v-if="!jobs" height="5rem" />
-      <p v-else-if="!jobs.length" class="hg-muted hg-jobs-empty">{{ jobsCopy.none }}</p>
+      <EmptyState v-else-if="!jobs.length" :title="jobsCopy.noneTitle" :body="jobsCopy.none">
+        <BaseButton icon="plus" :label="jobsCopy.add" @click="openForm()" />
+      </EmptyState>
       <ul v-else class="hg-job-list" role="list">
         <li v-for="job in jobs" :key="job.id" class="hg-job" :class="{ 'is-paused': !job.enabled }">
           <div class="hg-job-main">

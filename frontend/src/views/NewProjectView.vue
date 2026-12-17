@@ -233,6 +233,7 @@ async function create() {
 
 <template>
   <PageHeader
+    help="set-up-by-hand"
     :title="navCopy.newProject"
     subtitle="Connect a repository. Hangar builds the latest commit and gives it its own address."
     :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"
@@ -435,9 +436,7 @@ async function create() {
         <BaseSwitch id="new-deploy" v-model="deployNow" />
         <label for="new-deploy">
           Deploy right away
-          <span class="hg-muted"
-            >Off: create the app now and deploy it later from its page.</span
-          >
+          <span class="hg-muted">Off: create the app now and deploy it later from its page.</span>
         </label>
       </div>
       <div class="hg-new-actions">

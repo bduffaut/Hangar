@@ -1,4 +1,4 @@
-// The everyday flow, on desktop and on a phone: the tour, adding an app, watching it deploy,
+// The everyday flow, on desktop and on a phone: the tutorials and help, adding an app, watching it deploy,
 // environment variables, redeploying, rolling back, live output, and deleting.
 import { expect, test } from '@playwright/test'
 import { FIXTURES_REPO, shot, waitForFinish } from './helpers.ts'
@@ -9,21 +9,22 @@ test('create, deploy, configure, roll back, and delete an app', async ({ page },
   const appUrl = `http://${name}.127-0-0-1.sslip.io/`
   const appBody = async () => (await page.context().request.get(appUrl)).text()
 
-  // First visit to the dashboard: the tour walks through the main screen.
+  // First visit to the dashboard: the help panel opens on the tutorials, once.
   await page.goto('/')
-  await expect(page.getByRole('dialog', { name: 'Server at a glance' })).toBeVisible()
-  for (const step of [
-    'Server at a glance',
-    'Deploys in progress',
-    'Your apps',
-    'Add an app',
-    'Make it yours',
-    'Guide',
-  ]) {
-    await expect(page.getByRole('dialog', { name: step })).toBeVisible()
-    await page.getByRole('button', { name: step === 'Guide' ? 'Done' : 'Next' }).click()
-  }
-  await expect(page.locator('.hg-tour')).toHaveCount(0)
+  const help = page.getByRole('complementary', { name: 'Help' })
+  await expect(help.getByRole('heading', { name: 'Tutorials' })).toBeVisible()
+  await help.getByRole('button', { name: /^Deploy your first app/ }).click()
+  await expect(help.getByRole('heading', { name: 'Deploy your first app' })).toBeVisible()
+  await help.getByRole('checkbox', { name: 'Connect GitHub in your account.' }).check()
+  await expect(help.getByRole('status')).toHaveText('1 of 5 done')
+  await help.getByRole('button', { name: 'Close help' }).click()
+  await expect(help).toHaveCount(0)
+  await page.reload()
+  await expect(help).toHaveCount(0)
+  // Info beside a page's title opens that page's help.
+  await page.getByRole('button', { name: /^Help for / }).click()
+  await expect(help.getByRole('link', { name: 'Read more in the Guide' })).toBeVisible()
+  await help.getByRole('button', { name: 'Close help' }).click()
   await expect(page.getByText('test-flight').first()).toBeVisible()
   await shot(page, `${device}-home`)
 

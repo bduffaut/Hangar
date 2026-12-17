@@ -222,6 +222,7 @@ const context = computed(() => {
 <template>
   <template v-if="project">
     <PageHeader
+      help="app"
       :title="project.name"
       :subtitle="context"
       :crumbs="[{ label: appsListCopy.title, to: { name: 'projects' } }]"
