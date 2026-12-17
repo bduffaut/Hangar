@@ -101,7 +101,6 @@ async function remove() {
         </template>
         <BaseButton
           v-else-if="access"
-          variant="primary"
           icon="github"
           :label="githubAppCopy.setUp"
           :loading="busy === 'app'"

@@ -89,7 +89,7 @@ function mark(text: string): { text: string; hit: boolean }[] {
         :placeholder="guideCopy.searchPlaceholder"
         autocomplete="off"
         spellcheck="false"
-        aria-controls="hg-guide-results"
+        :aria-controls="searching ? 'hg-guide-results' : undefined"
       />
       <kbd aria-hidden="true">/</kbd>
     </label>

@@ -1395,7 +1395,8 @@ export const legalCopy = {
 /** Alerts (D66): the bell, the list, and where they are sent. */
 export const alertsCopy = {
   title: 'Alerts',
-  open: (unread: number) => (unread ? `Alerts, ${unread} new` : 'Alerts'),
+  /** Starts with what the button shows (the count, then Alerts), so voice control can say it. */
+  open: (unread: number) => (unread ? `${unread > 9 ? '9+' : unread} Alerts, new` : 'Alerts'),
   none: 'Nothing to report. Failed deploys, failed jobs, apps that go down, and a filling disk show up here.',
   markRead: 'Mark all read',
   openApp: 'Open app',
@@ -1535,7 +1536,7 @@ export const starterCopy = {
 /** The help panel beside each page (D94): the page's own short help, and the tutorials. */
 export const helpCopy = {
   info: 'Info',
-  infoLabel: (page: string) => `Help for ${page}`,
+  infoLabel: (page: string) => `Info about ${page}`,
   open: 'Help',
   close: 'Close help',
   readMore: 'Read more in the Guide',
