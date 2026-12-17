@@ -54,7 +54,6 @@ onMounted(() => {
   void modules.load()
 })
 onBeforeUnmount(() => alertsState.stop())
-const alertsLabel = computed(() => alertsCopy.open(alertsState.unread.value))
 
 // The command palette (Ctrl K or ⌘K): every page, app, setting and Guide chapter by name.
 const paletteOpen = ref(false)
@@ -302,14 +301,13 @@ async function signOut() {
         <button
           type="button"
           class="hg-rail-item"
-          :aria-label="`${paletteCopy.open} ${paletteShortcut}`"
           :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'"
           aria-haspopup="dialog"
           @click="paletteOpen = true"
         >
           <BaseIcon name="search" :size="19" />
-          <span class="hg-rail-label" aria-hidden="true">{{ paletteCopy.open }}</span>
-          <kbd class="hg-rail-kbd" aria-hidden="true">{{ paletteShortcut }}</kbd>
+          <span class="hg-rail-label">{{ paletteCopy.open }}</span>
+          <kbd class="hg-rail-kbd">{{ paletteShortcut }}</kbd>
         </button>
         <span
           v-hint.right="liveLabel"
@@ -325,17 +323,19 @@ async function signOut() {
         <button
           type="button"
           class="hg-rail-item"
-          :aria-label="alertsLabel"
           :aria-haspopup="'dialog'"
           @click="alertsOpen = true"
         >
           <span class="hg-rail-bell">
             <BaseIcon name="bell" :size="19" />
-            <span v-if="alertsState.unread.value" class="hg-rail-count" aria-hidden="true">{{
+            <span v-if="alertsState.unread.value" class="hg-rail-count">{{
               alertsState.unread.value > 9 ? '9+' : alertsState.unread.value
             }}</span>
           </span>
-          <span class="hg-rail-label" aria-hidden="true">{{ alertsCopy.title }}</span>
+          <span class="hg-rail-label">{{ alertsCopy.title }}</span>
+          <span v-if="alertsState.unread.value" class="hg-visually-hidden">{{
+            alertsCopy.unreadSuffix
+          }}</span>
         </button>
         <RouterLink
           :to="{ name: 'account' }"
