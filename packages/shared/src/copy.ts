@@ -273,6 +273,8 @@ export const crumbCopy = {
 /** The command palette (Ctrl K or ⌘K): every place and action by name. */
 export const paletteCopy = {
   open: 'Search Hangar',
+  /** The menu's button: short enough to sit beside its shortcut without being cut. */
+  rail: 'Search',
   shortcut: (mac: boolean) => (mac ? '⌘K' : 'Ctrl K'),
   placeholder: 'Go to a page, an app, a setting or a guide…',
   nothing: (query: string) => `Nothing matches “${query}”.`,
