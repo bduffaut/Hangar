@@ -547,7 +547,7 @@ const shortImage = (image: string) => image.replace(/@sha256:[a-f0-9]+$/, '')
   grid-column: 2;
   margin-top: var(--hg-space-1);
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-sm);
+  font-size: var(--hg-size-base);
 }
 .hg-pfd-facts {
   grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr);

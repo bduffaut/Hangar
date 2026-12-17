@@ -325,7 +325,7 @@ async function signOut() {
           @click="paletteOpen = true"
         >
           <BaseIcon name="search" :size="19" />
-          <span class="hg-rail-label">{{ paletteCopy.open }}</span>
+          <span class="hg-rail-label">{{ paletteCopy.rail }}</span>
           <kbd class="hg-rail-kbd">{{ paletteShortcut }}</kbd>
         </button>
         <span
@@ -578,7 +578,9 @@ async function signOut() {
   color: var(--hg-ink);
 }
 .hg-rail-kbd {
+  flex: none;
   margin-left: auto;
+  white-space: nowrap;
   padding: 0 0.4em;
   border: 1px solid var(--hg-line);
   border-radius: 4px;

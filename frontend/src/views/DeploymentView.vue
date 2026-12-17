@@ -520,7 +520,7 @@ button.hg-step-body:hover {
   color: var(--hg-status-failed);
 }
 .hg-plan-hint {
-  font-size: var(--hg-size-xs);
+  font-size: var(--hg-size-base);
   color: var(--hg-ink-muted);
 }
 .hg-facts {
