@@ -762,6 +762,14 @@ export const contract = {
     body: s.envReplace,
     response: s.envList,
   }),
+  /** A known log line's fix (D96): only from LOG_ADVICE, by its id. Sets its variables and deploys. */
+  applyLogFix: endpoint({
+    method: 'POST',
+    path: '/api/projects/:id/log-fixes/:advice',
+    access: 'session',
+    params: s.logFixParams,
+    response: s.deploymentView,
+  }),
 
   flightStats: endpoint({
     method: 'GET',

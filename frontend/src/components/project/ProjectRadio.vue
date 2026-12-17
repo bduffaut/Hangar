@@ -5,6 +5,7 @@ import { api } from '../../api/client.ts'
 import { openStream, type Stream, streamUrl } from '../../api/streams.ts'
 import { BaseButton } from '../../ui/index.ts'
 import LogViewer from '../LogViewer.vue'
+import LogAdvicePanel from './LogAdvicePanel.vue'
 
 // Radio: what the running app prints, live. Every connection starts with the app's last 500
 // lines, so a reconnect replaces what is shown instead of adding to it. An app made of several
@@ -158,6 +159,7 @@ onBeforeUnmount(() => {
           @click="connect"
         />
       </div>
+      <LogAdvicePanel :project="project" :lines="lines" />
       <LogViewer
         :lines="lines"
         :filename="`${project.name}${part ? `-${part}` : ''}-runtime.log`"

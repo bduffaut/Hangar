@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { flightRecorderCopy, type LogLineView } from '@hangar/shared'
+import { flightRecorderCopy, LOG_TAG_PROBLEM, type LogLineView } from '@hangar/shared'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useClipboard } from '../composables/useClipboard.ts'
 import { parseAnsi } from '../lib/ansi.ts'
@@ -35,7 +35,12 @@ const segmentsOf = (line: LogLineView) => {
 const plain = (text: string) => text.replace(/\u001b\[[0-9;]*m/g, '')
 const PROBLEM =
   /\b(error|errors|err!|fatal|panic|exception|failed|failure|warn|warning|traceback)\b/i
-const isProblem = (line: LogLineView) => line.stream === 'stderr' || PROBLEM.test(plain(line.line))
+// A tagged line like "[security] ..." counts too, even on the normal output (D96).
+const isProblem = (line: LogLineView) => {
+  if (line.stream === 'stderr') return true
+  const text = plain(line.line)
+  return PROBLEM.test(text) || LOG_TAG_PROBLEM.test(text)
+}
 
 const needle = computed(() => query.value.trim().toLowerCase())
 const filtering = computed(() => needle.value !== '' || problemsOnly.value)

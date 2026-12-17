@@ -34,6 +34,11 @@ Live output from the running app: what it prints, as it prints it. An app made o
 (from a compose file or a catalog app with a database) has a switch for each part. If the
 connection drops, press **Reconnect**.
 
+Lines that report a problem, like `[security]` or `[error]`, are marked so you can find them. When
+Hangar knows a line, a note above the log says what it means. If there's a safe fix, press the
+button in the note: Hangar shows what it will change, asks you first, then sets it and starts a
+deploy. **Do it yourself** under the note shows the same change, to make by hand.
+
 ## Environment
 
 Settings your app reads, like API keys.

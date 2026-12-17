@@ -4,6 +4,7 @@ import {
   demoDeployment,
   demoLog,
   demoRuntimeLine,
+  demoRuntimeStart,
   demoSample,
   isRunning,
   liveLogLines,
@@ -49,6 +50,7 @@ export function demoStream(url: string, handlers: Handlers, options: StreamOptio
       }
       const part = new URL(url, window.location.origin).searchParams.get('part') ?? undefined
       const line = () => demoRuntimeLine(projectId, Math.random, part)
+      if (!part) for (const start of demoRuntimeStart(projectId)) send('log', { line: start })
       for (let i = 0; i < 8; i++) send('log', { line: line() })
       every(1800, () => send('log', { line: line() }))
     } else if (path.endsWith('/logs/stream')) {
