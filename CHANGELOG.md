@@ -6,6 +6,16 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Help beside each page (2026-12-17)
+
+- **Info** beside a page's title opens a help panel with a few lines on what the page is for and a
+  link to the right chapter of the Guide. **Help** in the menu opens and closes it.
+- **Tutorials** in the same panel walk through common tasks, like deploying your first app or
+  turning on backups, with a tick per step. They open once on your first visit, in place of the
+  tour.
+- An app with nothing scheduled, and a server with no public apps, now say what to do next, with a
+  button for it.
+
 ### Plain words and a tidier menu (2026-12-17)
 
 - **One set of words everywhere.** The flight names are gone from the dashboard and the Guide:
@@ -20,6 +30,7 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   and a **Menu** button opens the rest.
 - Pages inside another show where you are, like **Your apps / blog / Deploy #3**, and each part links
   back.
+
 ### Easier to read (2026-12-17)
 
 - **Bigger, clearer type.** Text is IBM Plex Sans at 16 px; nothing on a page is smaller than

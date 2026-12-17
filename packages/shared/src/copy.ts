@@ -661,7 +661,8 @@ export const jobsCopy = {
   title: 'Scheduled commands',
   meaning:
     'Commands this app runs on a schedule, each in a fresh copy of the live app that goes away when it finishes. A stopped app skips them.',
-  none: 'Nothing scheduled yet. Add a nightly cleanup, a report, or anything else that runs on a timer.',
+  noneTitle: 'Nothing scheduled yet',
+  none: 'Add a nightly cleanup, a report, or anything else that runs on a timer.',
   add: 'Add a scheduled command',
   edit: 'Edit',
   save: 'Save',
@@ -856,38 +857,6 @@ export const guideCopy = {
   resultCount: (n: number) =>
     n === 0 ? 'Nothing found' : `${n}${n === 20 ? '+' : ''} ${n === 1 ? 'place' : 'places'} found`,
   noResults: 'Try fewer words, or another word for the same thing.',
-  tour: [
-    {
-      target: 'deck',
-      title: 'Server at a glance',
-      body: 'Live readings from this computer, and how its deploys went over the last two weeks.',
-    },
-    {
-      target: 'departures',
-      title: 'Deploys in progress',
-      body: 'Deploys under way move along this route, from waiting to building to live.',
-    },
-    {
-      target: 'projects',
-      title: 'Your apps',
-      body: 'One row per app: its address, the commit it runs, and its status. The lights are its latest deploys, newest on the right.',
-    },
-    {
-      target: 'new-project',
-      title: 'Add an app',
-      body: 'Install a ready-made app like Jellyfin, or deploy one of your GitHub repositories. Hangar runs it on this server and gives it an address.',
-    },
-    {
-      target: 'customize',
-      title: 'Make it yours',
-      body: 'Move, resize, and remove the boxes below the deck, or add others like temperature and battery. Your layout is saved to your account.',
-    },
-    {
-      target: 'guide',
-      title: 'Guide',
-      body: 'How to do everything in Hangar, step by step, with a search across all of it.',
-    },
-  ],
   tourNext: 'Next',
   tourDone: 'Done',
   tourSkip: 'Skip tour',
@@ -1562,3 +1531,112 @@ export const starterCopy = {
   cancel: 'Cancel',
   made: (name: string) => `${name} is on GitHub and building now.`,
 } as const
+
+/** The help panel beside each page (D94): the page's own short help, and the tutorials. */
+export const helpCopy = {
+  info: 'Info',
+  infoLabel: (page: string) => `Help for ${page}`,
+  open: 'Help',
+  close: 'Close help',
+  readMore: 'Read more in the Guide',
+  noTopic: 'This page has no help of its own. The Guide covers everything.',
+  tutorials: 'Tutorials',
+  tutorialsIntro: 'Short walkthroughs of common tasks. Tick each step as you go.',
+  allTutorials: 'All tutorials',
+  pageHelp: 'Help for this page',
+  go: 'Go there',
+  progress: (done: number, total: number) => `${done} of ${total} done`,
+  finished: 'Done. Nice work.',
+  startOver: 'Start over',
+} as const
+
+export interface TutorialStep {
+  text: string
+  /** A route name, and its params, where this step happens. */
+  to?: { name: string; params?: Record<string, string> }
+}
+
+export interface Tutorial {
+  id: string
+  title: string
+  body: string
+  admin?: boolean
+  steps: TutorialStep[]
+}
+
+/** Short walkthroughs in the help panel. They replace the first-visit tour on a real server. */
+export const tutorials: Tutorial[] = [
+  {
+    id: 'first-app',
+    title: 'Deploy your first app',
+    body: 'Build one of your GitHub repositories here and give it an address.',
+    steps: [
+      { text: 'Connect GitHub in your account.', to: { name: 'account' } },
+      { text: 'Open Add an app and choose Deploy from GitHub.', to: { name: 'add' } },
+      { text: 'Pick a repository and press Deploy.', to: { name: 'publish' } },
+      { text: 'Watch the build log until the status says Live.' },
+      { text: 'Open the app at its address.', to: { name: 'projects' } },
+    ],
+  },
+  {
+    id: 'install-app',
+    title: 'Install a ready-made app',
+    body: 'Set up an app like Jellyfin or Immich in one step.',
+    steps: [
+      { text: 'Open the App catalog.', to: { name: 'apps' } },
+      { text: 'Choose an app and read what it needs.' },
+      { text: 'Press Install, and wait for Live.' },
+      { text: 'Open it from Your apps.', to: { name: 'projects' } },
+    ],
+  },
+  {
+    id: 'failed-deploy',
+    title: 'Find out why a deploy failed',
+    body: 'Read the build log and the app’s own output.',
+    steps: [
+      { text: 'Open Your apps and select the app marked Failed.', to: { name: 'projects' } },
+      { text: 'Open the Deploys tab and select the failed deploy.' },
+      { text: 'Read the last lines of the build log. They usually say why.' },
+      { text: 'If it built but stopped, open the Logs tab for what the app printed.' },
+      { text: 'Fix the cause, then press Deploy now.' },
+    ],
+  },
+  {
+    id: 'backups',
+    title: 'Turn on nightly backups',
+    body: 'Copy every app’s data somewhere safe each night.',
+    admin: true,
+    steps: [
+      {
+        text: 'Open Settings, then Backups.',
+        to: { name: 'settings', params: { section: 'backups' } },
+      },
+      { text: 'Set the time, and how many copies to keep.' },
+      { text: 'Under Where they go, pick a drive, S3 or another computer.' },
+      { text: 'Press Save, then Back up now to check it works.' },
+      { text: 'Press Show the recovery password and keep it somewhere safe.' },
+    ],
+  },
+  {
+    id: 'invite',
+    title: 'Invite someone',
+    body: 'Give a friend or teammate their own account.',
+    admin: true,
+    steps: [
+      { text: 'Open People.', to: { name: 'users' } },
+      { text: 'Type who it is for and press Create invite link.' },
+      { text: 'Send them the link. It works once, for 7 days.' },
+    ],
+  },
+  {
+    id: 'add-computer',
+    title: 'Add a computer',
+    body: 'Let a PC run work for the server while nobody is using it.',
+    admin: true,
+    steps: [
+      { text: 'Open Computers.', to: { name: 'cluster' } },
+      { text: 'Press Add a computer and follow its steps on the PC.' },
+      { text: 'Wait until the computer says it is ready.' },
+    ],
+  },
+]

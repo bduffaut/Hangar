@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import {
-  APP_ARCHIVE_EXTENSION,
-  ARCHIVE_PASSPHRASE_MIN,
-  moveCopy,
-  addCopy,
-} from '@hangar/shared'
+import { APP_ARCHIVE_EXTENSION, ARCHIVE_PASSPHRASE_MIN, moveCopy, addCopy } from '@hangar/shared'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { messageOf, uploadAppArchive } from '../api/client.ts'
@@ -77,6 +72,7 @@ async function bringIn() {
 
 <template>
   <PageHeader
+    help="add-an-app"
     :title="moveCopy.importTitle"
     :subtitle="moveCopy.importMeaning"
     :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"

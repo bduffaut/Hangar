@@ -192,6 +192,7 @@ async function rollback() {
 <template>
   <template v-if="deployment">
     <PageHeader
+      help="deploy"
       :title="`Deploy #${deployment.number}`"
       :crumbs="[
         { label: appsListCopy.title, to: { name: 'projects' } },

@@ -203,6 +203,7 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
 
 <template>
   <PageHeader
+    help="computers"
     title="Computers"
     subtitle="Lend Hangar your PC while you are not using it, to run long jobs on its cores and graphics card."
   />

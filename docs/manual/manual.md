@@ -49,6 +49,17 @@ an app** from another Hangar server (admins), and **Set up by hand**, which show
 **Address** and **Last deploy**. Type in **Find an app** to narrow the list. Click a name to open
 the app's page, or an address to open the app itself. **Add an app** is at the top right.
 
+## Help beside each page
+
+Most pages have an **Info** link beside their title. It opens the help panel with a few lines on
+what the page is for and a link to the chapter here that says more. **Help** in the menu opens and
+closes the panel; it stays open from page to page until you close it.
+
+The panel's **Tutorials** are short walkthroughs of common tasks: deploying your first app,
+installing a ready-made app, finding out why a deploy failed, and, for admins, backups, inviting
+someone and adding a computer. Tick each step as you go, or press **Go there** to open the page a
+step happens on. Ticks are kept in this browser.
+
 ## How to find anything fast
 
 Press **Ctrl K** (**⌘ K** on a Mac), or the search button at the top of the menu. Start typing and

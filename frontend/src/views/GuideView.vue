@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { guideCopy } from '@hangar/shared'
+import { guideCopy, helpCopy } from '@hangar/shared'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GuideReader from '../components/GuideReader.vue'
 import PageHeader from '../components/PageHeader.vue'
+import { useHelp } from '../composables/useHelp.ts'
 import { useTour } from '../composables/useTour.ts'
+import { isDemo } from '../demo/mode.ts'
 import { dashboardGuide, searchGuides } from '../lib/guides.ts'
 import { BaseButton } from '../ui/index.ts'
 
@@ -27,7 +29,9 @@ watch(
 )
 
 const tour = useTour()
-async function restartTour() {
+const help = useHelp()
+async function restartTour(event: MouseEvent) {
+  if (!isDemo()) return help.show('tutorials', event.currentTarget)
   await router.push({ name: 'home' })
   tour.start()
 }
@@ -63,9 +67,13 @@ function mark(text: string): { text: string; hit: boolean }[] {
 
 <template>
   <div class="hg-guide-page">
-    <PageHeader as="p" :title="guideCopy.title" :subtitle="guideCopy.intro">
+    <PageHeader help="guide" as="p" :title="guideCopy.title" :subtitle="guideCopy.intro">
       <template #actions>
-        <BaseButton icon="book" :label="guideCopy.showTour" @click="restartTour" />
+        <BaseButton
+          icon="book"
+          :label="isDemo() ? guideCopy.showTour : helpCopy.tutorials"
+          @click="restartTour"
+        />
       </template>
     </PageHeader>
 

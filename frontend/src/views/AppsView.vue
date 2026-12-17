@@ -157,6 +157,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <PageHeader
+    help="catalog"
     :title="navCopy.apps"
     subtitle="Ready-made apps for this server. Each one stays private to your devices unless you choose to make it public."
     :crumbs="[{ label: addCopy.title, to: { name: 'add' } }]"

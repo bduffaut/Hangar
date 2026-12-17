@@ -62,7 +62,7 @@ const more = computed<More[]>(() => {
 </script>
 
 <template>
-  <PageHeader :title="addCopy.title" :subtitle="addCopy.subtitle" />
+  <PageHeader help="add-an-app" :title="addCopy.title" :subtitle="addCopy.subtitle" />
 
   <ul class="hg-add-choices">
     <li v-for="choice in choices" :key="choice.title">

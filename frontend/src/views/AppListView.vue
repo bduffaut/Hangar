@@ -41,7 +41,7 @@ const linkOf = (p: ProjectView) => p.publicUrls[0] ?? p.url ?? null
 </script>
 
 <template>
-  <PageHeader :title="appsListCopy.title" :subtitle="appsListCopy.subtitle">
+  <PageHeader help="your-apps" :title="appsListCopy.title" :subtitle="appsListCopy.subtitle">
     <template #actions>
       <RouterLink v-slot="{ navigate }" :to="{ name: 'add' }" custom>
         <BaseButton variant="primary" icon="plus" :label="addCopy.title" @click="navigate" />

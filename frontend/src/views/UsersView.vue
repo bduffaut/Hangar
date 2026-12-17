@@ -165,7 +165,7 @@ async function remove(user: UserView) {
 </script>
 
 <template>
-  <PageHeader :title="usersCopy.title" :subtitle="usersCopy.subtitle" />
+  <PageHeader help="people" :title="usersCopy.title" :subtitle="usersCopy.subtitle" />
   <div class="hg-people">
     <BaseMessage v-if="error" tone="error">{{ error }}</BaseMessage>
 
