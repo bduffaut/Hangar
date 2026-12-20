@@ -304,7 +304,8 @@ async function save() {
         <div class="hg-storage-switch">
           <BaseSwitch id="st-gpu-switch" v-model="gpu" />
           <label for="st-gpu-switch"
-            >Let the app use this computer's graphics chip, for faster video conversion.</label
+            >Let the app use this computer's graphics chip, for faster video conversion or machine
+            learning (NVIDIA cards included).</label
           >
         </div>
       </section>

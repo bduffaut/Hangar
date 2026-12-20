@@ -23,6 +23,24 @@ export function bindPropagation(source: string): 'rprivate' | 'rslave' {
     folder.startsWith(`${docker}/`)
   return holdsDocker ? 'rslave' : 'rprivate'
 }
+/**
+ * What an app with the graphics chip switched on gets (D92): the render nodes under /dev/dri
+ * (video transcoding on Intel and AMD), plus every NVIDIA card through Docker's `nvidia` runtime
+ * when the computer has one (CUDA for machine learning). Without that runtime, only /dev/dri.
+ */
+export function gpuHostConfig(gpu: boolean | undefined, nvidia: boolean) {
+  if (!gpu) return { devices: [], deviceRequests: [] }
+  return {
+    devices: [{ PathOnHost: '/dev/dri', PathInContainer: '/dev/dri', CgroupPermissions: 'rwm' }],
+    deviceRequests: nvidia ? [{ Driver: 'nvidia', Count: -1, Capabilities: [['gpu']] }] : [],
+  }
+}
+
+/** Whether Docker lists the NVIDIA runtime (installed by nvidia-container-toolkit). */
+export function hasNvidiaRuntime(info: { Runtimes?: Record<string, unknown> }): boolean {
+  return Boolean(info.Runtimes && 'nvidia' in info.Runtimes)
+}
+
 export const APP_NETWORK = 'hangar-apps'
 const APP_PIDS_LIMIT = 4096
 const APP_CPU_SHARES = 512
@@ -165,6 +183,18 @@ function demuxLogs(buffer: Buffer): string {
 }
 
 export function createDocker(docker = new Dockerode()) {
+  // The runtime list only changes when the toolkit is installed, so it is read once per minute.
+  let nvidia: { value: boolean; at: number } | null = null
+  async function nvidiaRuntime(): Promise<boolean> {
+    if (nvidia && Date.now() - nvidia.at < 60_000) return nvidia.value
+    const value = await docker
+      .info()
+      .then((info: { Runtimes?: Record<string, unknown> }) => hasNvidiaRuntime(info))
+      .catch(() => false)
+    nvidia = { value, at: Date.now() }
+    return value
+  }
+
   /** A data volume's owner and, when it lives on a drive, the folder it is bound to (D56). */
   async function inspectDataVolume(
     name: string,
@@ -236,6 +266,9 @@ export function createDocker(docker = new Dockerode()) {
 
   const api = {
     /** The machine Docker runs on (not this container): its name and operating system. */
+    /** Whether apps with the graphics chip on also get NVIDIA cards (CUDA). */
+    nvidiaRuntime,
+
     async hostInfo() {
       const info = (await docker.info()) as { Name?: string; OperatingSystem?: string }
       return { hostname: info.Name ?? null, os: info.OperatingSystem ?? null }
@@ -424,6 +457,7 @@ export function createDocker(docker = new Dockerode()) {
       if (leftover) await docker.getContainer(leftover.Id).remove({ force: true, v: true })
       const hostNetwork = spec.network === 'host'
       const health = spec.healthCheck
+      const gpu = gpuHostConfig(spec.gpu, spec.gpu ? await nvidiaRuntime() : false)
       const container = await docker.createContainer({
         name: spec.name,
         Image: spec.image,
@@ -478,10 +512,9 @@ export function createDocker(docker = new Dockerode()) {
               ]
             }),
           ),
+          ...(gpu.deviceRequests.length ? { DeviceRequests: gpu.deviceRequests } : {}),
           Devices: [
-            ...(spec.gpu
-              ? [{ PathOnHost: '/dev/dri', PathInContainer: '/dev/dri', CgroupPermissions: 'rwm' }]
-              : []),
+            ...gpu.devices,
             ...(spec.devices ?? []).map((d) => ({
               PathOnHost: d.path,
               PathInContainer: d.mountPath,
