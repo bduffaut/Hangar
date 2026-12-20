@@ -18,7 +18,9 @@ const IMAGE_APP_IMAGES_KEPT = 2
 
 /** BuildKit cache unused for a week goes; the rest is capped at 10 GiB. */
 const BUILD_CACHE_UNUSED_HOURS = 24 * 7
-const BUILD_CACHE_MAX_BYTES = 10 * 1024 ** 3
+// Per account, shared by all its apps. An app built on CUDA (PyTorch) has a 6 to 7 GB layer on
+// its own; at 10 GB that layer was trimmed after every build and downloaded again each deploy.
+const BUILD_CACHE_MAX_BYTES = 25 * 1024 ** 3
 
 /**
  * Keeps each project's newest rollback-able images plus any a current or in-flight deployment needs,
