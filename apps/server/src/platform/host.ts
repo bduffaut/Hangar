@@ -49,17 +49,22 @@ export async function checkHostFolder(ctx: Ctx, path: string): Promise<FolderChe
 let gpu: { value: boolean; at: number } | null = null
 const GPU_CACHE_MS = 10 * 60_000
 
-/** Whether the computer has a graphics chip apps can use: a render node under /dev/dri. */
+/**
+ * Whether the computer has a graphics chip apps can use: a render node under /dev/dri, or an
+ * NVIDIA card through Docker's nvidia runtime (D97).
+ */
 export async function hasGpu(ctx: Ctx): Promise<boolean> {
   if (gpu && Date.now() - gpu.at < GPU_CACHE_MS) return gpu.value
-  const value = await ctx.docker
-    .runProbe({
-      image: await image(ctx),
-      cmd: ['sh', '-c', 'ls /host/dev/dri/renderD* >/dev/null 2>&1'],
-      binds: ['/dev:/host/dev:ro'],
-    })
-    .then((r) => r.exitCode === 0)
-    .catch(() => false)
+  const value =
+    (await ctx.docker.nvidiaRuntime().catch(() => false)) ||
+    (await ctx.docker
+      .runProbe({
+        image: await image(ctx),
+        cmd: ['sh', '-c', 'ls /host/dev/dri/renderD* >/dev/null 2>&1'],
+        binds: ['/dev:/host/dev:ro'],
+      })
+      .then((r) => r.exitCode === 0)
+      .catch(() => false))
   gpu = { value, at: Date.now() }
   return value
 }

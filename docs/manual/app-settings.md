@@ -69,6 +69,12 @@ keeps its data; an admin can delete it for good under **Settings → Storage**.
 add libraries under **Settings → Storage**, then choose here which ones the app sees and where. A
 library is read-only unless it allows writing.
 
+**Graphics chip** (admins only, shown when the computer has one) lets the app use it: the chip's
+render nodes for video conversion, and every NVIDIA card through Docker's NVIDIA runtime for
+machine learning (CUDA). It applies on the next deploy. For NVIDIA, the computer needs the NVIDIA
+driver and the NVIDIA Container Toolkit; Hangar shows the switch once Docker lists the `nvidia`
+runtime.
+
 ## Backups
 
 The nights this app's storage was copied, and a button to go back to one of them. Going back

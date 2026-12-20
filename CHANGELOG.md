@@ -6,6 +6,14 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### NVIDIA cards for apps (2026-12-20)
+
+- An app with the **Graphics chip** switch on now also gets the computer's NVIDIA cards (CUDA) when
+  Docker has the NVIDIA runtime, for machine-learning apps. Before, it got only `/dev/dri` (D97).
+- `hangar-admin library add <name> <path>` and `library list`, for set-up scripts.
+- Build cache kept per account: 25 GB (was 10), so a machine-learning app's big layers survive
+  between deploys.
+
 ### Checked in CI: the eight tasks, accessibility and sizes (2026-12-17)
 
 - The eight everyday tasks (deploy from GitHub, install Jellyfin, find why a deploy failed, give an
