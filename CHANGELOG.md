@@ -10,6 +10,7 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 - An app with the **Graphics chip** switch on now also gets the computer's NVIDIA cards (CUDA) when
   Docker has the NVIDIA runtime, for machine-learning apps. Before, it got only `/dev/dri` (D97).
+- `hangar-admin library add <name> <path>` and `library list`, for set-up scripts.
 
 ### Checked in CI: the eight tasks, accessibility and sizes (2026-12-17)
 

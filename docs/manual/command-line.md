@@ -41,6 +41,8 @@ ssh you@server sudo hangar status
 | `hangar-admin set-lan-ip <address>`            | Changes the address devices use, if the server's IP changed.                |
 | `hangar-admin set-https <mode> [--staging]`    | How public addresses get HTTPS: `tailscale`, `acme`, `cloudflare` or `off`. |
 | `hangar-admin install-app <id> <owner> [name]` | Installs a catalog app for an account and starts it.                        |
+| `hangar-admin library add <name> <path>`       | Adds a folder of the computer as a library (`--writable` to allow writing). |
+| `hangar-admin library list`                    | The libraries apps may use.                                                 |
 
 Run each with `sudo`.
 

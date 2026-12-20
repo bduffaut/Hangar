@@ -23,6 +23,7 @@ import { configCommand } from './core/config/command.ts'
 import { configSync } from './core/config/sync.ts'
 import { setSettings } from './modules/settings/repo.ts'
 import { syncRouting } from './worker/reconciler.ts'
+import { createLibrary, libraryList } from './modules/storage/service.ts'
 
 const USAGE = `Usage: hangar-admin <command>
 
@@ -36,6 +37,10 @@ const USAGE = `Usage: hangar-admin <command>
   install-app <catalog-id> <owner> [name]
                              Install an app from the catalog for an account and start it, as
                              that account would from Apps (an admin account for admin-only apps)
+  library add <name> <path> [--writable]
+                             Let apps use a folder of this computer, read-only unless --writable,
+                             as Settings → Storage → Add library does (for scripted set-ups)
+  library list               The libraries apps may use
 
   config validate [-]        Check hangar.yml (or the text on standard input) without applying it
   config plan                What \`config apply\` would change, without changing anything
@@ -135,6 +140,25 @@ async function main() {
         const deployment = await queueBranchHead(ctx, project, 'manual')
         console.error(
           `Installed ${project.name} for ${username}; deployment #${deployment.number} is queued. Follow it on the app's page.`,
+        )
+        break
+      }
+      case 'library': {
+        const [action, name, path] = args
+        if (action === 'list') {
+          for (const l of await libraryList(ctx)) {
+            console.log(`${l.name}\t${l.path}\t${l.writable ? 'apps can write' : 'read-only'}`)
+          }
+          break
+        }
+        if (action !== 'add' || !name || !path) throw new Error(USAGE)
+        const library = await createLibrary(ctx, {
+          name,
+          path,
+          writable: args.includes('--writable'),
+        })
+        console.error(
+          `Added library ${library.name} (${library.path}). Give it to an app in the app's Storage, or with libraries: in hangar.yml.`,
         )
         break
       }
