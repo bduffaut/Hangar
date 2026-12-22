@@ -15,6 +15,7 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 - **Tabs and windows.** Sessions are tabs on the terminal itself, each saying what runs in it, with
   **New tab** always in sight. **New window** opens a new session with nothing of the dashboard
   around it. Closing a tab asks first and names the program it would stop; **Start again** is gone.
+- **One click to the terminal:** a terminal button on each computer's card.
 - **Scrolling back** with the wheel, trackpad or a finger, through what the session printed before.
 - Ctrl+V pastes and Ctrl+C copies a selection on Windows; Shift+Enter is a new line in Claude Code.
   On a phone the terminal fills the screen.

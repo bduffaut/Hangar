@@ -120,6 +120,10 @@ export function nextSessionName(taken: readonly string[]): string {
   }
 }
 
+/** The session one click opens: `main`, or else the first there is, so it is what was running. */
+export const homeSession = (names: readonly string[]): string =>
+  names.includes('main') ? 'main' : (names[0] ?? 'main')
+
 /** The tab to show once `closing` is gone: the one to its right, or else to its left. */
 export function tabAfter(names: readonly string[], closing: string): string | null {
   const at = names.indexOf(closing)

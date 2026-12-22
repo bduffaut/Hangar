@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   closedBecause,
   ctrlOf,
+  homeSession,
   nextSessionName,
   osc52Text,
   retryDelay,
@@ -67,6 +68,12 @@ describe('copying and sessions', () => {
 
   it('names the first session main', () => {
     expect(nextSessionName([])).toBe('main')
+  })
+
+  it('opens what is already there', () => {
+    expect(homeSession(['claude', 'main'])).toBe('main')
+    expect(homeSession(['claude', 'shell-2'])).toBe('claude')
+    expect(homeSession([])).toBe('main')
   })
 
   it('moves to a neighbour when a tab closes', () => {

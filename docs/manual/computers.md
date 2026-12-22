@@ -124,7 +124,9 @@ the whole PC, and anyone who controls your Hangar server has it too. It is on by
 it off also stops the programs under **Programs kept running**.
 
 1. On the computer, check **Allow a terminal from Hangar** is on (it is by default).
-2. Under **Terminal**, press **Open** beside a session, or **New terminal** for a fresh one.
+2. Press the terminal button at the top right of the computer's card. It opens your `main` session,
+   or the first one running. To pick another, open **Health and terminal** and press **Open** beside
+   it, or use the tabs once you are in.
 3. On a phone, the terminal fills the screen; the arrow at the top left goes back. The row of keys
    under it gives you **Ctrl**, **Esc**, **Tab**, the arrows and **Select text**. Press **Ctrl**,
    then a letter, for keys like Ctrl+C.
