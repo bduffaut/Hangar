@@ -57,9 +57,10 @@ can ask for it, to find devices at home) also answers on your home network, at i
 - **Anyone on your Tailscale network can reach the sign-in page.** Use strong passwords, and share
   the computer only with people you would give an account. There is no two-factor sign-in yet;
   Tailscale's own sign-in, with its two-factor options, is the first door.
-- **A key for Claude Code opens your logs and settings.** It is off until an admin turns it on, can
-  only read, and works only over Tailscale. It is saved on the computer you make it for, so revoke it
-  under Settings → Claude Code if you lose that computer.
+- **A key for Claude Code opens your logs and settings.** It is off until an admin turns it on. A new
+  key can only read. If you let it manage apps, it decides what code runs on your server, though it
+  cannot delete apps or storage, or touch secrets, accounts and backups. Keys work only over
+  Tailscale; revoke one under Settings → Claude Code if you lose that computer.
 - **Many apps make their first visitor the admin.** Set up an app right after installing it,
   before you share the computer or give it a public address.
 - **Published images are what their makers ship.** Install apps from makers you trust, pinned

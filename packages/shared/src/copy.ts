@@ -1302,11 +1302,11 @@ export const settingsCopy = {
 export const mcpCopy = {
   offTitle: 'Connect Claude Code',
   offBody:
-    'Claude Code on your Mac or PC can look at your apps, their logs and deploys, metrics and hangar.yml, over Tailscale. It cannot change anything. It is off until you turn it on.',
+    'Claude Code on your Mac or PC can look at your apps, their logs and deploys, metrics and hangar.yml, over Tailscale, and manage them if you let it. It is off until you turn it on.',
   turnOn: 'Turn it on',
   keysTitle: 'Access keys',
   keysBody:
-    'Each computer signs in with a key of its own. A key can only read, and sees the apps you see.',
+    'Each computer signs in with a key of its own, and sees the apps you see. A new key can only read, until you let it do more.',
   name: 'Name',
   lasts: 'Lasts',
   days: (days: number) => `${days} days`,
@@ -1322,6 +1322,16 @@ export const mcpCopy = {
     terminal: 'Uses terminals',
     desktop: 'Uses the desktop',
   },
+  grants: {
+    manage: {
+      give: 'Let it manage apps',
+      take: 'Stop managing apps',
+      title: (name: string) => `Let ${name} manage apps and settings?`,
+      body: 'Claude Code can then deploy, start, stop, restart, roll back and install apps, queue jobs on your computers, and change hangar.yml. That includes code that runs with your apps’ secrets. It cannot delete apps or storage, restore backups, or touch accounts and keys.',
+    },
+  },
+  reconnect: (name: string) =>
+    `Saved. In Claude Code on ${name}, type /mcp and reconnect hangar to see the change.`,
   actsAs: (username: string) => `Acts as ${username}`,
   expires: (date: string) => `until ${date}`,
   expired: 'expired',
@@ -1389,6 +1399,7 @@ export const configEditorCopy = {
     cli: 'hangar config apply',
     export: 'Written by Hangar',
     editor: 'Saved here',
+    mcp: 'Changed by Claude Code',
   },
   leaveWarning: 'You have edits to hangar.yml that are not saved. Leave anyway?',
   guide: 'What each setting does',

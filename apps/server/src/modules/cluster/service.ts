@@ -1,13 +1,14 @@
 // Charter nodes (D90): carries the plan out. Runs after every report from a computer and once a
 // minute, one at a time across processes.
-import type { ClusterOverview, ComputerState, QueueJobView } from '@hangar/shared'
+import type { ClusterOverview, ComputerState, QueueJobCreate, QueueJobView } from '@hangar/shared'
 import type { Ctx } from '../../context.ts'
 import { createHttpKubeApi, type KubeApi } from '../../core/runtime/kubernetes/api.ts'
 import { withAdvisoryLock } from '../../db/lock.ts'
 import { availability, takesJobs, watcherMissing } from './availability.ts'
 import { type ClusterConnection, readConnection } from './connection.ts'
 import { GRACE_SECONDS, jobManifest, kubeJobName, NAMESPACE } from './manifest.ts'
-import { type PlanComputer, type PlanJob, plan } from './plan.ts'
+import { fits, type PlanComputer, type PlanJob, plan } from './plan.ts'
+import { UserError } from '../../errors.ts'
 import * as store from './store.ts'
 import { terminals } from './terminal.ts'
 
@@ -266,6 +267,29 @@ export async function stopEverything(ctx: Ctx): Promise<void> {
       startedAt: null,
     })
   }
+}
+
+/** Carries the plan out soon, without anyone waiting for it. */
+export const later = (ctx: Ctx) =>
+  void syncQueue(ctx).catch((error: unknown) =>
+    ctx.log.warn({ err: error }, 'Could not update the job queue'),
+  )
+
+/** Adds a job to the queue, unless no computer could ever run it. Returns its id. */
+export async function queueJob(ctx: Ctx, job: Required<QueueJobCreate>): Promise<string> {
+  const reported = (await store.listComputers(ctx.db)).flatMap((c) =>
+    c.report ? [{ ...c.report, gpu: !!c.report.gpu }] : [],
+  )
+  if (reported.length && !reported.some((c) => fits(job, c))) {
+    throw new UserError(
+      400,
+      'too_big',
+      'No computer has that much. Ask for fewer cores, less memory, or no graphics card.',
+    )
+  }
+  const id = await store.insertJob(ctx.db, job)
+  later(ctx)
+  return id
 }
 
 export async function overview(ctx: Ctx, now = new Date()): Promise<ClusterOverview> {

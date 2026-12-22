@@ -59,11 +59,23 @@ import type { ConfigProblem as FileProblem } from '@hangar/shared/config'
 
 export type PlanOutcome =
   | { ok: false; problems: FileProblem[] }
-  | { ok: true; plan: ConfigPlan; lines: string[]; desired: ConfigState }
+  | { ok: true; plan: ConfigPlan; lines: string[]; desired: ConfigState; current: ConfigState }
 
 export type ApplyOutcome =
   | { ok: false; problems: FileProblem[] }
   | { ok: true; lines: string[]; failures: string[]; problems: string[] }
+
+/** Why a plan may not go ahead for whoever proposed it, one line each; empty when it may. */
+export type PlanGuard = (plan: ConfigPlan, current: ConfigState) => string[]
+
+export type Proposal =
+  /** Nothing would be, or was, written: `problems` says why. */
+  | { state: 'refused'; problems: string[] }
+  /** What it would do. `code` stands for exactly this change to exactly this file. */
+  | { state: 'planned'; lines: string[]; code: string }
+  /** The file, or what the change would do, is no longer what the code was given for. */
+  | { state: 'changed' }
+  | { state: 'applied'; lines: string[]; failures: string[] }
 
 /** The state the file asks for, with env values opened. Throws SealedValueError. */
 function desiredState(
@@ -182,7 +194,7 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
         if (before && !Array.isArray(before)) base = desiredState(ctx, before, current, context)
       }
       const plan = planConfig(current, desired, { base, unseen })
-      return { ok: true, plan, lines: describePlan(plan), desired }
+      return { ok: true, plan, lines: describePlan(plan), desired, current }
     } catch (error) {
       if (error instanceof SealedValueError) {
         return {
@@ -198,7 +210,7 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
 
   /** Applies the file. Assumes the lock is held. */
   async function applyFile(
-    source: 'file' | 'cli' | 'editor',
+    source: 'file' | 'cli' | 'editor' | 'mcp',
     full: boolean,
   ): Promise<ApplyOutcome> {
     const accounts = await listAccounts(ctx)
@@ -411,6 +423,53 @@ export function createConfigSync(ctx: Ctx, options: { onModuleChange?: ModuleCha
         if (problems.length) return { conflict: false as const, ok: false as const, problems }
         await store.write(text)
         return { conflict: false as const, ...(await applyFile('editor', false)) }
+      })
+    },
+
+    /**
+     * A change to the file proposed by a program rather than a person at the editor (D102). Without
+     * `code` it only says what would happen. With the code of that answer it is applied, unless the
+     * file or the outcome is different by now. `edit` gets the text and returns the new one, and
+     * `guard` refuses what this caller may not do; both run again before anything is written.
+     */
+    async propose(
+      edit: (text: string) => string,
+      guard: PlanGuard,
+      code?: string,
+    ): Promise<Proposal> {
+      if (!(await usable())) {
+        return { state: 'refused', problems: [`Hangar cannot write ${store.file}.`] }
+      }
+      return locked(async () => {
+        const file = await store.read()
+        if (!file) return { state: 'refused', problems: ['There is no hangar.yml yet.'] }
+        const text = edit(file.text)
+        const problems = this.validate(text)
+        if (problems.length) {
+          return { state: 'refused', problems: formatProblems(problems).split('\n') }
+        }
+        const outcome = await planFile(false, await listAccounts(ctx), text)
+        if (!outcome.ok) {
+          return { state: 'refused', problems: formatProblems(outcome.problems).split('\n') }
+        }
+        const refused = [
+          ...outcome.plan.problems.map((p) => (p.app ? `${p.app}: ${p.message}` : p.message)),
+          ...guard(outcome.plan, outcome.current),
+        ]
+        if (refused.length) return { state: 'refused', problems: refused }
+        const now = hashText(JSON.stringify([file.hash, text, outcome.lines])).slice(0, 16)
+        if (code === undefined) return { state: 'planned', lines: outcome.lines, code: now }
+        if (code !== now) return { state: 'changed' }
+        await store.write(text)
+        const result = await applyFile('mcp', false)
+        if (!result.ok) {
+          return { state: 'refused', problems: formatProblems(result.problems).split('\n') }
+        }
+        return {
+          state: 'applied',
+          lines: result.lines,
+          failures: [...result.failures, ...result.problems],
+        }
       })
     },
 

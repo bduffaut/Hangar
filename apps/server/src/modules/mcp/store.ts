@@ -39,6 +39,19 @@ export async function insertKey(
   await db.insert(mcpKeys).values(key)
 }
 
+export async function setPermissions(
+  db: Db,
+  id: string,
+  permissions: McpPermission[],
+): Promise<boolean> {
+  const rows = await db
+    .update(mcpKeys)
+    .set({ permissions })
+    .where(eq(mcpKeys.id, id))
+    .returning({ id: mcpKeys.id })
+  return rows.length > 0
+}
+
 export async function deleteKey(db: Db, id: string): Promise<boolean> {
   return (await db.delete(mcpKeys).where(eq(mcpKeys.id, id)).returning()).length > 0
 }

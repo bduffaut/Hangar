@@ -1007,6 +1007,14 @@ export const contract = {
     body: mcp.mcpKeyCreate,
     response: mcp.mcpKeyCreated,
   }),
+  updateMcpKey: endpoint({
+    method: 'PUT',
+    path: '/api/m/mcp/keys/:id',
+    access: 'admin',
+    params: mcp.mcpKeyParams,
+    body: mcp.mcpKeyUpdate,
+    response: mcp.mcpOverview,
+  }),
   revokeMcpKey: endpoint({
     method: 'DELETE',
     path: '/api/m/mcp/keys/:id',

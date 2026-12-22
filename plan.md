@@ -96,7 +96,7 @@ and its Rust side is where the PC-specific work goes.
 Asked for by Ben on Dec 22, and researched the same day: feasible now. Hangar serves MCP on its
 Tailscale address, so Claude Code on the Mac or the PC can run apps, change settings and use the
 PC's terminals. Seeing and clicking the Windows desktop needs a helper on the PC, so it comes last.
-Phase 2 is built: Claude Code can read, not change anything.
+Phases 2 and 3 are built: Claude Code reads, and manages apps and settings if the key is allowed to.
 
 Set-up is a key made in Settings and one `claude mcp add --transport http` command with the key as a
 Bearer header. The phone uses Remote Control into that session, which keeps the computer's MCP
@@ -109,7 +109,8 @@ servers. Claude's cloud sessions cannot reach a Tailscale-only address.
       server yet). An `mcp` module (D77), off by default, on the official
       TypeScript SDK v2. Tools: apps, status, logs, deployments, metrics, security findings,
       computers, and `hangar.yml`.
-- [ ] **Phase 3: apps and settings.** Deploy, start, stop, restart, roll back, install from the
+- [x] **Phase 3: apps and settings** (D102, branch `mcp-manage`; not tried on the real server yet).
+      Deploy, start, stop, restart, roll back, install from the
       catalog, queue a PC job. Settings go through `hangar.yml`: show the plan, then apply, refused if
       the file changed meanwhile (D92).
 - [ ] **Phase 4: terminals on the PC.** List and open sessions, run a command, read the screen, send
