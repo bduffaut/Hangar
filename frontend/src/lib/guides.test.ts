@@ -43,12 +43,14 @@ const SETTINGS: Record<string, Place> = {
   visitors: ['server-settings', 'visitors'],
   system: ['server-settings', 'system'],
   config: ['server-settings', 'configuration'],
+  claude: ['claude-code'],
 }
 
 const MODULES: Record<string, Place> = {
   instruments: ['modules', 'metrics'],
   radar: ['modules', 'security'],
   cluster: ['computers'],
+  mcp: ['claude-code'],
 }
 
 /** The dashboard's pages. `null` for pages that are not part of a signed-in dashboard. */

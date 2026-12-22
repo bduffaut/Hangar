@@ -4,6 +4,9 @@ Modules are parts of Hangar not everyone needs. Turn each on or off under **Sett
 Modules**, or with `sudo hangar modules enable <id>` on the server. Turning one off stops its
 services but keeps its data. Each is also `modules.<id>.enabled` in `hangar.yml`.
 
+Two more modules have chapters of their own: [Computers](computers.md) and
+[Claude Code](claude-code.md).
+
 ## Metrics
 
 Metrics keeps a history of the computer and its apps: CPU, memory, disk and temperature, and

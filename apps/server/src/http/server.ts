@@ -61,6 +61,12 @@ export interface Http {
    * still checks its own token; this only lets the request reach it.
    */
   allowInternal(path: string, host: string): void
+  /**
+   * Lets a program that is not a browser POST to `path` with a Bearer key (D100). It sends no
+   * Origin, which every other change needs. A request that has an Origin came from a browser and is
+   * checked as always. The route must sign the key in itself and never read the session cookie.
+   */
+  allowKeySignIn(path: string): void
 }
 
 const APP_NOT_RUNNING_PAGE = `<!doctype html>
@@ -132,6 +138,19 @@ export function isTailscaleRequest(
 }
 
 /**
+ * HTTPS on the Tailscale name, and nothing less: access keys (D100) are only made and used there.
+ * Unlike `isTailscaleRequest`, plain HTTP never counts. Development has no Tailscale.
+ */
+export const isPrivateHttps = (request: FastifyRequest, isProduction: boolean) =>
+  !isProduction || entrypoint(request) === 'private'
+
+/** A program signing in with a key: a Bearer header, and none of a browser's Origin. */
+const isKeyRequest = (request: FastifyRequest) =>
+  request.method === 'POST' &&
+  request.headers.origin === undefined &&
+  /^Bearer \S/.test(request.headers.authorization ?? '')
+
+/**
  * True for traffic from the public entrypoint, which is always HTTPS at Cloudflare. Traefik sets
  * this header on every request to core and sees plain HTTP from the tunnel, so the usual
  * X-Forwarded-Proto says http here.
@@ -160,6 +179,7 @@ export function clientAddress(request: FastifyRequest): string {
 export function createHttpServer(ctx: Ctx): Http {
   const isProxy = trackAddresses(ctx.config.proxyHost)
   const internal: { path: string; isPeer: ReturnType<typeof trackAddresses> }[] = []
+  const keyPaths = new Set<string>()
   const app = Fastify({
     loggerInstance: ctx.log as FastifyBaseLogger,
     // Trust the one X-Forwarded-For hop Traefik adds, and only when the request came from Traefik.
@@ -221,7 +241,8 @@ export function createHttpServer(ctx: Ctx): Http {
     if (area === 'app-not-running') {
       return reply.code(404).type('text/html').send(APP_NOT_RUNNING_PAGE)
     }
-    if (area === 'api' && !SAFE_METHODS.has(request.method)) {
+    const withKey = keyPaths.has(requestPath) && isKeyRequest(request)
+    if (area === 'api' && !SAFE_METHODS.has(request.method) && !withKey) {
       // Browsers always send Origin on these methods. Requiring a known origin stops other sites
       // (including apps on sibling sslip.io names, which are "same-site") from sending requests.
       const origin = request.headers.origin
@@ -310,6 +331,9 @@ export function createHttpServer(ctx: Ctx): Http {
     },
     allowInternal: (path, host) => {
       internal.push({ path, isPeer: trackAddresses(host) })
+    },
+    allowKeySignIn: (path) => {
+      keyPaths.add(path)
     },
   }
 }

@@ -3,6 +3,12 @@
 import type { HangarModule } from './core/modules/types.ts'
 import { clusterModule } from './modules/cluster/module.ts'
 import { instrumentsModule } from './modules/instruments/module.ts'
+import { mcpModule } from './modules/mcp/module.ts'
 import { radarModule } from './modules/radar/module.ts'
 
-export const INSTALLED_MODULES: HangarModule[] = [instrumentsModule, radarModule, clusterModule]
+export const INSTALLED_MODULES: HangarModule[] = [
+  instrumentsModule,
+  radarModule,
+  clusterModule,
+  mcpModule,
+]

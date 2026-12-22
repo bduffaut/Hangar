@@ -1291,7 +1291,49 @@ export const settingsCopy = {
       label: 'Configuration',
       description: 'hangar.yml: the whole server as one file you can read, edit and apply.',
     },
+    claude: {
+      label: 'Claude Code',
+      description: 'Let Claude Code on your computers look at this server.',
+    },
   },
+} as const
+
+/** Settings → Claude Code: access keys and what they were used for (D100). */
+export const mcpCopy = {
+  offTitle: 'Connect Claude Code',
+  offBody:
+    'Claude Code on your Mac or PC can look at your apps, their logs and deploys, metrics and hangar.yml, over Tailscale. It cannot change anything. It is off until you turn it on.',
+  turnOn: 'Turn it on',
+  keysTitle: 'Access keys',
+  keysBody:
+    'Each computer signs in with a key of its own. A key can only read, and sees the apps you see.',
+  name: 'Name',
+  lasts: 'Lasts',
+  days: (days: number) => `${days} days`,
+  make: 'Make a key',
+  madeTitle: (name: string) => `The key ${name} is ready`,
+  command: 'the command with the key',
+  madeBody:
+    'Run this command once in a terminal on that computer. It holds the key, and Hangar cannot show it again.',
+  noKeys: 'No keys yet.',
+  permissions: {
+    read: 'Reads',
+    manage: 'Manages apps and settings',
+    terminal: 'Uses terminals',
+    desktop: 'Uses the desktop',
+  },
+  actsAs: (username: string) => `Acts as ${username}`,
+  expires: (date: string) => `until ${date}`,
+  expired: 'expired',
+  used: (when: string) => `used ${when}`,
+  neverUsed: 'never used',
+  revoke: 'Revoke',
+  revokeTitle: (name: string) => `Revoke ${name}?`,
+  revokeBody: 'Claude Code on that computer loses its connection to Hangar at once.',
+  callsTitle: 'What Claude Code did',
+  callsBody: 'The last 100 things it asked for, kept for 30 days. The answers are not kept.',
+  noCalls: 'Nothing yet.',
+  callStatuses: { running: 'Not finished', ok: 'Done', failed: 'Failed' },
 } as const
 
 /** Settings → Configuration: hangar.yml in the browser. */

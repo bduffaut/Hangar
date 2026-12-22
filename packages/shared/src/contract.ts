@@ -8,6 +8,7 @@ import * as cfg from './config-editor.ts'
 import * as rad from './radar.ts'
 import * as ins from './instruments.ts'
 import * as m from './mail.ts'
+import * as mcp from './mcp.ts'
 import * as mod from './modules.ts'
 import * as mv from './moves.ts'
 import * as st from './starters.ts'
@@ -992,6 +993,26 @@ export const contract = {
     path: '/api/m/cluster/agent/join',
     access: 'public',
     response: clu.agentJoin,
+  }),
+  mcpOverview: endpoint({
+    method: 'GET',
+    path: '/api/m/mcp/overview',
+    access: 'admin',
+    response: mcp.mcpOverview,
+  }),
+  createMcpKey: endpoint({
+    method: 'POST',
+    path: '/api/m/mcp/keys',
+    access: 'admin',
+    body: mcp.mcpKeyCreate,
+    response: mcp.mcpKeyCreated,
+  }),
+  revokeMcpKey: endpoint({
+    method: 'DELETE',
+    path: '/api/m/mcp/keys/:id',
+    access: 'admin',
+    params: mcp.mcpKeyParams,
+    response: mcp.mcpOverview,
   }),
   getConfigFile: endpoint({
     method: 'GET',

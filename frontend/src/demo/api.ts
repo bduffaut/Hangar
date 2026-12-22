@@ -14,6 +14,7 @@ import {
   demoInstruments,
   demoModules,
   demoCluster,
+  demoMcp,
   demoRadar,
   demoRadarIgnore,
   demoJobs,
@@ -304,6 +305,8 @@ export async function demoCall(
         command: 'This is the tour: a real Hangar shows the setup command here.',
         overview: demoCluster(),
       }
+    case 'mcpOverview':
+      return demoMcp()
     case 'radarOverview':
     case 'radarSweep':
       return demoRadar()

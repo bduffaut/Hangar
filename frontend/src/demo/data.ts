@@ -11,6 +11,7 @@ import {
   type ModuleList,
   type RadarOverview,
   type ClusterOverview,
+  type McpOverview,
   isAppWidgetKind,
   findAddon,
   nextCronRun,
@@ -1414,8 +1415,60 @@ export const demoModules = (): ModuleList => ({
       pages: [{ path: '/m/cluster', title: 'Computers', icon: 'monitor' }],
       services: [{ name: 'queue', running: true }],
     },
+    {
+      id: 'mcp',
+      name: 'Claude Code',
+      description:
+        'Lets Claude Code on your own computers look at your apps, logs and settings, over Tailscale, with a key you make under Settings → Claude Code.',
+      enabled: true,
+      pages: [],
+      services: [],
+    },
   ],
 })
+
+/** The tour's Settings → Claude Code (D100): one key, and what it was used for. */
+export function demoMcp(): McpOverview {
+  const at = (minutes: number) => new Date(now() - minutes * 60_000).toISOString()
+  const call = (
+    n: number,
+    minutes: number,
+    tool: string,
+    target: string | null,
+    error: string | null = null,
+  ) => ({
+    id: `call-${n}`,
+    at: at(minutes),
+    keyName: 'Mac',
+    tool,
+    target,
+    status: error ? ('failed' as const) : ('ok' as const),
+    error,
+    ms: 40 + n * 13,
+  })
+  return {
+    problem: null,
+    keys: [
+      {
+        id: 'key-1',
+        name: 'Mac',
+        username: demoSession.user.username,
+        permissions: ['read'],
+        createdAt: at(60 * 24 * 9),
+        expiresAt: at(-60 * 24 * 81),
+        expired: false,
+        lastUsedAt: at(4),
+      },
+    ],
+    calls: [
+      call(1, 4, 'get_build_log', 'blog'),
+      call(2, 5, 'list_deployments', 'blog'),
+      call(3, 6, 'get_app_logs', 'blgo', 'There is no app called blgo that this key can see.'),
+      call(4, 6, 'list_apps', null),
+      call(5, 60 * 26, 'list_security_findings', null),
+    ],
+  }
+}
 
 /** The tour's Computers page (D90): a gaming PC that is free, with a job or two. */
 export function demoCluster(): ClusterOverview {

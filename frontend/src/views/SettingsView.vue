@@ -17,6 +17,7 @@ import CopyField from '../components/CopyField.vue'
 import HgPanel from '../components/HgPanel.vue'
 import StorageOverview from '../components/system/StorageOverview.vue'
 import BackupsPanel from '../components/system/BackupsPanel.vue'
+import ClaudeCodePanel from '../components/system/ClaudeCodePanel.vue'
 import ConfigEditor from '../components/system/ConfigEditor.vue'
 import MailServerPanel from '../components/system/MailServerPanel.vue'
 import ModulesPanel from '../components/system/ModulesPanel.vue'
@@ -233,6 +234,7 @@ const saveTunnel = (token: string | null) =>
       </HgPanel>
       <PortsPanel v-if="section === 'network'" class="hg-settings-wide" />
       <ConfigEditor v-if="section === 'config'" />
+      <ClaudeCodePanel v-if="section === 'claude'" />
 
       <HgPanel v-if="section === 'public'" id="public-access">
         <div class="hg-public">

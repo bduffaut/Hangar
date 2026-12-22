@@ -169,6 +169,7 @@ export const MANUAL_ORDER = [
       'alerts',
       'backups-and-moves',
       'computers',
+      'claude-code',
       'modules',
       'server-settings',
     ],
