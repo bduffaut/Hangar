@@ -1293,7 +1293,8 @@ export const settingsCopy = {
     },
     claude: {
       label: 'Claude Code',
-      description: 'Let Claude Code on your computers look at this server.',
+      description:
+        'Let Claude Code on your computers look at this server, and manage it if you allow it.',
     },
   },
 } as const
@@ -1328,6 +1329,12 @@ export const mcpCopy = {
       take: 'Stop managing apps',
       title: (name: string) => `Let ${name} manage apps and settings?`,
       body: 'Claude Code can then deploy, start, stop, restart, roll back and install apps, queue jobs on your computers, and change hangar.yml. That includes code that runs with your apps’ secrets. It cannot delete apps or storage, restore backups, or touch accounts and keys.',
+    },
+    terminal: {
+      give: 'Let it use terminals',
+      take: 'Stop using terminals',
+      title: (name: string) => `Let ${name} use the terminals on your computers?`,
+      body: 'Claude Code can then run any command on every computer whose terminal is on, as your own account there: read, change and delete your files, and use whatever is signed in. Hangar does not ask again each time.',
     },
   },
   reconnect: (name: string) =>

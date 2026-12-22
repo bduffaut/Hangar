@@ -210,8 +210,11 @@ async function revoke(key: McpKeyView) {
 .hg-mcp-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 10rem auto;
-  align-items: end;
+  align-items: start;
   gap: var(--hg-space-3);
+}
+.hg-mcp-form > :last-child {
+  align-self: end;
 }
 .hg-mcp-made {
   display: grid;

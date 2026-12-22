@@ -7,7 +7,6 @@ import {
   INSTRUMENT_RANGE_IDS,
   type InstrumentPoint,
   type InstrumentRange,
-  type McpPermission,
   type ProjectView,
   queueJobCreate,
 } from '@hangar/shared'
@@ -51,6 +50,8 @@ import { listUsableProjects } from '../teams/repo.ts'
 import { serviceContainerName } from '../../platform/names.ts'
 import { editor, edits, guardFor, refuse } from './config-edit.ts'
 import type { KeyHolder } from './keys.ts'
+import { TERMINAL_TOOLS } from './terminal-tools.ts'
+import { moduleSettings, tool } from './tool.ts'
 import { finishCall, startCall } from './store.ts'
 import { cap, hideUnsealed, MAX_CHARS, quoteLog } from './text.ts'
 
@@ -68,20 +69,9 @@ Deploys and installs return at once and carry on by themselves: look with get_bu
 To change a setting: get_hangar_yml, then plan_hangar_yml, show the user the plan, then apply_hangar_yml with its code.
 Deleting apps or storage, backups, secrets, accounts and access keys can only be done in the dashboard.`
 
-interface Tool<I extends z.ZodObject> {
-  name: string
-  title: string
-  description: string
-  permission: McpPermission
-  /** Changes something. */
-  changes?: 'adds' | 'interrupts'
-  input: I
-  /** What the activity list says the call was about. Never put a secret or an answer here. */
-  target?: (input: z.output<I>) => string | null
-  run: (ctx: Ctx, holder: KeyHolder, input: z.output<I>) => Promise<string>
-}
-
-const tool = <I extends z.ZodObject>(t: Tool<I>) => t as unknown as Tool<z.ZodObject>
+const TERMINAL_INSTRUCTIONS = `
+This key can use terminals on the owner's computers, as their own account. Everything there is real: read before changing, and ask the user before deleting or sending anything.
+The user can watch and type in the same sessions. Stay in your own (the default) unless asked, and never type into the session you run in.`
 
 const json = (value: unknown) => cap(JSON.stringify(value, null, 1))
 
@@ -125,20 +115,6 @@ const needsDashboard = (t: CatalogApp) => Boolean(t.library || t.device)
 
 const underway = (name: string, d: Deployment, what = 'Deploy') =>
   `${what} #${d.number} of ${name} is queued and carries on by itself. Look with get_build_log (number ${d.number}) in a minute.`
-
-async function moduleSettings(ctx: Ctx, id: string): Promise<Record<string, unknown>> {
-  const registry = moduleRegistry(ctx)
-  const { enabled, settings } = await registry.state(id)
-  if (!enabled) {
-    throw new UserError(
-      409,
-      'module_off',
-      `The ${registry.get(id).name} module is off, so there is nothing to read.`,
-      'It can be turned on under Settings → System → Modules.',
-    )
-  }
-  return settings
-}
 
 type DeployView = NonNullable<ProjectView['latest']>
 
@@ -704,6 +680,7 @@ export const TOOLS = [
       )
     },
   }),
+  ...TERMINAL_TOOLS,
 ]
 
 /** What Claude is told when a tool fails: the same words the dashboard would show. */
@@ -718,7 +695,9 @@ function problemOf(ctx: Ctx, name: string, error: unknown): string {
 /** A server for one request, with the tools this key may use. */
 export function createToolServer(ctx: Ctx, holder: KeyHolder): McpServer {
   const instructions =
-    INSTRUCTIONS + (holder.permissions.includes('manage') ? MANAGE_INSTRUCTIONS : '')
+    INSTRUCTIONS +
+    (holder.permissions.includes('manage') ? MANAGE_INSTRUCTIONS : '') +
+    (holder.permissions.includes('terminal') ? TERMINAL_INSTRUCTIONS : '')
   const server = new McpServer(
     { name: 'hangar', title: 'Hangar', version: ctx.config.version },
     // The list never changes during a connection, so there is nothing to subscribe to.

@@ -77,10 +77,11 @@ export const terminalSessionView = z.object({
 })
 
 /**
- * What a computer's terminal agent can do beyond carrying keys and output (D99). The agent on a
- * computer is updated by hand, so an older one may lack these.
+ * What a computer's terminal agent can do beyond carrying keys and output (D99); `control` is Claude
+ * Code using a session (D103). The agent on a computer is updated by hand, so an older one may lack
+ * these.
  */
-export const TERMINAL_FEATURES = ['files', 'scroll'] as const
+export const TERMINAL_FEATURES = ['files', 'scroll', 'control'] as const
 export type TerminalFeature = (typeof TERMINAL_FEATURES)[number]
 
 /** The largest file the terminal takes, and the bytes of it sent in one message. */

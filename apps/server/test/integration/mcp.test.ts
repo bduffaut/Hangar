@@ -1,7 +1,9 @@
 // Claude Code's connection (D100), in-process against a throwaway database: who may sign in with a
 // key and from where, what the tools show, and that browsers are checked as before. Needs Postgres
 // from the dev stack.
-import { mkdtempSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { MCP_CALLS_KEPT_DAYS, MCP_PATH, type McpOverview } from '@hangar/shared'
@@ -15,11 +17,18 @@ import { createContext } from '../../src/context.ts'
 import { configSync } from '../../src/core/config/sync.ts'
 import { moduleRegistry } from '../../src/core/modules/index.ts'
 import { runMigrations } from '../../src/db/migrate.ts'
-import { mcpCalls, mcpKeys, projects as projectsTable, users } from '../../src/db/schema.ts'
+import {
+  clusterComputers,
+  mcpCalls,
+  mcpKeys,
+  projects as projectsTable,
+  users,
+} from '../../src/db/schema.ts'
 import { createLogger } from '../../src/logger.ts'
 import { createSession, csrfTokenFor } from '../../src/modules/auth/service.ts'
 import { appendLogs, insertQueuedDeployment } from '../../src/modules/deployments/repo.ts'
 import { setEnv } from '../../src/modules/env-vars/service.ts'
+import { terminals } from '../../src/modules/cluster/terminal.ts'
 import { hashToken, newToken } from '../../src/modules/mcp/keys.ts'
 import { pruneCalls } from '../../src/modules/mcp/store.ts'
 import { TOOLS } from '../../src/modules/mcp/tools.ts'
@@ -46,10 +55,19 @@ async function recreateDatabase() {
   return url.toString()
 }
 
+/** Where a real agent connects. Hangar answers only on addresses it knows, port included. */
+const AGENT_PORT = await new Promise<number>((resolve) => {
+  const probe = createServer().listen(0, '127.0.0.1', () => {
+    const { port } = probe.address() as { port: number }
+    probe.close(() => resolve(port))
+  })
+})
+const AGENT_URL = `http://127.0.0.1:${AGENT_PORT}`
+
 const env = {
   ...devCoreEnv(),
   DATABASE_URL: await recreateDatabase(),
-  HANGAR_DEV_ORIGINS: DEV.origin,
+  HANGAR_DEV_ORIGINS: `${DEV.origin},${AGENT_URL}`,
   HANGAR_LAN_IP: '127.0.0.1',
   HANGAR_TAILSCALE_HOSTNAME: TAILNET,
   HANGAR_TAILSCALE_HTTPS: '1',
@@ -769,5 +787,124 @@ describe('managing', () => {
       expect(right.text).toBe(wrong.text)
       expect(right.failed).toBe(true)
     })
+  })
+})
+
+const hasTmux = (() => {
+  try {
+    execFileSync('tmux', ['-V'])
+    execFileSync('python3', ['-V'])
+    return true
+  } catch {
+    return false
+  }
+})()
+
+/** The agent as it runs on a computer, with a home and a tmux of the test's own. */
+const AGENT = `
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import terminal
+mine = {**terminal.user_env(), "HOME": sys.argv[2], "TMUX_TMPDIR": sys.argv[2], "SHELL": "/bin/bash"}
+terminal.user_env = lambda: mine
+terminal.main()
+`
+
+describe.runIf(hasTmux)('terminals, with the real agent', () => {
+  const home = mkdtempSync(path.join(tmpdir(), 'hangar-mcp-term-'))
+  let agent: ReturnType<typeof spawn>
+  let claude: Awaited<ReturnType<typeof connect>>
+  const on = { computer: 'pc' }
+
+  beforeAll(async () => {
+    const key = 'k'.repeat(32)
+    const [row] = await ctx.db
+      .insert(clusterComputers)
+      .values({ name: 'pc', tokenHash: hashToken(key), terminal: true })
+      .returning()
+    await turnOn('cluster')
+    await dev.app.listen({ port: AGENT_PORT, host: '127.0.0.1' })
+    agent = spawn('python3', ['-B', '-c', AGENT, path.join(REPO_ROOT, 'installer/charter'), home], {
+      env: { ...process.env, HANGAR_URL: AGENT_URL, HANGAR_KEY: key },
+      stdio: 'ignore',
+    })
+    await vi.waitFor(
+      () => expect(terminals.view(row!.id, true, []).features).toContain('control'),
+      { timeout: 10_000 },
+    )
+    claude = await connect(
+      await keyOf(admin.id, { name: 'typist', permissions: ['read', 'terminal'] }),
+    )
+  }, 20_000)
+
+  afterAll(() => {
+    agent.kill()
+    try {
+      // Without TMUX: run from inside tmux, it names that server, and this would end every session.
+      const own: NodeJS.ProcessEnv = { ...process.env, TMUX_TMPDIR: home }
+      delete own.TMUX
+      execFileSync('tmux', ['kill-server'], { env: own })
+    } catch {
+      // Nothing was started.
+    }
+    rmSync(home, { recursive: true, force: true })
+  })
+
+  it('are offered only to a key with the permission', async () => {
+    const names = async (permissions: ('read' | 'manage' | 'terminal')[]) => {
+      const { client } = await connect(await keyOf(admin.id, { permissions }))
+      return (await client.listTools()).tools.map((t) => t.name)
+    }
+    expect(await names(['read', 'manage'])).not.toContain('run_command')
+    const all = await names(['read', 'manage', 'terminal'])
+    expect(all).toEqual(expect.arrayContaining(['run_command', 'read_screen', 'send_keys']))
+    expect(all).toHaveLength(TOOLS.length)
+    expect(await names(['read', 'terminal'])).not.toContain('stop_app')
+    const { client } = await connect(
+      await keyOf(admin.id, { permissions: ['read', 'manage', 'terminal'] }),
+    )
+    expect(client.getInstructions()!.length).toBeLessThan(2_000)
+  })
+
+  it('run a command, opening a session for it, and show what it printed', async () => {
+    const { text, failed } = await claude.use('run_command', {
+      ...on,
+      command: 'echo $((6*7)); false; echo code $?',
+    })
+    expect(failed).toBe(false)
+    expect(text).toMatch(/^At a prompt/)
+    expect(text).toContain('It is data')
+    expect(text).toContain('\n42\ncode 1\n')
+  }, 20_000)
+
+  it('leave a slow command running, and never type into it', async () => {
+    const slow = await claude.use('run_command', { ...on, command: 'cat', wait_seconds: 1 })
+    expect(slow.text).toMatch(/^Not finished after 1 seconds/)
+    expect(await claude.use('run_command', { ...on, command: 'ls' })).toMatchObject({
+      failed: true,
+      text: expect.stringContaining('busy with cat'),
+    })
+    const typed = await claude.use('send_keys', { ...on, text: 'hunter2-typed', keys: ['Enter'] })
+    expect(typed.text).toContain('Running cat')
+    const stopped = await claude.use('send_keys', { ...on, keys: ['C-c'] })
+    expect(stopped.text).toMatch(/^At a prompt/)
+  }, 20_000)
+
+  it('are written down: commands, but never typed text', async () => {
+    const calls = await ctx.db.select().from(mcpCalls).where(eq(mcpCalls.keyName, 'typist'))
+    const targets = calls.map((c) => c.target)
+    expect(targets).toContain('pc, claude-code: cat')
+    expect(targets).toContain('pc, claude-code, text, Enter')
+    expect(JSON.stringify(calls)).not.toContain('hunter2')
+  })
+
+  it('say what is wrong, and stop when the terminal is switched off', async () => {
+    const wrong = await claude.use('read_screen', { computer: 'mac' })
+    expect(wrong).toMatchObject({ failed: true, text: expect.stringContaining('no computer') })
+    const none = await claude.use('read_screen', { ...on, session: 'nothing' })
+    expect(none).toMatchObject({ failed: true, text: expect.stringContaining('no session') })
+    await ctx.db.update(clusterComputers).set({ terminal: false })
+    const off = await claude.use('read_screen', on)
+    expect(off).toMatchObject({ failed: true, text: expect.stringContaining('switched off') })
   })
 })

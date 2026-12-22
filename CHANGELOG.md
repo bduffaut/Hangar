@@ -15,6 +15,9 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   also deploy, start, stop, restart, roll back, install from the catalog, queue a job, and change
   `hangar.yml` after showing you the plan. It cannot delete anything, share apps, or touch secrets,
   accounts, backups and keys.
+- **Let it use terminals (D103).** Press **Let it use terminals** and Claude Code can open sessions on
+  your added computers, run commands, read the screen and type, in the same sessions you see in the
+  browser. Press **Update it** on each computer's terminal page first.
 - Keys are for admins, work only over Tailscale's HTTPS, are shown once, expire after 30, 90 or 365
   days, and can be revoked at any time. The page lists what each key was used for.
 - Values of environment variables are never shown, and are hidden in logs.
