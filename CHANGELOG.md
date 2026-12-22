@@ -10,7 +10,11 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 - **Settings → Claude Code (D100).** Make an access key, run the command it gives you, and Claude Code
   on your Mac or PC can look at your apps, their logs and deploys, metrics, security findings, added
-  computers and `hangar.yml`. It cannot change anything yet. Off until an admin turns it on.
+  computers and `hangar.yml`. Off until an admin turns it on.
+- **Let it manage apps (D102).** A new key only reads. Press **Let it manage apps** and Claude Code can
+  also deploy, start, stop, restart, roll back, install from the catalog, queue a job, and change
+  `hangar.yml` after showing you the plan. It cannot delete anything, share apps, or touch secrets,
+  accounts, backups and keys.
 - Keys are for admins, work only over Tailscale's HTTPS, are shown once, expire after 30, 90 or 365
   days, and can be revoked at any time. The page lists what each key was used for.
 - Values of environment variables are never shown, and are hidden in logs.

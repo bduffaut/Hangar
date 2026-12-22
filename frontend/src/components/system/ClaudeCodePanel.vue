@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {
+  MCP_GRANTS,
   MCP_KEY_DAYS,
   MCP_KEY_DAYS_DEFAULT,
   MCP_MODULE_ID,
+  type McpGrant,
   type McpKeyView,
   type McpOverview,
   mcpCopy as copy,
@@ -77,6 +79,21 @@ async function make() {
 const permissionsOf = (key: McpKeyView) =>
   key.permissions.map((p) => copy.permissions[p]).join(', ')
 
+const may = (key: McpKeyView, grant: McpGrant) => key.permissions.includes(grant)
+/** The key whose Claude Code has to reconnect before it notices a change. */
+const changed = ref('')
+
+async function toggleGrant(key: McpKeyView, grant: McpGrant) {
+  const giving = !may(key, grant)
+  if (giving) {
+    const { title, body, give } = copy.grants[grant]
+    if (!(await confirm({ title: title(key.name), body, action: give }))) return
+  }
+  const grants = MCP_GRANTS.filter((g) => (g === grant ? giving : may(key, g)))
+  data.value = await api('updateMcpKey', { params: { id: key.id }, body: { grants } })
+  changed.value = key.name
+}
+
 async function revoke(key: McpKeyView) {
   const ok = await confirm({
     title: copy.revokeTitle(key.name),
@@ -122,6 +139,7 @@ async function revoke(key: McpKeyView) {
           <p class="hg-muted">{{ copy.madeBody }}</p>
         </div>
 
+        <BaseMessage v-if="changed" tone="success">{{ copy.reconnect(changed) }}</BaseMessage>
         <p v-if="!data.keys.length" class="hg-muted">{{ copy.noKeys }}</p>
         <ul v-else class="hg-mcp-list" :aria-label="copy.keysTitle">
           <li v-for="key in data.keys" :key="key.id">
@@ -139,12 +157,23 @@ async function revoke(key: McpKeyView) {
                 {{ key.lastUsedAt ? copy.used(relativeTime(key.lastUsedAt, now)) : copy.neverUsed }}
               </p>
             </div>
-            <BaseButton
-              size="sm"
-              :label="copy.revoke"
-              :aria-label="`${copy.revoke} ${key.name}`"
-              :action="() => revoke(key)"
-            />
+            <div class="hg-mcp-actions">
+              <template v-for="grant in MCP_GRANTS" :key="grant">
+                <BaseButton
+                  v-if="may(key, grant) || (!data.problem && !key.expired)"
+                  size="sm"
+                  :label="may(key, grant) ? copy.grants[grant].take : copy.grants[grant].give"
+                  :aria-label="`${may(key, grant) ? copy.grants[grant].take : copy.grants[grant].give}: ${key.name}`"
+                  :action="() => toggleGrant(key, grant)"
+                />
+              </template>
+              <BaseButton
+                size="sm"
+                :label="copy.revoke"
+                :aria-label="`${copy.revoke} ${key.name}`"
+                :action="() => revoke(key)"
+              />
+            </div>
           </li>
         </ul>
       </div>
@@ -212,6 +241,11 @@ async function revoke(key: McpKeyView) {
 .hg-mcp-list li > div {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.hg-mcp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hg-space-2);
 }
 .hg-mcp-list p {
   margin: var(--hg-space-1) 0 0;

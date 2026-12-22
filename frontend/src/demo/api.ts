@@ -307,6 +307,7 @@ export async function demoCall(
         overview: demoCluster(),
       }
     case 'mcpOverview':
+    case 'updateMcpKey':
       return demoMcp()
     case 'radarOverview':
     case 'radarSweep':

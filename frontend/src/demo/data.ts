@@ -1453,7 +1453,7 @@ export function demoMcp(): McpOverview {
         id: 'key-1',
         name: 'Mac',
         username: demoSession.user.username,
-        permissions: ['read'],
+        permissions: ['read', 'manage'],
         createdAt: at(60 * 24 * 9),
         expiresAt: at(-60 * 24 * 81),
         expired: false,
@@ -1461,10 +1461,10 @@ export function demoMcp(): McpOverview {
       },
     ],
     calls: [
-      call(1, 4, 'get_build_log', 'blog'),
-      call(2, 5, 'list_deployments', 'blog'),
-      call(3, 6, 'get_app_logs', 'blgo', 'There is no app called blgo that this key can see.'),
-      call(4, 6, 'list_apps', null),
+      call(1, 4, 'get_build_log', 'blog #42'),
+      call(2, 6, 'deploy_app', 'blog'),
+      call(3, 7, 'get_app_logs', 'blgo', 'There is no app called blgo that this key can see.'),
+      call(4, 7, 'list_apps', null),
       call(5, 60 * 26, 'list_security_findings', null),
     ],
   }

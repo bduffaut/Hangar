@@ -2,7 +2,8 @@
 
 Connect Claude Code on your Mac or PC to Hangar, and ask it things like "why is blog down?" or "what
 did the last deploy break?". It looks at your apps, their logs and deploys, the metrics, what Security
-found, your added computers and `hangar.yml`. For now it can only look: it cannot change anything.
+found, your added computers and `hangar.yml`. If you let it, it can also deploy, start and stop apps,
+and change settings.
 
 It works only for admins, and only over Tailscale. The computer Claude Code runs on must be on your
 Tailscale network, and Hangar needs its `https://` Tailscale address
@@ -24,17 +25,44 @@ connect to a Claude Code session on that computer with Remote Control.
 
 - The server's CPU, memory, disk and temperature, and which modules are on.
 - The apps you can see yourself, with their addresses, settings and parts.
-- What an app printed, and the log of each deploy: up to 500 lines at a time.
+- What an app printed, and the log of each deploy and queued job: up to 500 lines at a time.
 - Metrics, what Security found, and your added computers, when those modules are on.
-- `hangar.yml`.
+- `hangar.yml`, and the apps in the catalog.
 
 It never gets the value of an environment variable, only the names. Hangar hides those values in logs
 too, but only where they appear exactly as you typed them. An app that prints other private things,
 such as its visitors' names, shows them to Claude Code as well.
 
+## Let it manage apps and settings
+
+A new key only reads. To let one do more:
+
+1. Open **Settings → Claude Code** at Hangar's `https://` Tailscale address.
+2. Press **Let it manage apps** beside the key and confirm.
+3. In Claude Code on that computer, type `/mcp` and reconnect **hangar**, so it sees the new tools.
+
+It can then, for the apps you can use yourself:
+
+- deploy, start, stop, restart and roll back;
+- install an app from the catalog, except one that needs a folder or a USB device picked: install that
+  from the Apps page. Claude Code asks you before accepting an app's terms;
+- queue a job for an added computer;
+- change `hangar.yml`. It first gets a plan of what would happen and should show it to you. Hangar
+  applies only that plan, and refuses if the file changed in between.
+
+Claude Code also asks you before it uses a tool, unless you told it not to for that tool.
+
+It cannot delete an app, storage or a database, share an app, restore a backup, see a secret, or touch
+accounts and access keys. Hangar refuses those even through `hangar.yml`. But a key that manages apps
+decides what code runs, and that code can read its own app's secrets, so give this only to a computer
+you trust.
+
+To take it back, press **Stop managing apps**. It counts from the next thing Claude Code tries, and it
+works from any address Hangar answers on.
+
 ## Access keys
 
-A key acts as the admin who made it, and every new key can only read. Hangar keeps no copy of the
+A key acts as the admin who made it, and every new key can only read until you let it do more. Hangar keeps no copy of the
 key, so a lost one cannot be shown again: revoke it and make another. Claude Code saves its key in a
 settings file on your computer, so treat that computer as holding a way in.
 
@@ -72,4 +100,6 @@ rely on that alone: what a key may do is checked by Hangar itself, whatever Clau
   address. Open Hangar at the `https://` one and make the key there.
 - **It cannot reach Hangar:** check that Tailscale is on, on that computer. Inside Ubuntu on Windows,
   check that Tailscale works in Ubuntu too.
+- **It has no tool for deploying or stopping:** the key only reads, or Claude Code has not reconnected
+  since you changed it. Type `/mcp` and reconnect **hangar**.
 - **Nothing is found there:** Claude Code may be turned off under **Settings → System → Modules**.

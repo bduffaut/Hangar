@@ -56,8 +56,9 @@ export async function getJob(db: Db, id: string): Promise<Job | null> {
   return row ?? null
 }
 
-export async function insertJob(db: Db, job: typeof clusterJobs.$inferInsert) {
-  await db.insert(clusterJobs).values(job)
+export async function insertJob(db: Db, job: typeof clusterJobs.$inferInsert): Promise<string> {
+  const [row] = await db.insert(clusterJobs).values(job).returning({ id: clusterJobs.id })
+  return row!.id
 }
 
 /** Changes a job only while it is still in `from`, so a cancel is never undone. */

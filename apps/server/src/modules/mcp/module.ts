@@ -1,6 +1,13 @@
 // The mcp module (D100): Claude Code on the owner's own computers, connected to Hangar with an
 // access key over Tailscale.
-import { contract, MCP_KEYS_MAX, MCP_MODULE_ID, MCP_PATH, type McpOverview } from '@hangar/shared'
+import {
+  contract,
+  MCP_KEYS_MAX,
+  MCP_MODULE_ID,
+  MCP_PATH,
+  type McpOverview,
+  type McpPermission,
+} from '@hangar/shared'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { Ctx } from '../../context.ts'
@@ -48,7 +55,7 @@ export const mcpModule = defineModule({
   id: MCP_MODULE_ID,
   name: 'Claude Code',
   description:
-    'Lets Claude Code on your own computers look at your apps, logs and settings, over Tailscale, with a key you make under Settings → Claude Code.',
+    'Lets Claude Code on your own computers look at your apps, logs and settings, and manage them if you allow it, over Tailscale, with a key you make under Settings → Claude Code.',
   settings: z.object({}),
   defaultEnabled: false,
   tasks: [{ name: 'prune', everyMinutes: 60, run: (ctx) => store.pruneCalls(ctx.db) }],
@@ -94,6 +101,24 @@ export const mcpModule = defineModule({
         command: `claude mcp add --transport http --scope user hangar ${url} --header "Authorization: Bearer ${token}"`,
         overview: await overview(ctx, null),
       }
+    })
+
+    // Giving a key more is as serious as making one. Taking it away works from anywhere.
+    route(http, contract.updateMcpKey, async ({ auth, params, body, request }) => {
+      const key = (await store.listKeys(ctx.db)).find((k) => k.key.id === params.id)?.key
+      const gone = new UserError(404, 'not_found', 'That key is gone already. Reload the page.')
+      if (!key) throw gone
+      const permissions: McpPermission[] = ['read', ...new Set(body.grants)]
+      const problem = problemFor(request)
+      if (problem && permissions.some((p) => !key.permissions.includes(p))) {
+        throw new UserError(403, 'tailscale_only', problem)
+      }
+      if (!(await store.setPermissions(ctx.db, key.id, permissions))) throw gone
+      ctx.log.info(
+        { key: key.name, permissions, user: auth.user.id },
+        'What an access key may do was changed',
+      )
+      return overview(ctx, problem)
     })
 
     // Works from anywhere the dashboard does: stopping a lost key must never wait for Tailscale.

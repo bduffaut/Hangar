@@ -15,7 +15,7 @@ import { createContext } from '../../src/context.ts'
 import { configSync } from '../../src/core/config/sync.ts'
 import { moduleRegistry } from '../../src/core/modules/index.ts'
 import { runMigrations } from '../../src/db/migrate.ts'
-import { mcpCalls, mcpKeys, users } from '../../src/db/schema.ts'
+import { mcpCalls, mcpKeys, projects as projectsTable, users } from '../../src/db/schema.ts'
 import { createLogger } from '../../src/logger.ts'
 import { createSession, csrfTokenFor } from '../../src/modules/auth/service.ts'
 import { appendLogs, insertQueuedDeployment } from '../../src/modules/deployments/repo.ts'
@@ -26,6 +26,8 @@ import { TOOLS } from '../../src/modules/mcp/tools.ts'
 import { insertProject } from '../../src/modules/projects/repo.ts'
 import { recordSweep } from '../../src/modules/radar/store.ts'
 import { seedSettings } from '../../src/modules/settings/service.ts'
+import * as projects from '../../src/modules/projects/repo.ts'
+import { replaceAppStorage } from '../../src/modules/storage/repo.ts'
 import { DEV_DATABASE_URL, devCoreEnv, REPO_ROOT } from './harness.ts'
 
 const TEST_DB = 'hangar_mcp_test'
@@ -400,7 +402,8 @@ describe('the tools', () => {
 
   it('are all listed, all read-only, with what they are for', async () => {
     const { tools } = await claude.client.listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(TOOLS.map((t) => t.name).sort())
+    const reading = TOOLS.filter((t) => t.permission === 'read')
+    expect(tools.map((t) => t.name).sort()).toEqual(reading.map((t) => t.name).sort())
     for (const t of tools) {
       expect(t.annotations?.readOnlyHint, t.name).toBe(true)
       expect(t.description, t.name).toBeTruthy()
@@ -545,5 +548,226 @@ describe('the tools', () => {
     expect(await ctx.db.select().from(mcpCalls)).toHaveLength(rows.length)
     await pruneCalls(ctx.db, new Date(Date.now() + (MCP_CALLS_KEPT_DAYS + 1) * 86_400_000))
     expect(await ctx.db.select().from(mcpCalls)).toEqual([])
+  })
+})
+
+describe('giving a key more', () => {
+  const listed = async (name: string) =>
+    ((await browser('GET', '/api/m/mcp/overview')).json() as McpOverview).keys.find(
+      (k) => k.name === name,
+    )!
+
+  it('adds and takes away managing, at once, and never more than that', async () => {
+    const token = await keyOf(admin.id, { name: 'grows' })
+    const { id } = await listed('grows')
+    const names = async () =>
+      (await (await connect(token)).client.listTools()).tools.map((t) => t.name)
+    const set = (grants: string[]) => browser('PUT', `/api/m/mcp/keys/${id}`, { grants })
+    expect(await names()).not.toContain('stop_app')
+    expect((await set(['manage'])).statusCode).toBe(200)
+    expect((await listed('grows')).permissions).toEqual(['read', 'manage'])
+    expect(await names()).toContain('stop_app')
+    expect((await set([])).statusCode).toBe(200)
+    expect(await names()).not.toContain('stop_app')
+    expect((await set(['desktop'])).statusCode).toBe(400)
+    expect((await browser('PUT', `/api/m/mcp/keys/${admin.id}`, { grants: [] })).statusCode).toBe(
+      404,
+    )
+  })
+
+  it('in production, gives only over HTTPS on the Tailscale name, but takes from anywhere', async () => {
+    await keyOf(admin.id, { name: 'prod-grows' })
+    const { id } = await listed('prod-grows')
+    const { token, sessionId } = await createSession(ctx, admin.id)
+    const signed = encodeURIComponent(prod.app.signCookie(token))
+    const put = (via: string, host: string, origin: string, grants: string[]) =>
+      prod.app.inject({
+        method: 'PUT',
+        url: `/api/m/mcp/keys/${id}`,
+        payload: { grants },
+        headers: {
+          host,
+          origin,
+          cookie: `${via === 'private' ? '__Host-' : ''}hangar_session=${signed}`,
+          'x-csrf-token': csrfTokenFor(prod.ctx, sessionId),
+          'x-hangar-entrypoint': via,
+        },
+      })
+    const lan = ['web', '127.0.0.1', 'http://127.0.0.1'] as const
+    expect((await put(...lan, ['manage'])).statusCode).toBe(403)
+    expect((await listed('prod-grows')).permissions).toEqual(['read'])
+    expect((await put('private', PROD.host, PROD.origin, ['manage'])).statusCode).toBe(200)
+    expect((await put(...lan, [])).statusCode).toBe(200)
+    expect((await listed('prod-grows')).permissions).toEqual(['read'])
+  })
+})
+
+describe('managing', () => {
+  let claude: Awaited<ReturnType<typeof connect>>
+  const app = async (name = 'blog') =>
+    (await projects.listProjects(ctx.db)).find((p) => p.name === name)!
+
+  beforeAll(async () => {
+    claude = await connect(
+      await keyOf(admin.id, { name: 'manager', permissions: ['read', 'manage'] }),
+    )
+    await configSync(ctx).exportNow()
+  })
+
+  it('says which tools change something, within Claude Code’s limits', async () => {
+    const { tools } = await claude.client.listTools()
+    const hints = Object.fromEntries(tools.map((t) => [t.name, t.annotations]))
+    expect(hints.stop_app).toMatchObject({ readOnlyHint: false, destructiveHint: true })
+    expect(hints.deploy_app).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+    expect(hints.plan_hangar_yml).toMatchObject({ readOnlyHint: true })
+    expect(claude.client.getInstructions()!.length).toBeLessThan(2_000)
+    // What only a person does has no tool at all.
+    expect(tools.filter((t) => /delete|remove|restore|secret|user|key/.test(t.name))).toEqual([])
+  })
+
+  it('deploys without waiting, and says how to look', async () => {
+    const head = vi.spyOn(ctx.git, 'headOf').mockResolvedValue('b'.repeat(40))
+    const { text, failed } = await claude.use('deploy_app', { app: 'blog' })
+    expect(failed).toBe(false)
+    expect(text).toMatch(/Deploy #2 of blog is queued.*get_build_log/)
+    head.mockRestore()
+    expect((await claude.use('deploy_app', { app: 'private-app' })).failed).toBe(true)
+  })
+
+  it('rolls back only to a deploy that went live', async () => {
+    const bad = await claude.use('roll_back_app', { app: 'blog', number: 1 })
+    expect(bad).toMatchObject({ failed: true, text: expect.stringContaining('went live') })
+    expect((await claude.use('roll_back_app', { app: 'blog', number: 99 })).failed).toBe(true)
+  })
+
+  it('stops an app, and cannot start one that never ran', async () => {
+    expect((await claude.use('stop_app', { app: 'blog' })).failed).toBe(false)
+    expect((await app()).desiredState).toBe('stopped')
+    expect(await claude.use('start_app', { app: 'blog' })).toMatchObject({
+      failed: true,
+      text: expect.stringContaining('not been deployed'),
+    })
+    expect((await claude.use('restart_app', { app: 'blog' })).failed).toBe(true)
+  })
+
+  it('installs from the catalog, leaving choices about the server to the dashboard', async () => {
+    const list = JSON.parse((await claude.use('list_catalog')).text) as {
+      id: string
+      mustAccept?: unknown
+      installOnlyInDashboard?: boolean
+    }[]
+    const media = list.find((t) => t.installOnlyInDashboard)!
+    const no = await claude.use('install_app', { catalog_id: media.id, name: 'media' })
+    expect(no).toMatchObject({ failed: true, text: expect.stringContaining('Apps page') })
+    const terms = list.find((t) => t.mustAccept && !t.installOnlyInDashboard)
+    if (terms) {
+      const asked = await claude.use('install_app', { catalog_id: terms.id, name: 'terms' })
+      expect(asked.failed).toBe(true)
+      expect(await app('terms')).toBeUndefined()
+    }
+    const kuma = await claude.use('install_app', { catalog_id: 'uptime-kuma', name: 'status' })
+    expect(kuma).toMatchObject({ failed: false, text: expect.stringContaining('Deploy #1') })
+    expect((await app('status')).hostnames).toEqual([])
+  })
+
+  it('queues a job and reads its log', async () => {
+    const { text, failed } = await claude.use('queue_pc_job', {
+      name: 'sort',
+      image: 'python:3.13',
+      command: 'echo hi',
+    })
+    expect(failed).toBe(false)
+    const id = /Queued as ([\w-]+)\./.exec(text)![1]!
+    expect((await claude.use('get_job_log', { id })).text).toBe('sort: waiting. No log yet.')
+  })
+
+  describe('hangar.yml', () => {
+    const plan = (old_text: string, new_text: string) =>
+      claude.use('plan_hangar_yml', { edits: [{ old_text, new_text }] })
+    const file = async () => (await configSync(ctx).read()).text!
+    /** The blog's section, from its name to the next app's. */
+    const blogEntry = async () => /^ {2}blog:\n(?: {4}.*\n)+/m.exec(await file())![0]
+
+    beforeAll(() => configSync(ctx).exportNow())
+
+    it('shows the plan, changes nothing, then applies exactly that', async () => {
+      const entry = await blogEntry()
+      const wanted = `${entry}    advanced: { cpus: 1.5 }\n`
+      const edits = [{ old_text: entry, new_text: wanted }]
+      const before = await file()
+      const planned = await claude.use('plan_hangar_yml', { edits })
+      expect(planned).toMatchObject({ failed: false, text: expect.stringContaining('~ blog') })
+      expect(await file()).toBe(before)
+      const code = /code (\w{16})$/.exec(planned.text)![1]!
+
+      const other = [{ old_text: entry, new_text: `${entry}    advanced: { cpus: 3 }\n` }]
+      const swapped = await claude.use('apply_hangar_yml', { edits: other, code })
+      expect(swapped).toMatchObject({ failed: true, text: expect.stringContaining('Nothing was') })
+      expect(await file()).toBe(before)
+
+      const done = await claude.use('apply_hangar_yml', { edits, code })
+      expect(done).toMatchObject({ failed: false, text: expect.stringContaining('Applied') })
+      expect((await app()).advanced).toMatchObject({ cpus: 1.5 })
+      expect(await file()).toContain('cpus: 1.5')
+      const [last] = (await browser('GET', '/api/config/history')).json().revisions
+      expect(last.source).toBe('mcp')
+    })
+
+    it('is refused when the file changed after the plan', async () => {
+      const edits = [{ old_text: 'cpus: 1.5', new_text: 'cpus: 2' }]
+      const planned = await claude.use('plan_hangar_yml', { edits })
+      const code = /code (\w{16})$/.exec(planned.text)![1]!
+      await ctx.db
+        .update(projectsTable)
+        .set({ memoryLimitMb: 777 })
+        .where(eq(projectsTable.name, 'blog'))
+      await configSync(ctx).exportNow()
+      const late = await claude.use('apply_hangar_yml', { edits, code })
+      expect(late).toMatchObject({ failed: true, text: expect.stringContaining('plan_hangar_yml') })
+      expect((await app()).advanced).toMatchObject({ cpus: 1.5 })
+    })
+
+    it('never deletes an app, or touches Claude Code’s own access', async () => {
+      const gone = await plan(await blogEntry(), '')
+      expect(gone).toMatchObject({ failed: true, text: expect.stringContaining('delete the app') })
+      const text = await file()
+      const own = /^ +mcp:\n(?: +.*\n)/m.exec(text)![0]
+      const off = await plan(own, own.replace('true', 'false'))
+      expect(off).toMatchObject({ failed: true, text: expect.stringContaining('own access') })
+      expect(await app()).toBeTruthy()
+    })
+
+    it('never takes storage away', async () => {
+      await replaceAppStorage(ctx.db, (await app()).id, {
+        volumes: [{ name: 'posts', mountPath: '/posts', libraryId: null }],
+      })
+      await configSync(ctx).exportNow()
+      const storage = /^ {4}storage:\n(?: {6}.*\n)+/m.exec(await blogEntry())![0]
+      const less = await plan(storage, '')
+      expect(less).toMatchObject({ failed: true, text: expect.stringContaining('storage away') })
+    })
+
+    it('says which text did not match, and refuses a mistake', async () => {
+      expect((await plan('not in there', 'x')).text).toContain('is not in hangar.yml')
+      expect((await plan('    ', 'x')).text).toContain('more than once')
+      const bad = await plan('cpus: 1.5', 'cpus: lots')
+      expect(bad).toMatchObject({
+        failed: true,
+        text: expect.stringContaining('Nothing was changed'),
+      })
+    })
+
+    it('cannot be used to guess a value that is not sealed yet', async () => {
+      const { store } = configSync(ctx)
+      const read = vi.spyOn(store, 'read').mockResolvedValue({
+        text: 'version: 1\napps:\n  blog:\n    env:\n      A: typed-in-plain\n',
+        hash: 'x',
+      } as never)
+      const right = await plan('typed', 'typed')
+      const wrong = await plan('nope', 'nope')
+      read.mockRestore()
+      expect(right.text).toBe(wrong.text)
+      expect(right.failed).toBe(true)
+    })
   })
 })
