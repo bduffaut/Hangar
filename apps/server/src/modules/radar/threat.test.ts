@@ -1,60 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { isProbe, parseAccessLog, type ProxyRequest, threatFindings } from './threat.ts'
+import { type ProxyRequest, threatFindings } from './threat.ts'
+import { classify } from './watch/classify.ts'
 
 const now = Date.parse('2026-12-12T10:00:00Z')
-const line = (o: Record<string, unknown>) =>
-  JSON.stringify({
-    StartUTC: '2026-12-12T09:50:00Z',
-    entryPointName: 'public',
-    ClientHost: '172.18.0.4',
-    RequestHost: 'wiki.example.com',
-    RequestPath: '/',
-    DownstreamStatus: 404,
-    ...o,
-  })
 const req = (ip: string, path: string, status: number): ProxyRequest => ({
   at: now,
   ip,
   host: 'wiki.example.com',
   path,
   status,
+  kind: classify({ target: path, status, agent: null }),
 })
 
 describe('threat detection', () => {
-  it("reads the proxy's log, by the visitor's own address", () => {
-    const text = [
-      line({ 'request_Cf-Connecting-Ip': '203.0.113.9', RequestPath: '/.env?x=1' }),
-      line({ entryPointName: 'web', ClientHost: '192.168.1.20', DownstreamStatus: 401 }),
-      line({ entryPointName: 'private' }), // Tailscale: the owner's own devices
-      line({ StartUTC: '2026-12-12T08:00:00Z' }), // too old
-      '{"StartUTC": "2026-12-12T09:5', // cut off
-    ].join('\n')
-    expect(parseAccessLog(text, now - 3_600_000)).toEqual([
-      {
-        at: Date.parse('2026-12-12T09:50:00Z'),
-        ip: '203.0.113.9',
-        host: 'wiki.example.com',
-        path: '/.env',
-        status: 404,
-      },
-      {
-        at: Date.parse('2026-12-12T09:50:00Z'),
-        ip: '192.168.1.20',
-        host: 'wiki.example.com',
-        path: '/',
-        status: 401,
-      },
-    ])
-  })
-
-  it('knows what scripts probe for', () => {
-    expect(isProbe('/.env')).toBe(true)
-    expect(isProbe('/WP-LOGIN.PHP')).toBe(true)
-    expect(isProbe('/.git/config')).toBe(true)
-    expect(isProbe('/environment')).toBe(false)
-    expect(isProbe('/blog/wp-tips')).toBe(false)
-  })
-
   it('finds password guessing at the dashboard and the apps', () => {
     const signIns = Array.from({ length: 12 }, (_, i) => ({
       at: now,

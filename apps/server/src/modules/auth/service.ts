@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import type { UserRole } from '@hangar/shared'
 import { hash, verify } from '@node-rs/argon2'
 import type { Ctx } from '../../context.ts'
-import { recordSignInFailure } from '../../core/security/events.ts'
+import { recordSignIn, recordSignInFailure } from '../../core/security/events.ts'
 import { UserError } from '../../errors.ts'
 import { setSettings } from '../settings/repo.ts'
 import {
@@ -170,6 +170,7 @@ export async function login(ctx: Ctx, username: string, password: string, ip?: s
     throw new AuthError(401, 'invalid_credentials', 'The username or password is not correct.')
   }
   failures.delete(name)
+  if (ip) await recordSignIn(ctx.db, ip, name)
   if (!user.passwordHash!.includes(CURRENT_HASH)) {
     await upgradePasswordHash(ctx.db, user.id, await hashPassword(password))
   }

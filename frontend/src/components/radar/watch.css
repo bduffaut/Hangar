@@ -1,0 +1,106 @@
+/* Shared by the parts of the Security page (D101). */
+.hg-watch-grid {
+  display: grid;
+  gap: var(--hg-space-5);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+.hg-watch-stack {
+  display: grid;
+  gap: var(--hg-space-5);
+}
+.hg-watch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hg-space-3);
+}
+.hg-watch-scroll {
+  overflow-x: auto;
+}
+.hg-watch-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.hg-watch-table th {
+  text-align: left;
+  font-size: var(--hg-size-sm);
+  font-weight: var(--hg-weight-medium);
+  color: var(--hg-ink-muted);
+  white-space: nowrap;
+}
+.hg-watch-table th,
+.hg-watch-table td {
+  padding: var(--hg-space-2) var(--hg-space-4) var(--hg-space-2) 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--hg-line) 60%, transparent);
+  vertical-align: middle;
+}
+.hg-watch-table tr:last-child td {
+  border-bottom: 0;
+}
+.hg-watch-table .is-number {
+  text-align: right;
+}
+.hg-watch-mono {
+  font-family: var(--hg-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+/* A state is always a word in a pill, never a colour alone. */
+.hg-watch-pill {
+  display: inline-block;
+  font-size: var(--hg-size-xs);
+  font-weight: var(--hg-weight-bold);
+  padding: 0.1rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: var(--hg-radius-pill);
+  white-space: nowrap;
+  color: var(--hg-ink-muted);
+}
+.hg-watch-pill.is-attacker,
+.hg-watch-pill.is-attack {
+  color: var(--hg-status-failed);
+}
+.hg-watch-pill.is-suspicious,
+.hg-watch-pill.is-odd {
+  color: var(--hg-caution);
+}
+.hg-watch-pill.is-blocked {
+  color: var(--hg-status-building);
+}
+/* An address stays on one line in a table; the table scrolls instead. */
+.hg-watch-table td > div.hg-watch-mono,
+.hg-watch-table .hg-watch-link {
+  white-space: nowrap;
+}
+.hg-watch-link {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 24px;
+  font: inherit;
+  text-align: left;
+  color: var(--hg-link);
+  cursor: pointer;
+}
+.hg-watch-link:hover {
+  text-decoration: underline;
+}
+.hg-watch-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hg-space-4);
+  margin: 0 0 var(--hg-space-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--hg-size-sm);
+  color: var(--hg-ink-muted);
+}
+.hg-watch-legend span {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: var(--hg-space-2);
+  border-radius: 2px;
+}

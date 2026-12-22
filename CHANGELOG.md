@@ -22,6 +22,22 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
   days, and can be revoked at any time. The page lists what each key was used for.
 - Values of environment variables are never shown, and are hidden in logs.
 
+### Security watches everything that comes in (2026-12-22)
+
+- **The Security page is a watch room now (D101).** A radar screen of who is attacking, a safety score
+  with what would raise it, and for the last day, week or month: requests, attack attempts, refused
+  and blocked requests, data sent, countries, targets and apps.
+- **Live requests** a few seconds after they come in, and a list of addresses with a danger score, a
+  made-up name to tell them apart, and everything suspicious they asked for.
+- **Blocking**, by hand for an address or range, or automatically for clear attackers (off until you
+  turn it on). Your own network, Tailscale and Cloudflare can never be blocked.
+- **Connections:** where each app connects on the internet, with odd ones marked.
+- **Activity:** sign-ins and changes in the dashboard, and every signed-in browser with **Sign out**.
+- **New checks:** a public app that gives out `.env` or `.git`, a sign-in from an address never used
+  before, and an app connecting somewhere apps rarely do.
+- The proxy's settings changed, so it restarts once during this update: apps are unreachable for a
+  few seconds.
+
 ### A terminal that works like a native one (2026-12-22)
 
 - **Pictures (D99).** Paste a picture with ⌘V or Ctrl+V, drop it on the terminal, or press **Add

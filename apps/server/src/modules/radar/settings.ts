@@ -7,6 +7,10 @@ export const radarSettings = z.object({
   alerts: z.enum(['high', 'medium', 'low', 'off']).default('high'),
   /** Read the SSH server's settings (/etc/ssh, read-only). */
   ssh: z.boolean().default(true),
+  /** Block an address by itself once it is clearly attacking (D101): a day, a week, a month. */
+  autoBlock: z.boolean().default(false),
+  /** Addresses and ranges never to block, like an office or a monitoring service. */
+  neverBlock: z.array(z.string().max(64)).max(100).default([]),
   /**
    * Explain (D82): a language model that explains a finding in plain words. It never changes
    * anything. The API key is not in hangar.yml: Settings keeps it sealed in the database.

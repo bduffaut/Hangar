@@ -28,6 +28,7 @@ import { executeBackupRun, recoverBackups, startDueBackup } from '../modules/bac
 import { configSync } from '../core/config/sync.ts'
 import { moduleRegistry } from '../core/modules/index.ts'
 import { pruneSecurityEvents } from '../core/security/events.ts'
+import { startWatch } from '../modules/radar/watch/service.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
 const RUN_CONCURRENCY = 3
@@ -196,11 +197,14 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   await checkConfig()
   const configTimer = setInterval(checkConfig, CONFIG_CHECK_MS)
   configTimer.unref()
+  // Counts traffic from the proxy's log, and keeps blocked addresses out (D101).
+  const stopWatch = startWatch(ctx)
   ctx.log.info('Worker started')
 
   return {
     async stop() {
       clearInterval(configTimer)
+      await stopWatch()
       await checking
       await ctx.queue.stopWorking()
       const inFlight = [...running.values()]

@@ -111,3 +111,16 @@ test('fix a Security finding from the page, with the change shown first', async 
   await page.keyboard.press('Escape')
   await expect(main(page).getByText(/ufw deny/)).toHaveCount(0)
 })
+
+test('block an attacker from the Security page', async ({ page }) => {
+  const walk = await start(page)
+  await walk.click(page.getByRole('link', { name: 'Security' }))
+  await walk.click(main(page).getByRole('button', { name: /203\.0\.113\.77/ }))
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('United States')
+  await walk.click(dialog.getByRole('button', { name: 'Block', exact: true }))
+  expect(walk.clicks).toBeLessThanOrEqual(3)
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Blocked' }).click()
+  await expect(main(page).getByText('203.0.113.77')).toBeVisible()
+})

@@ -125,27 +125,34 @@ providers:
 log:
   level: INFO
 
-# Radar (D82): refused requests only (4xx and 5xx), with only the fields its threat checks read,
-# into a volume core reads and empties. Nothing leaves the computer. The tunnel's visitors all
-# come from cloudflared, so their own address is kept from the header Cloudflare adds.
+# Security (D82, D101): one line for each request, with only the fields its checks read, into a
+# volume core reads and empties every few seconds. Nothing leaves the computer. The tunnel's
+# visitors all come from cloudflared, so their own address and country are kept from the headers
+# Cloudflare adds. A path can carry what follows its `?`: core looks at it and never stores it.
 accessLog:
   filePath: /var/log/traefik/access.log
   format: json
-  filters:
-    statusCodes: ['400-599']
+  # Blocked addresses are answered by Traefik itself, which it only logs with this on.
+  addInternals: true
   fields:
     defaultMode: drop
     names:
       StartUTC: keep
       entryPointName: keep
+      RouterName: keep
       ClientHost: keep
       RequestHost: keep
+      RequestMethod: keep
       RequestPath: keep
       DownstreamStatus: keep
+      DownstreamContentSize: keep
+      Duration: keep
     headers:
       defaultMode: drop
       names:
         Cf-Connecting-Ip: keep
+        Cf-Ipcountry: keep
+        User-Agent: keep
 
 global:
   checkNewVersion: false
