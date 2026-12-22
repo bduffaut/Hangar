@@ -19,8 +19,16 @@ import { acceptWebSocket } from '../../http/websocket.ts'
 import { isSessionCurrent } from '../auth/service.ts'
 import { availability, cameHome, isAway } from './availability.ts'
 import { readConnection } from './connection.ts'
-import { fits } from './plan.ts'
-import { nodeName, overview, removeNode, stopEverything, stopJob, syncQueue } from './service.ts'
+import {
+  later,
+  nodeName,
+  overview,
+  queueJob,
+  removeNode,
+  stopEverything,
+  stopJob,
+  syncQueue,
+} from './service.ts'
 import * as store from './store.ts'
 import { terminals } from './terminal.ts'
 
@@ -47,11 +55,6 @@ async function charterFile(name: string): Promise<string | null> {
   }
   return null
 }
-
-const later = (ctx: Ctx) =>
-  void syncQueue(ctx).catch((error: unknown) =>
-    ctx.log.warn({ err: error }, 'Could not update the job queue'),
-  )
 
 async function found<T>(row: Promise<T | null>): Promise<T> {
   const value = await row
@@ -224,18 +227,7 @@ export const clusterModule = defineModule({
     })
 
     route(http, contract.queueJob, async ({ body }) => {
-      const reported = (await store.listComputers(ctx.db)).flatMap((c) =>
-        c.report ? [{ ...c.report, gpu: !!c.report.gpu }] : [],
-      )
-      if (reported.length && !reported.some((c) => fits(body, c))) {
-        throw new UserError(
-          400,
-          'too_big',
-          'No computer has that much. Ask for fewer cores, less memory, or no graphics card.',
-        )
-      }
-      await store.insertJob(ctx.db, body)
-      later(ctx)
+      await queueJob(ctx, body)
       return overview(ctx)
     })
 

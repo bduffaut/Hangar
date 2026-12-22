@@ -57,7 +57,7 @@ export type ConfigAppliedView = z.infer<typeof configApplied>
 export const configRevision = z.object({
   id: z.string(),
   at: z.string(),
-  source: z.enum(['file', 'dashboard', 'cli', 'export', 'editor']),
+  source: z.enum(['file', 'dashboard', 'cli', 'export', 'editor', 'mcp']),
   changes: z.array(z.string()),
   problems: z.array(z.string()),
 })

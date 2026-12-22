@@ -1,4 +1,4 @@
-// Claude Code connected to Hangar over MCP (D100): access keys an admin makes for it, and the
+// Claude Code connected to Hangar over MCP (D100, D102): access keys an admin makes for it, and the
 // record of what each key was used for.
 import { z } from 'zod'
 
@@ -12,6 +12,10 @@ export const MCP_PATH = '/api/m/mcp/rpc'
  */
 export const MCP_PERMISSIONS = ['read', 'manage', 'terminal', 'desktop'] as const
 export type McpPermission = (typeof MCP_PERMISSIONS)[number]
+
+/** What an admin can add to a key today. `read` is always there. */
+export const MCP_GRANTS = ['manage'] as const satisfies readonly McpPermission[]
+export type McpGrant = (typeof MCP_GRANTS)[number]
 
 export const MCP_KEY_DAYS = [30, 90, 365] as const
 export const MCP_KEY_DAYS_DEFAULT = 90
@@ -32,6 +36,9 @@ export const mcpKeyCreate = z.object({
 })
 
 export const mcpKeyParams = z.object({ id: z.uuid() })
+
+/** Everything the key may do beside reading: what is left out is taken away. */
+export const mcpKeyUpdate = z.object({ grants: z.array(z.enum(MCP_GRANTS)).max(MCP_GRANTS.length) })
 
 export const mcpKeyView = z.object({
   id: z.string(),
