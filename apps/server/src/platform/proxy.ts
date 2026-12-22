@@ -8,6 +8,7 @@ import type { HttpsMode } from '@hangar/shared/config'
 /** Public path that answers a reachability check; core decides whether the token is real. */
 export const ADDRESS_CHECK_PATH = '/.well-known/hangar-check/'
 import { stringify } from 'yaml'
+import { blockedRules } from './net.ts'
 
 export interface AppRoute {
   name: string
@@ -54,6 +55,8 @@ export interface RoutingInput {
    * Let's Encrypt certificate, and plain HTTP for it is sent there (D80).
    */
   https?: { mode: HttpsMode; staging: boolean }
+  /** Addresses to turn away before any app sees them (D101), as `parseBlock` writes them. */
+  blocked?: string[]
 }
 
 interface Router {
@@ -62,7 +65,7 @@ interface Router {
   service: string
   priority?: number
   middlewares?: string[]
-  tls?: { certResolver: string }
+  tls?: { certResolver?: string }
 }
 
 interface Service {
@@ -111,6 +114,9 @@ export const VISITS_CHECK_ROUTER = 'hangar-visits-check'
 const VISITS_CHECK_SITE = '00000000-0000-4000-8000-000000000000'
 const VISITS_SERVICE = 'visits-collector'
 const VISITS_STRIP = 'visits-strip'
+
+/** Answers blocked addresses (D101). The watch knows their requests in the log by this name. */
+export const BLOCKED_ROUTER = 'hangar-blocked'
 
 /** Set by Traefik on every request to core, overwriting anything the client sent. */
 export const ENTRYPOINT_HEADER = 'X-Hangar-Entrypoint'
@@ -263,6 +269,33 @@ export function renderRouting(input: RoutingInput): DynamicConfig {
   secureTwin('address-check', routers['address-check'])
   if (routers.hooks) secureTwin('hooks', routers.hooks)
   if (tls) middlewares[TO_HTTPS] = { redirectScheme: { scheme: 'https', permanent: true } }
+
+  // Blocked addresses (D101) meet a router above all others. Traefik answers them itself with an
+  // empty 418, so they cost no app anything. Only where visitors from outside arrive: the
+  // dashboard's own `private` entrypoint is never touched, so nobody can lock themselves out.
+  const blocked = blockedRules(input.blocked ?? [])
+  if (blocked) {
+    routers[BLOCKED_ROUTER] = {
+      entryPoints: ['public'],
+      rule: blocked.tunnel,
+      priority: 100_000,
+      service: 'noop@internal',
+    }
+    routers[`${BLOCKED_ROUTER}-direct`] = {
+      entryPoints: ['web'],
+      rule: blocked.direct,
+      priority: 100_000,
+      service: 'noop@internal',
+    }
+    // Port 443 only matches routers with TLS. No resolver: it never asks for a certificate.
+    routers[`${BLOCKED_ROUTER}-secure`] = {
+      entryPoints: [SECURE_ENTRYPOINT],
+      rule: blocked.direct,
+      priority: 100_000,
+      service: 'noop@internal',
+      tls: {},
+    }
+  }
 
   middlewares[VISITS_CHECK_ROUTER] = {
     plugin: { [VISITS_PLUGIN]: { websiteId: VISITS_CHECK_SITE, scriptPath: VISITS_SCRIPT } },

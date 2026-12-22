@@ -29,6 +29,21 @@ describe('renderRouting', () => {
     expect(routers.hooks).toBeUndefined()
   })
 
+  it('answers blocked addresses itself, above every router, but never on the dashboard’s own way in (D101)', () => {
+    expect(Object.keys(renderRouting(lanOnly).http.routers).join()).not.toContain('blocked')
+    const { routers } = renderRouting({ ...lanOnly, blocked: ['203.0.113.7'] }).http
+    const names = Object.keys(routers).filter((n) => n.startsWith('hangar-blocked'))
+    expect(names).toHaveLength(3)
+    for (const name of names) {
+      expect(routers[name]).toMatchObject({ service: 'noop@internal', priority: 100_000 })
+      expect(routers[name]!.entryPoints).not.toContain('private')
+    }
+    expect(routers['hangar-blocked']!.rule).toContain('Cf-Connecting-Ip')
+    expect(routers['hangar-blocked-direct']!.rule).toBe('ClientIP(`203.0.113.7`)')
+    // Port 443 only looks at routers with TLS.
+    expect(routers['hangar-blocked-secure']!.tls).toEqual({})
+  })
+
   it('routes running apps to their current container', () => {
     const { routers, services } = renderRouting(lanOnly).http
     expect(routers['app-blog']).toEqual({

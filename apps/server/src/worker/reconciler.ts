@@ -8,6 +8,7 @@ import {
   listProjectRoutes,
   listProjects,
 } from '../modules/projects/repo.ts'
+import { blocksForProxy } from '../modules/radar/watch/service.ts'
 import { getSettings } from '../modules/settings/repo.ts'
 import { getTunnelToken } from '../modules/settings/secrets.ts'
 import { writeHttpsPorts } from '../modules/https/service.ts'
@@ -146,6 +147,7 @@ async function writeRouting(
       apps,
       visitors,
       https: settings.https,
+      blocked: await blocksForProxy(ctx),
     }),
   )
   if (changed) ctx.log.info({ apps: apps.length }, 'Routing updated')

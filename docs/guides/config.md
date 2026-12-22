@@ -170,6 +170,8 @@ modules:
     enabled: true
     alerts: high # high, medium, low or off: the least serious finding that sends an alert
     ssh: true # read SSH's settings on this computer
+    autoBlock: false # block addresses that are clearly attacking
+    neverBlock: [] # addresses that can never be blocked, such as 203.0.113.7 or 203.0.113.0/24
     explainer: # optional, off by default
       provider: ollama # ollama, anthropic, openai or off
       model: llama3.1 # the model's name at that provider, which you choose
@@ -180,9 +182,9 @@ modules:
 title, detail and steps are sent, never logs or env vars. For Anthropic or OpenAI, save an API key
 on the Security page; it is kept encrypted like any other secret.
 
-To see the refused requests, the proxy keeps a small log on this computer of requests it answered
-with an error: the time, the address, the site, the page and the status, nothing more. Security empties
-it once it passes 5 MB.
+To see who asks for what, the proxy writes each request to a small log on this computer, which
+Security reads and empties every few seconds. What is kept, and for how long, is in
+[Security](security.md#what-the-security-page-records).
 
 `sudo hangar radar sweep` looks now and lists the findings. It exits with 1 while anything serious
 is open, so you can use it in a script.

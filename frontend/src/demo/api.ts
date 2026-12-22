@@ -1,4 +1,4 @@
-import { catalogApp, imageTag, type EndpointName } from '@hangar/shared'
+import { catalogApp, imageTag, type EndpointName, type WatchRange } from '@hangar/shared'
 import {
   demoAccount,
   demoAlerts,
@@ -40,6 +40,7 @@ import {
   demoTeams,
 } from './data.ts'
 import { askToSignUp } from './mode.ts'
+import * as watch from './watch.ts'
 
 /** Thrown for anything the tour cannot do; the install prompt opens instead. */
 export class DemoActionError extends Error {
@@ -315,6 +316,30 @@ export async function demoCall(
         String(input.params?.key),
         Boolean((input.body as { ignored?: boolean })?.ignored),
       )
+    case 'watchOverview':
+      return watch.demoWatch((input.query?.range as WatchRange) ?? '24h')
+    case 'watchLive':
+      return watch.demoLive(Number(input.query?.after ?? 0))
+    case 'watchAddresses':
+      return watch.demoAddresses(input.query?.show === 'all')
+    case 'watchAddress': {
+      const found = watch.demoAddress(String(input.params?.address))
+      if (!found) throw notFound()
+      return found
+    }
+    case 'watchBlocks':
+      return watch.demoBlocks()
+    case 'blockAddress':
+      return watch.demoBlock(input.body as { address: string; hours: number | null })
+    case 'unblockAddress':
+      return watch.demoUnblock(String(input.params?.id))
+    case 'setAutoBlock':
+      return watch.demoAutoBlock(Boolean((input.body as { on?: boolean })?.on))
+    case 'watchConnections':
+    case 'checkConnections':
+      return watch.demoConnections()
+    case 'watchActivity':
+      return watch.demoActivity()
     case 'flightStats':
       return demoStats()
     case 'systemInfo':

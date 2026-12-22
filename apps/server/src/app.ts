@@ -2,6 +2,7 @@ import { configRoutes } from './core/config/routes.ts'
 import type { Ctx } from './context.ts'
 import { configSync } from './core/config/sync.ts'
 import { moduleRoutes } from './core/modules/routes.ts'
+import { recordChanges } from './http/changes.ts'
 import { createHttpServer } from './http/server.ts'
 import { addSecurityHeaders, serveDashboard } from './http/web.ts'
 import { addonRoutes } from './modules/addons/routes.ts'
@@ -41,6 +42,7 @@ export function buildApp(ctx: Ctx) {
     if (!request.url.startsWith('/api/') || request.url.startsWith('/api/auth/')) return
     sync.scheduleExport()
   })
+  recordChanges(http)
   // Routes go in a child scope so they register after the cookie and rate-limit plugins load.
   http.app.register(async (scope) => {
     const scoped = { ...http, app: scope }
