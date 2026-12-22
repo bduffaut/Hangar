@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import os
+import shutil
 import socket
 import struct
 import sys
@@ -135,6 +136,85 @@ class Sessions(unittest.TestCase):
         listed = "main\t1\t1700000000\tclaude\nshell-2\t0\t1700000000\t-bash\nold\t0\t1700000000\n"
         with mock.patch.object(terminal, "tmux", return_value=listed):
             self.assertEqual([s["running"] for s in terminal.list_sessions()], ["claude", None, None])
+
+
+@unittest.skipUnless(shutil.which("tmux"), "needs tmux")
+class Control(unittest.TestCase):
+    """The steps Claude Code takes in a session, in a real tmux of the test's own."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        env = {**terminal.user_env(), "HOME": self.home, "TMUX_TMPDIR": self.home, "SHELL": "/bin/bash"}
+        patcher = mock.patch.object(terminal, "user_env", return_value=env)
+        patcher.start()
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.addCleanup(patcher.stop)
+        self.addCleanup(terminal.tmux, "kill-server")
+
+    def do(self, do, **more):
+        return terminal.control({"do": do, "session": "work", **more})
+
+    def until(self, ready, seconds=10, **more):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            seen = self.do("read", **more)
+            if ready(seen):
+                return seen
+            time.sleep(0.05)
+        raise AssertionError(f"never happened: {seen}")
+
+    def refused(self, *args, **more):
+        with self.assertRaises(terminal.Refused) as caught:
+            self.do(*args, **more)
+        return str(caught.exception)
+
+    def open(self):
+        self.assertTrue(self.do("open")["made"])
+        self.until(lambda s: s["prompt"] and s["text"].strip())
+
+    def test_runs_a_command_and_reads_only_what_it_printed(self):
+        self.open()
+        self.assertFalse(self.do("open")["made"])
+        self.do("run", text="echo earlier")
+        self.until(lambda s: s["prompt"] and s["text"].count("earlier") >= 2)
+        line = self.do("run", text="seq 1 200; echo Enter")["line"]
+        seen = self.until(lambda s: s["prompt"] and "\n200\nEnter" in s["text"], since=line, lines=1000)
+        self.assertNotIn("earlier", seen["text"])
+        self.assertIn("\n1\n2\n", seen["text"])
+        self.assertEqual(self.do("read", lines=3)["text"].count("\n"), 2)
+
+    def test_never_types_a_command_into_a_program(self):
+        self.open()
+        self.do("run", text="cat")
+        self.until(lambda s: s["program"] == "cat")
+        self.assertIn("busy with cat", self.refused("run", text="rm -rf x"))
+        self.do("keys", text="hello", keys=["Enter"])
+        self.until(lambda s: s["text"].count("hello") == 2)
+        self.do("keys", keys=["C-c"])
+        self.until(lambda s: s["prompt"])
+
+    def test_a_script_and_a_kept_program_are_not_a_prompt(self):
+        self.open()
+        with open(os.path.join(self.home, "slow.sh"), "w") as file:
+            file.write("read x\n")
+        self.do("run", text="bash ~/slow.sh")
+        self.until(lambda s: not s["prompt"])
+        time.sleep(0.3)
+        self.assertIn("busy", self.refused("run", text="ls"))
+        terminal.tmux("new-session", "-d", "-s", "kept", terminal.kept_command({"name": "kept", "command": "read x"}))
+        time.sleep(0.5)
+        self.assertFalse(terminal.look("kept")["prompt"])
+
+    def test_refuses_what_it_should(self):
+        self.assertIn("no session", self.refused("read"))
+        self.assertIn("folder", self.refused("open", folder="/not/there"))
+        self.open()
+        self.assertIn("one line", self.refused("run", text="ls\nrm x"))
+        self.assertIn("cannot be typed", self.refused("keys", keys=["F1; kill-server"]))
+        self.assertIn("not know", self.refused("erase"))
+        for name in ("a:b", "", "x" * 40, None, "=work"):
+            with self.assertRaises(terminal.Refused):
+                terminal.control({"do": "read", "session": name})
 
 
 class FakeHangar:

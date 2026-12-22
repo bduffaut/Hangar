@@ -3,7 +3,7 @@
 Connect Claude Code on your Mac or PC to Hangar, and ask it things like "why is blog down?" or "what
 did the last deploy break?". It looks at your apps, their logs and deploys, the metrics, what Security
 found, your added computers and `hangar.yml`. If you let it, it can also deploy, start and stop apps,
-and change settings.
+change settings, and use the terminals on your computers.
 
 It works only for admins, and only over Tailscale. The computer Claude Code runs on must be on your
 Tailscale network, and Hangar needs its `https://` Tailscale address
@@ -60,6 +60,32 @@ you trust.
 To take it back, press **Stop managing apps**. It counts from the next thing Claude Code tries, and it
 works from any address Hangar answers on.
 
+## Let it use your computers' terminals
+
+This lets Claude Code on one computer work on another, such as from your Mac on your PC.
+
+1. Set up the computer and its terminal first ([Computers](computers.md)), and leave its terminal
+   switched on.
+2. Open that computer's terminal in Hangar once. If it offers an update, press **Update it**: an older
+   one cannot do this.
+3. Open **Settings → Claude Code** at Hangar's `https://` Tailscale address, press **Let it use
+   terminals** beside the key, and confirm.
+4. In Claude Code, type `/mcp` and reconnect **hangar**.
+
+It can then open a session, run a command and read what it printed, read a session's screen, and type
+or press keys in one. It works in a session called `claude-code` unless you ask for another. Open that
+session in the browser to watch, or to type in it yourself. It does not type a command into a session
+that is busy with a program.
+
+**This is everything your own account on that computer can do**, on every computer whose terminal is
+on: read, change and delete your files, and use whatever is signed in there. Hangar does not ask you
+each time, though Claude Code does, unless you told it not to. Give it only to a computer you trust as
+much as the ones it can reach.
+
+To take it back, press **Stop using terminals**. A command that is already running keeps running: end
+its session on the computer's terminal page. Switching a computer's terminal off stops it for that
+computer.
+
 ## Access keys
 
 A key acts as the admin who made it, and every new key can only read until you let it do more. Hangar keeps no copy of the
@@ -84,7 +110,8 @@ Changing your password, or signing out everywhere, does not stop your keys.
 ## See what it did
 
 **What Claude Code did** lists the last 100 things each key asked for: the tool, the app it was about,
-when, and why it failed if it did. Hangar keeps the list for 30 days, and never keeps the answers.
+when, and why it failed if it did. For a terminal that includes the command, but not text it typed into
+a program, which may be a password. Hangar keeps the list for 30 days, and never keeps the answers.
 
 ## Stay safe
 
@@ -102,4 +129,6 @@ rely on that alone: what a key may do is checked by Hangar itself, whatever Clau
   check that Tailscale works in Ubuntu too.
 - **It has no tool for deploying or stopping:** the key only reads, or Claude Code has not reconnected
   since you changed it. Type `/mcp` and reconnect **hangar**.
+- **It says the terminal agent is too old:** open that computer's terminal in Hangar and press
+  **Update it**.
 - **Nothing is found there:** Claude Code may be turned off under **Settings → System → Modules**.

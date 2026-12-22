@@ -12,7 +12,34 @@ import {
   terminalFileAnswer,
   terminalMessage,
 } from '@hangar/shared'
+import { z } from 'zod'
+import { UserError } from '../../errors.ts'
 import type { WebSocketConnection } from '../../http/websocket.ts'
+
+/** One quick step in a session, for Claude Code (D103). Waiting for a program is the caller's. */
+export type ControlStep = { session: string } & (
+  | { do: 'open'; folder?: string }
+  /** `since` is the `line` a step gave: only what came after it. */
+  | { do: 'read'; lines: number; since?: number }
+  | { do: 'run'; text: string }
+  | { do: 'keys'; text: string; keys: readonly string[] }
+)
+
+const controlAnswer = z.object({
+  id: z.number().int(),
+  error: z.string().max(300).optional(),
+  made: z.boolean().optional(),
+  text: z.string().max(200_000).default(''),
+  line: z.number().int().optional(),
+  /** The program in front, and whether it is a shell waiting for a command. */
+  program: z.string().max(100).default(''),
+  prompt: z.boolean().default(false),
+  folder: z.string().max(300).default(''),
+})
+export type ControlAnswer = z.infer<typeof controlAnswer>
+
+/** The computer answers a step at once, unless its connection is gone. */
+const CONTROL_WAIT_MS = 15_000
 
 type TerminalView = ComputerView['terminal']
 type SessionView = TerminalView['sessions'][number]
@@ -43,6 +70,9 @@ interface Link {
   kept: KeptStatus[]
   features: TerminalFeature[]
   nextChannel: number
+  /** Steps the computer has not answered yet. */
+  steps: Map<number, { answer: (a: ControlAnswer) => void; lost: () => void }>
+  nextStep: number
 }
 
 /** The two-byte channel number that starts every data message between core and an agent. */
@@ -141,6 +171,8 @@ export class Terminals {
       kept: [],
       features: [],
       nextChannel: 1,
+      steps: new Map(),
+      nextStep: 1,
     }
     this.links.set(computerId, link)
     this.log.info({ computerId }, 'A computer’s terminal agent connected')
@@ -164,6 +196,9 @@ export class Terminals {
       if (message.type === 'sessions') {
         const read = readSessions(message)
         if (read) Object.assign(link, read)
+      } else if (message.type === 'control') {
+        const answer = controlAnswer.safeParse(message)
+        if (answer.success) link.steps.get(answer.data.id)?.answer(answer.data)
       } else if (message.type === 'closed' && typeof message.channel === 'number') {
         const channel = link.channels.get(message.channel)
         if (!channel) return
@@ -237,6 +272,39 @@ export class Terminals {
     return true
   }
 
+  /** Takes one step in a session on the computer, and gives its answer. */
+  async control(computerId: string, name: string, step: ControlStep): Promise<ControlAnswer> {
+    const link = this.links.get(computerId)
+    const offline = () =>
+      new UserError(
+        409,
+        'offline',
+        `${name} is not connected, or did not answer.`,
+        'Check that it is on and online, then look before trying again.',
+      )
+    if (!link) throw offline()
+    if (!link.features.includes('control')) {
+      throw new UserError(
+        409,
+        'agent_old',
+        `The terminal agent on ${name} is too old for this.`,
+        `The user can open ${name}’s terminal in Hangar, which offers the update.`,
+      )
+    }
+    const id = link.nextStep++
+    const answer = await new Promise<ControlAnswer>((resolve, reject) => {
+      const lost = () => reject(offline())
+      const timer = setTimeout(lost, CONTROL_WAIT_MS)
+      link.steps.set(id, {
+        answer: (a) => (clearTimeout(timer), resolve(a)),
+        lost: () => (clearTimeout(timer), lost()),
+      })
+      link.agent.send(JSON.stringify({ type: 'control', id, ...step }))
+    }).finally(() => link.steps.delete(id))
+    if (answer.error) throw new UserError(409, 'refused', answer.error)
+    return answer
+  }
+
   /** Tells the computer how many programs to keep running, after a change in the dashboard. */
   setKept(computerId: string, kept: KeptSession[], stop: KeptSession[] = []) {
     const names = stop.map((k) => k.name)
@@ -270,6 +338,7 @@ export class Terminals {
     this.links.delete(computerId)
     for (const channel of link.channels.values()) channel.browser.close(code, reason)
     link.channels.clear()
+    for (const step of [...link.steps.values()]) step.lost()
     link.agent.close(1000, 'Replaced')
   }
 

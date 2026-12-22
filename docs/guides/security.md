@@ -59,7 +59,8 @@ can ask for it, to find devices at home) also answers on your home network, at i
   Tailscale's own sign-in, with its two-factor options, is the first door.
 - **A key for Claude Code opens your logs and settings.** It is off until an admin turns it on. A new
   key can only read. If you let it manage apps, it decides what code runs on your server, though it
-  cannot delete apps or storage, or touch secrets, accounts and backups. Keys work only over
+  cannot delete apps or storage, or touch secrets, accounts and backups. If you let it use terminals, it
+  can do everything your own account can on each computer whose terminal is on. Keys work only over
   Tailscale; revoke one under Settings → Claude Code if you lose that computer.
 - **Many apps make their first visitor the admin.** Set up an app right after installing it,
   before you share the computer or give it a public address.

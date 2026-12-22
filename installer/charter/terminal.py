@@ -5,7 +5,8 @@ Keeps one WebSocket open to Hangar. Through it Hangar opens terminals in the bro
 session of the person who set this computer up, so work keeps running when a tab closes or a
 phone loses signal. It also keeps chosen programs running in their own sessions, such as
 `claude remote-control`, and starts them again when they stop. Pictures and files pasted or dropped
-in the browser are saved here, in ~/.hangar/files, so a program can open them (D99).
+in the browser are saved here, in ~/.hangar/files, so a program can open them (D99). Claude Code can
+use the same sessions through Hangar, when an admin gave its key that permission (D103).
 
 Runs as that person (the systemd unit's User=), never as root. Standard library only.
 """
@@ -42,12 +43,20 @@ QUICK_TIMES = 3
 FAILING_WAIT = 300
 SESSION_NAME = "abcdefghijklmnopqrstuvwxyz0123456789-"
 # What this agent can do beyond carrying keys and output, so an older one is not asked for it.
-FEATURES = ["files", "scroll"]
+FEATURES = ["files", "scroll", "control"]
 MAX_FILE = 25 * 1024 * 1024
 # Pasted files are for a program to pick up now, not for keeping.
 FILE_DAYS = 30
 FILE_NAME = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
 MAX_SCROLL = 200
+# What one answer about a session's screen may hold; Hangar takes messages of up to 1 MB.
+MAX_SCREEN_LINES = 1000
+MAX_SCREEN_CHARS = 100_000
+MAX_TYPED = 8000
+KEYS = {
+    "Enter", "Escape", "Tab", "BTab", "Space", "BSpace", "Up", "Down", "Left", "Right", "Home", "End",
+    "PageUp", "PageDown", "C-a", "C-c", "C-d", "C-e", "C-l", "C-r", "C-u", "C-z",
+}
 SHELLS = {"bash", "zsh", "fish", "sh", "dash", "ksh", "tmux", "login"}
 
 
@@ -383,6 +392,94 @@ def list_sessions():
     return sessions
 
 
+class Refused(Exception):
+    """Why something asked of a session was not done, in words for the person asking."""
+
+
+def at_prompt(pid, program):
+    """Whether a pane is a shell waiting for a command, so typing one runs it and nothing else.
+
+    tmux names the program in front, but a script and a kept program are shells too. A shell at its
+    prompt is itself in front, and was not started with a command to run (-c).
+    """
+    if program.lstrip("-") not in SHELLS:
+        return False
+    try:
+        with open(f"/proc/{int(pid)}/stat") as file:
+            group, _, _, front = file.read().rsplit(")", 1)[1].split()[2:6]
+        with open(f"/proc/{int(pid)}/cmdline") as file:
+            words = file.read().split("\0")[1:]
+    except (OSError, ValueError, IndexError):
+        return False
+    return group == front and not any(w[:1] == "-" and w[:2] != "--" and "c" in w for w in words)
+
+
+def look(session):
+    """How a session is now, or None when there is no such session."""
+    fields = ("pane_pid", "history_size", "history_limit", "cursor_y", "pane_in_mode", "pane_current_command", "pane_current_path")
+    told = tmux("display-message", "-p", "-t", f"={session}:", "\t".join("#{%s}" % f for f in fields))
+    parts = (told or "").rstrip("\n").split("\t")
+    if len(parts) != len(fields) or not parts[0].isdigit():
+        return None
+    pid, history, limit, cursor, mode, program, folder = parts
+    return {
+        "history": int(history), "limit": int(limit), "line": int(history) + int(cursor), "scrolled": mode != "0",
+        "program": program[:40], "folder": folder[:300], "prompt": at_prompt(pid, program),
+    }
+
+
+def control(message):
+    """One step in a session for Claude Code (D103). Each is quick: Hangar does the waiting."""
+    session, do = message.get("session"), message.get("do")
+    if not isinstance(session, str) or not 0 < len(session) <= 31 or any(c not in SESSION_NAME for c in session):
+        raise Refused("That session name is not allowed.")
+    now = look(session)
+    if do == "open":
+        if now:
+            return {"made": False, "program": now["program"], "prompt": now["prompt"], "folder": now["folder"]}
+        folder = os.path.expanduser(str(message.get("folder") or "~").replace("~", user_env()["HOME"], 1))
+        if not os.path.isdir(folder):
+            raise Refused("There is no such folder on this computer.")
+        if tmux("new-session", "-d", "-s", session, "-x", "160", "-y", "50", "-c", folder) is None:
+            raise Refused("The session could not be started.")
+        return {"made": True, "program": "", "prompt": False, "folder": folder[:300]}
+    if not now:
+        raise Refused(f"There is no session called {session} on this computer.")
+    pane = f"={session}:"
+    if do == "read":
+        lines = max(1, min(int(message.get("lines") or 50), MAX_SCREEN_LINES))
+        since = message.get("since")
+        # Lines are counted from the top of the history, which only holds while none were dropped.
+        counted = isinstance(since, int) and now["history"] < now["limit"] * 0.85 and since <= now["line"]
+        start = since - now["history"] if counted else now["line"] - now["history"] + 1 - lines
+        text = tmux("capture-pane", "-p", "-J", "-t", pane, "-S", str(start))
+        if text is None:
+            raise Refused("The screen could not be read.")
+        # -J puts wrapped lines back together, and pads every line with spaces.
+        rows = [row.rstrip() for row in text.rstrip().split("\n")]
+        newest = "\n".join(rows[-lines:])[-MAX_SCREEN_CHARS:]
+        return {"text": newest, "program": now["program"], "prompt": now["prompt"], "folder": now["folder"]}
+    if do not in ("run", "keys"):
+        raise Refused("This computer does not know how to do that.")
+    text, keys = str(message.get("text") or ""), message.get("keys") or []
+    if len(text) > MAX_TYPED or not isinstance(keys, list) or len(keys) > 20 or any(k not in KEYS for k in keys):
+        raise Refused("That cannot be typed.")
+    if do == "run":
+        if not now["prompt"]:
+            raise Refused(f"{session} is busy with {now['program']}, so nothing was typed.")
+        if not text.strip() or "\n" in text or "\r" in text:
+            raise Refused("Give one command, on one line.")
+        keys = ["Enter"]
+    if now["scrolled"]:
+        tmux("send-keys", "-t", pane, "-X", "cancel")
+    # -l types the text as it is, so a word like Enter in it is not taken for the key.
+    if text and tmux("send-keys", "-t", pane, "-l", "--", text) is None:
+        raise Refused("It could not be typed.")
+    if keys and tmux("send-keys", "-t", pane, *keys) is None:
+        raise Refused("The keys could not be pressed.")
+    return {"line": now["line"]}
+
+
 def kept_command(entry):
     """The kept program, run by a login shell so it finds what ~/.profile adds to PATH."""
     shell = user_env()["SHELL"]
@@ -541,6 +638,17 @@ class Agent:
             channel.paused = True
         elif kind == "resume" and channel:
             channel.paused = False
+        elif kind == "control":
+            answer = {"type": "control", "id": message.get("id")}
+            try:
+                answer.update(control(message))
+            except Refused as error:
+                answer["error"] = str(error)
+            except (TypeError, ValueError):
+                answer["error"] = "This computer could not read that."
+            self.link.send_json(answer)
+            if answer.get("made"):
+                self.next_keep = min(self.next_keep, time.monotonic() + 0.5)
         elif kind == "end":
             session = str(message.get("session") or "")
             if session and all(c in SESSION_NAME for c in session):

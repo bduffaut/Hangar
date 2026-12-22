@@ -201,6 +201,37 @@ describe('terminals on a computer', () => {
     expect(terminals.view('other', true, kept).kept[0]!.state).toBe('unknown')
   })
 
+  it('takes a step in a session, and matches each answer to its question', async () => {
+    const terminals = new Terminals(quiet)
+    const agent = fake()
+    terminals.attachAgent('pc', agent.ws, [])
+    const read = () => terminals.control('pc', 'PC', { do: 'read', session: 'main', lines: 5 })
+    await expect(terminals.control('mac', 'Mac', { do: 'open', session: 'a' })).rejects.toThrow(
+      'Mac is not connected',
+    )
+    // From before it could: nothing is sent.
+    const sent = agent.sent.length
+    await expect(read()).rejects.toThrow('too old')
+    expect(agent.sent).toHaveLength(sent)
+
+    agent.say(JSON.stringify({ type: 'sessions', sessions: [], kept: [], features: ['control'] }))
+    const [one, two] = [read(), read()]
+    const ids = agent
+      .json()
+      .filter((m) => m.type === 'control')
+      .map((m) => m.id)
+    expect(agent.json().at(-1)).toMatchObject({ do: 'read', session: 'main', lines: 5 })
+    agent.say(JSON.stringify({ type: 'control', id: ids[1], text: 'second', prompt: true }))
+    agent.say(JSON.stringify({ type: 'control', id: ids[0], error: 'There is no session.' }))
+    agent.say(JSON.stringify({ type: 'control', id: 999, text: 'nobody asked' }))
+    await expect(one).rejects.toThrow('There is no session.')
+    expect(await two).toMatchObject({ text: 'second', prompt: true })
+
+    const cutOff = read()
+    agent.hangUp()
+    await expect(cutOff).rejects.toThrow('did not answer')
+  })
+
   it('pauses the computer while a browser falls behind', async () => {
     const terminals = new Terminals(quiet)
     const agent = fake()
