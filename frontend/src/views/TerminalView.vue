@@ -4,20 +4,34 @@ import type { ComputerView } from '@hangar/shared'
 import type { FitAddon } from '@xterm/addon-fit'
 import type { Terminal } from '@xterm/xterm'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import PageHeader from '../components/PageHeader.vue'
+import { useClipboard } from '../composables/useClipboard.ts'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { isDemo } from '../demo/mode.ts'
-import { closedBecause, ctrlOf, EXTRA_KEYS, retryDelay, terminalUrl } from '../lib/terminal.ts'
+import {
+  clipboardKey,
+  closedBecause,
+  ctrlOf,
+  EXTRA_KEYS,
+  nextSessionName,
+  osc52Text,
+  retryDelay,
+  screenText,
+  terminalUrl,
+} from '../lib/terminal.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { terminal as colors } from '../theme/tokens.ts'
-import { BaseButton, BaseMessage, BaseSkeleton } from '../ui/index.ts'
+import { BaseButton, BaseMessage, BaseSkeleton, useConfirmAction } from '../ui/index.ts'
 
 // A terminal on an added computer (D91), in the browser. Each session is a tmux session there, so
 // closing this page or losing signal leaves the work running; opening it again picks it up.
 const route = useRoute()
+const router = useRouter()
 const session = useSessionStore()
+const confirm = useConfirmAction()
+const toClipboard = useClipboard()
 
 const id = computed(() => String(route.params.id))
 const name = computed(() => String(route.params.session || 'main'))
@@ -66,6 +80,9 @@ async function makeTerminal() {
     fontSize: window.innerWidth < 600 ? 12 : 14,
     scrollback: 5000,
     allowProposedApi: false,
+    // Claude Code and other full-screen programs take the mouse; Option-drag on a Mac (Shift-drag
+    // elsewhere) still selects text in the browser.
+    macOptionClickForcesSelection: true,
     theme: {
       background,
       foreground,
@@ -85,6 +102,22 @@ async function makeTerminal() {
   made.loadAddon(fit)
   made.open(box.value!)
   fit.fit()
+  // Copies made inside the session (tmux copy mode, Claude Code's /copy) arrive as OSC 52.
+  made.parser.registerOscHandler(52, (data) => {
+    const text = osc52Text(data)
+    if (text) void fromProgram(text)
+    return true
+  })
+  made.attachCustomKeyEventHandler((event) => {
+    const key = clipboardKey(event)
+    if (key === 'copy') {
+      event.preventDefault()
+      void copy()
+      return false
+    }
+    // Returning false lets the browser paste into the terminal as Ctrl+V would.
+    return key !== 'paste'
+  })
   made.onData((data) => {
     if (ctrl.value && data.length === 1) {
       ctrl.value = false
@@ -161,6 +194,87 @@ async function paste() {
   }
 }
 
+// Copying out. A program's copy waits here when the browser wants a tap before it writes.
+const waiting = ref<string | null>(null)
+
+async function fromProgram(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    waiting.value = null
+  } catch {
+    waiting.value = text
+  }
+}
+
+async function copy() {
+  const text = term.value?.getSelection() || waiting.value
+  if (!text) {
+    notice.value =
+      'Select some text first. If a program has the mouse, hold Option (Shift on Windows) while you drag.'
+    canRetry.value = true
+    term.value?.focus()
+    return
+  }
+  if (await toClipboard(text)) waiting.value = null
+  term.value?.focus()
+}
+
+// The screen as plain text, so a phone's own selection handles can pick from it.
+const plain = ref<string | null>(null)
+function showText() {
+  const buffer = term.value?.buffer.active
+  if (!buffer) return
+  const rows: string[] = []
+  for (let i = 0; i < buffer.length; i++)
+    rows.push(buffer.getLine(i)?.translateToString(true) ?? '')
+  plain.value = screenText(rows)
+}
+
+// More sessions, and starting one again.
+const sessions = computed(() => {
+  const names = computer.value?.terminal.sessions.map((s) => s.name) ?? []
+  return names.includes(name.value) ? names : [...names, name.value]
+})
+
+function newSession() {
+  router.push({
+    name: 'terminal',
+    params: { id: id.value, session: nextSessionName(sessions.value) },
+  })
+}
+
+function popOut() {
+  const href = router.resolve({
+    name: 'terminal',
+    params: { id: id.value, session: name.value },
+  }).href
+  window.open(href, `hangar-terminal-${id.value}-${name.value}`, 'popup,width=960,height=640')
+}
+
+async function restart() {
+  const ok = await confirm({
+    title: `Start the session ${name.value} again?`,
+    body: 'Whatever runs in it now stops, and a fresh shell opens in its place.',
+    action: 'Start again',
+    danger: true,
+  })
+  if (!ok) return
+  const old = socket
+  socket = null
+  old?.close(1000)
+  state.value = 'connecting'
+  try {
+    await api('endTerminalSession', { params: { id: id.value, name: name.value } })
+  } catch (e) {
+    notice.value = messageOf(e)
+    canRetry.value = true
+  }
+  term.value?.reset()
+  attempt = 0
+  connect()
+  await loadComputer()
+}
+
 onMounted(async () => {
   if (!session.isAdmin || isDemo()) {
     state.value = 'closed'
@@ -181,8 +295,10 @@ onMounted(async () => {
   }
 })
 
-watch([id, name], async ([newId], [oldId]) => {
-  if (newId !== oldId) await loadComputer()
+watch([id, name], async () => {
+  plain.value = null
+  waiting.value = null
+  await loadComputer()
   term.value?.reset()
   attempt = 0
   connect()
@@ -196,7 +312,6 @@ onBeforeUnmount(() => {
   term.value?.dispose()
 })
 
-const sessions = computed(() => computer.value?.terminal.sessions.map((s) => s.name) ?? [])
 const statusWords = computed(
   () =>
     ({
@@ -231,7 +346,7 @@ const statusWords = computed(
       <span class="hg-term-state" :class="`is-${state}`" role="status">
         <span class="hg-term-dot" aria-hidden="true" />{{ statusWords }}
       </span>
-      <nav v-if="sessions.length > 1" class="hg-term-sessions" aria-label="Sessions">
+      <nav class="hg-term-sessions" aria-label="Sessions">
         <RouterLink
           v-for="s in sessions"
           :key="s"
@@ -239,7 +354,20 @@ const statusWords = computed(
           :aria-current="s === name ? 'page' : undefined"
           >{{ s }}</RouterLink
         >
+        <button type="button" class="hg-term-new" title="Open another session" @click="newSession">
+          + New
+        </button>
       </nav>
+      <div class="hg-term-actions">
+        <BaseButton size="sm" variant="ghost" label="New window" @click="popOut" />
+        <BaseButton
+          size="sm"
+          variant="ghost"
+          label="Start again"
+          :disabled="state === 'loading'"
+          @click="restart"
+        />
+      </div>
     </div>
 
     <Transition name="hg-fade">
@@ -254,7 +382,21 @@ const statusWords = computed(
       </BaseMessage>
     </Transition>
 
-    <div ref="box" class="hg-term-screen" :class="{ 'is-dim': state !== 'open' }" />
+    <BaseMessage v-if="waiting" tone="info" class="hg-term-notice">
+      A program copied some text. This browser wants a tap before it goes on your clipboard.
+      <BaseButton size="sm" label="Copy it" @click="copy" />
+    </BaseMessage>
+
+    <div class="hg-term-frame">
+      <div ref="box" class="hg-term-screen" :class="{ 'is-dim': state !== 'open' }" />
+      <div v-if="plain !== null" class="hg-term-plain">
+        <div class="hg-term-plain-bar">
+          <span>Select with your finger or mouse, then copy as usual.</span>
+          <BaseButton size="sm" label="Done" @click="plain = null" />
+        </div>
+        <pre>{{ plain }}</pre>
+      </div>
+    </div>
 
     <div class="hg-term-keys" aria-label="Keys a phone keyboard lacks">
       <button
@@ -280,7 +422,9 @@ const statusWords = computed(
       >
         {{ k.label }}
       </button>
+      <button type="button" class="hg-term-key" @click="copy">Copy</button>
       <button type="button" class="hg-term-key" @click="paste">Paste</button>
+      <button type="button" class="hg-term-key" @click="showText">Select text</button>
     </div>
   </section>
 </template>
@@ -339,6 +483,52 @@ const statusWords = computed(
 }
 .hg-term-sessions a[aria-current='page'] {
   border-color: var(--hg-term-accent);
+}
+.hg-term-new {
+  font-family: var(--hg-mono);
+  font-size: var(--hg-size-base);
+  padding: var(--hg-space-1) var(--hg-space-2);
+  border-radius: var(--hg-radius-sm);
+  border: 1px dashed var(--hg-line);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.hg-term-actions {
+  display: flex;
+  gap: var(--hg-space-1);
+  margin-left: auto;
+}
+.hg-term-frame {
+  position: relative;
+}
+.hg-term-plain {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--hg-console);
+  color: var(--hg-console-ink);
+  border-radius: var(--hg-radius-sm);
+}
+.hg-term-plain-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hg-space-3);
+  padding: var(--hg-space-2);
+  font-size: var(--hg-size-sm);
+  border-bottom: 1px solid var(--hg-line);
+}
+.hg-term-plain pre {
+  margin: 0;
+  padding: var(--hg-space-2);
+  overflow: auto;
+  font-family: var(--hg-mono);
+  font-size: var(--hg-size-sm);
+  user-select: text;
+  -webkit-user-select: text;
+  white-space: pre;
 }
 .hg-term-notice :deep(.p-message-text) {
   display: flex;

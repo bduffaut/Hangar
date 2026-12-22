@@ -208,7 +208,10 @@ def terminal_command(session):
     override = os.environ.get("TERMINAL_COMMAND")
     if override:
         return shlex.split(override)
-    return ["tmux", "new-session", "-A", "-s", session]
+    # set-clipboard on passes a program's copy (OSC 52, as from tmux copy mode or Claude Code's
+    # /copy) out to the browser, which puts it on the clipboard. It is a server option, so it also
+    # reaches sessions that were already running.
+    return ["tmux", "new-session", "-A", "-s", session, ";", "set-option", "-s", "set-clipboard", "on"]
 
 
 def set_size(fd, cols, rows):

@@ -126,11 +126,31 @@ it off also stops the programs under **Programs kept running**.
 1. On the computer, check **Allow a terminal from Hangar** is on (it is by default).
 2. Under **Terminal**, press **Open** beside a session, or type a session name and press **Open
    terminal**.
-3. On a phone, the row of keys under the terminal gives you **Ctrl**, **Esc**, **Tab**, the arrows
-   and **Paste**. Press **Ctrl**, then a letter, for keys like Ctrl+C.
+3. On a phone, the row of keys under the terminal gives you **Ctrl**, **Esc**, **Tab**, the arrows,
+   **Copy**, **Paste** and **Select text**. Press **Ctrl**, then a letter, for keys like Ctrl+C.
 
 **End** stops a session and everything running in it. Turning the switch off closes every open
 terminal on that computer at once.
+
+### How to copy and paste
+
+- **Copy:** drag over the text, then press **Copy** (or ⌘C on a Mac, Ctrl+Shift+C on Windows,
+  where Ctrl+C stops the program instead). If a program such as Claude Code has the mouse and the
+  drag does nothing, hold **Option** on a Mac (**Shift** on Windows) while you drag.
+- **Paste:** press **Paste**, or ⌘V on a Mac, Ctrl+Shift+V on Windows.
+- **On a phone:** press **Select text**. The screen turns into plain text that your phone's own
+  selection handles work on; copy as usual, then press **Done**.
+- **From inside a program:** a copy made in tmux's copy mode, or with Claude Code's `/copy`, lands
+  on your clipboard too. If the browser wants a tap first, Hangar shows **Copy it**.
+
+### How to open more sessions, or start one again
+
+- **+ New**, beside the session names at the top, opens another session (`shell-2`, `shell-3`…).
+  Each one keeps running on its own; switch between them by their names.
+- **New window** opens this session in a window of its own, so you can keep several side by side.
+- **Start again** ends this session and opens a fresh shell in its place. Whatever was running in
+  it stops, so use it when a session is stuck, not to reconnect: if the connection dropped,
+  **Reconnect** picks the same session up again.
 
 ## How to keep Claude Code running on your PC
 

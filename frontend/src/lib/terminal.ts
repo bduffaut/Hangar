@@ -91,3 +91,47 @@ export const EXTRA_KEYS = [
 
 /** Waits between tries after a dropped connection: 1, 2, 4, 8 and then 10 seconds. */
 export const retryDelay = (attempt: number) => Math.min(10_000, 1000 * 2 ** attempt)
+
+/**
+ * The text a program asked to put on the clipboard with OSC 52 (`ESC ] 52 ; c ; base64 BEL`), as
+ * tmux sends after a copy in copy mode, or Claude Code after `/copy`. xterm hands over what follows
+ * `52;`. Null for a query (`?`) or anything that is not base64 text.
+ */
+export function osc52Text(data: string): string | null {
+  const at = data.indexOf(';')
+  if (at < 0) return null
+  const payload = data.slice(at + 1)
+  if (!payload || payload === '?' || !/^[A-Za-z0-9+/=\s]*$/.test(payload)) return null
+  try {
+    const bytes = Uint8Array.from(atob(payload.replace(/\s/g, '')), (c) => c.charCodeAt(0))
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}
+
+/** A name for one more session: `shell-2`, `shell-3` and so on, the first that is free. */
+export function nextSessionName(taken: readonly string[]): string {
+  const used = new Set(taken)
+  for (let n = 2; ; n++) {
+    const name = `shell-${n}`
+    if (!used.has(name)) return name
+  }
+}
+
+/** Ctrl+Shift+C and Ctrl+Shift+V: copy and paste on Windows and Linux, where Ctrl+C stops a program. */
+export function clipboardKey(
+  event: Pick<KeyboardEvent, 'type' | 'ctrlKey' | 'shiftKey' | 'metaKey' | 'altKey' | 'key'>,
+): 'copy' | 'paste' | null {
+  if (event.type !== 'keydown' || !event.ctrlKey || !event.shiftKey) return null
+  if (event.metaKey || event.altKey) return null
+  const key = event.key.toLowerCase()
+  return key === 'c' ? 'copy' : key === 'v' ? 'paste' : null
+}
+
+/** A terminal screen as plain text, one row a line, without the blank rows at the end. */
+export function screenText(rows: readonly string[]): string {
+  const lines = rows.map((r) => r.replace(/\s+$/, ''))
+  while (lines.length && !lines[lines.length - 1]) lines.pop()
+  return lines.join('\n')
+}
