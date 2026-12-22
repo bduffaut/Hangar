@@ -6,6 +6,18 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Copy, paste and more sessions in the terminal (2026-12-22)
+
+- The terminal copies: drag and press **Copy**, ⌘C, or Ctrl+Shift+C on Windows; Option-drag (Shift on
+  Windows) selects even while Claude Code has the mouse. Copies from tmux copy mode or Claude Code's
+  `/copy` reach your clipboard. **Select text** makes the screen selectable on a phone (D98).
+- **+ New** opens another session, **New window** pops the session out, and **Start again** ends a
+  stuck session and opens a fresh shell.
+- The PC's terminal agent turns on tmux's `set-clipboard`. To update it after Hangar is updated, in
+  Ubuntu on the PC: `sudo curl -fsSL <hangar>/api/m/cluster/files/terminal.py -o
+/opt/hangar-charter/terminal.py && sudo systemctl restart hangar-terminal`. Running sessions keep
+  running (the service stops only its own process).
+
 ### NVIDIA cards for apps (2026-12-20)
 
 - An app with the **Graphics chip** switch on now also gets the computer's NVIDIA cards (CUDA) when

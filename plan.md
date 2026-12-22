@@ -8,6 +8,9 @@ work lands.
 
 ## Where to pick up (Dec 16)
 
+**Dec 22:** next up is the terminal, Hangar on the phone and a desktop app; see "Next up (Dec 22)"
+below.
+
 **Dec 17: the UX overhaul is under way** (section below): seven pull requests, each merged once CI
 passes.
 
@@ -34,6 +37,70 @@ checks, and the first tasks. Keep this file and both notes current as work lands
 **Every feature change updates the Guide in the same pull request.** The dashboard's Guide tab is
 the manual in `docs/manual/` (decision 23 below). Whatever a pull request adds or changes for a
 user, its chapter says how to do it, step by step, before the pull request merges.
+
+## Next up (Dec 22): the terminal, Hangar on the phone, and a desktop app
+
+Decided with Ben on Dec 22, while a Claude Code session ran on the PC through Hangar's terminal.
+
+### 1. Terminal copy and paste: in progress (branch `terminal-copy-sessions`, D98)
+
+- [x] Copy key, ⌘C, Ctrl+Shift+C / Ctrl+Shift+V; Option-drag selects while a program has the mouse.
+- [x] OSC 52 from the session (tmux copy mode, Claude Code's `/copy`) reaches the clipboard; the
+      agent starts tmux with `set-clipboard on`.
+- [x] **Select text** shows the screen as plain text for a phone's selection handles.
+- [ ] Check on the real PC from the Mac and the iPhone, after updating `terminal.py` there.
+- Later, if needed: Select text shows only the current screen; tmux history
+  (`capture-pane -S -`) could come through the agent link for the whole scrollback.
+
+### 2. More sessions and starting one again: in progress (same branch)
+
+- [x] **+ New** opens `shell-N`; the session names always show at the top of the page.
+- [x] **New window** pops a session out into a window of its own.
+- [x] **Start again** ends the tmux session (existing end-session endpoint) and opens a fresh one.
+- Later: tmux split panes from buttons; renaming a session.
+
+### 3. Hangar as an installable web app on the iPhone (PWA) with push alerts
+
+Chosen over a native iPhone app (Capacitor, App Store) because it is one codebase, needs no Apple
+developer account, and iOS 16.4+ delivers Web Push to home-screen web apps.
+
+- A web app manifest and icons, so Safari's "Add to Home Screen" (and Chrome/Edge's Install on the
+  Mac and PC) opens Hangar in its own window.
+- A small service worker that only receives pushes and opens the right page on a tap; no offline
+  cache of the dashboard (it must always be live data, and the tower stays Tailscale-only).
+- Web Push as a new alert channel kind next to ntfy, email and webhooks (D66): VAPID keys made at
+  first start and sealed, a per-device subscription saved per user, "Turn on notifications on this
+  device" in Alerts, quiet hours and the summary as for every channel.
+- The server only sends outbound to Apple's and Google's push services, so nothing new listens on
+  the internet. Needs the tower's HTTPS name (`*.ts.net`, D40): Web Push does not work over plain
+  http.
+- Until it lands: the existing **ntfy** channel plus the ntfy app already gives phone pushes.
+- Needs: contract endpoints for subscribe/unsubscribe and a test push, demo answers, the Alerts
+  chapter in the Guide, a decision row.
+
+### 4. A desktop app for the Mac and the PC (Tauri)
+
+Tauri, not Electron: it uses the system's web view, so it is about 10 MB instead of about 150 MB,
+and its Rust side is where the PC-specific work goes.
+
+- A window on the Control Tower (the same dashboard as the browser), a tray / menu-bar icon with
+  status (deploys, alerts, the PC lent or in use), start at login, native notifications.
+- Hangar keeps working in the browser; the app is an extra, never the only way in.
+- On the PC, it takes over what `watcher.ps1` and `keeper.ps1` do (idle and full-screen detection,
+  starting WSL, keeping the PC awake on AC), so there is one thing to install instead of scripts and
+  a scheduled task. Ben does not want a tab left open to watch things: the app runs in the
+  background from sign-in.
+- Same rules as the charter agent (D90, D91): one outbound connection with the computer's key,
+  nothing listening, admin only, Tailscale only. It reports and obeys; core still decides.
+- Open questions: signing (Apple notarisation, Windows SmartScreen), auto-update channel (GitHub
+  Releases), and whether the Mac app also pairs as a charter computer.
+
+### Not now: splitting traffic between the server and the PC
+
+Considered and set aside on Dec 22. Running stateless apps on both machines with Traefik weights,
+a second Cloudflare tunnel connector on the PC, or full k3s for apps (D86) each work in principle,
+but stored data cannot live in two places, and the server and PC are on different networks.
+Zero-downtime deploys on one machine are the smaller feature to look at first if downtime matters.
 
 ## UX overhaul (Dec 17)
 
