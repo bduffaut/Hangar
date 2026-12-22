@@ -1,32 +1,23 @@
 <script setup lang="ts">
-import { navCopy } from '@hangar/shared'
+import { navCopy, TERMINAL_FEATURES } from '@hangar/shared'
 import type { ComputerView } from '@hangar/shared'
-import type { FitAddon } from '@xterm/addon-fit'
-import type { Terminal } from '@xterm/xterm'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, messageOf } from '../api/client.ts'
 import PageHeader from '../components/PageHeader.vue'
 import { useClipboard } from '../composables/useClipboard.ts'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
+import { useTerminal } from '../composables/useTerminal.ts'
 import { isDemo } from '../demo/mode.ts'
-import {
-  clipboardKey,
-  closedBecause,
-  ctrlOf,
-  EXTRA_KEYS,
-  nextSessionName,
-  osc52Text,
-  retryDelay,
-  screenText,
-  terminalUrl,
-} from '../lib/terminal.ts'
+import { isPicture, pastedFiles } from '../lib/terminal-files.ts'
+import { EXTRA_KEYS, nextSessionName, tabAfter, updateAgentCommand } from '../lib/terminal.ts'
 import { useSessionStore } from '../stores/session.ts'
-import { terminal as colors } from '../theme/tokens.ts'
-import { BaseButton, BaseMessage, BaseSkeleton, useConfirmAction } from '../ui/index.ts'
+import { BaseButton, BaseIcon, BaseMessage, BaseSkeleton, useConfirmAction } from '../ui/index.ts'
 
-// A terminal on an added computer (D91), in the browser. Each session is a tmux session there, so
-// closing this page or losing signal leaves the work running; opening it again picks it up.
+// Terminals on an added computer (D91, D99), as a terminal app has them: a tab per session, a
+// window of its own when asked for (`?window=1`, without the dashboard around it), and paste, drop
+// and scroll that work as they do outside a browser. Each session is a tmux session there, so
+// closing this page or losing signal leaves the work running.
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
@@ -35,25 +26,26 @@ const toClipboard = useClipboard()
 
 const id = computed(() => String(route.params.id))
 const name = computed(() => String(route.params.session || 'main'))
+/** In a window of its own, the terminal is all there is. */
+const alone = computed(() => route.query.window === '1')
 const computer = ref<ComputerView | null>(null)
 const loadError = ref<string | null>(null)
-useDocumentTitle(computed(() => `${computer.value?.name ?? 'Computer'}: ${name.value}`))
-
-type State = 'loading' | 'connecting' | 'open' | 'closed'
-const state = ref<State>('loading')
-const notice = ref<string | null>(null)
-const canRetry = ref(true)
-const ctrl = ref(false)
+useDocumentTitle(computed(() => `${name.value} · ${computer.value?.name ?? 'Computer'}`))
 
 const box = ref<HTMLElement | null>(null)
-const term = shallowRef<Terminal | null>(null)
-let fit: FitAddon | null = null
-let socket: WebSocket | null = null
-let attempt = 0
-let retryTimer: ReturnType<typeof setTimeout> | null = null
-let resizeObserver: ResizeObserver | null = null
-let leaving = false
-const encoder = new TextEncoder()
+const features = computed(() => computer.value?.terminal.features ?? [])
+const terminal = useTerminal({
+  box,
+  target: () => ({ computer: id.value, session: name.value }),
+  can: (feature) => features.value.includes(feature),
+  onEnded,
+  onKey: (key) => {
+    if (key === 'copy') void copy()
+    else if (key === 'new-tab') newTab()
+    else void pastePicture()
+  },
+})
+const { state, notice, canRetry, ctrl, waiting } = terminal
 
 async function loadComputer() {
   try {
@@ -65,251 +57,322 @@ async function loadComputer() {
   }
 }
 
-async function makeTerminal() {
-  const [{ Terminal }, { FitAddon }] = await Promise.all([
-    import('@xterm/xterm'),
-    import('@xterm/addon-fit'),
-    import('@xterm/xterm/css/xterm.css'),
-  ])
-  const style = getComputedStyle(document.documentElement)
-  const background = style.getPropertyValue('--hg-console').trim() || '#0b1220'
-  const foreground = style.getPropertyValue('--hg-console-ink').trim() || colors.white
-  const made = new Terminal({
-    cursorBlink: true,
-    fontFamily: style.getPropertyValue('--hg-mono').trim() || 'monospace',
-    fontSize: window.innerWidth < 600 ? 12 : 14,
-    scrollback: 5000,
-    allowProposedApi: false,
-    // Claude Code and other full-screen programs take the mouse; Option-drag on a Mac (Shift-drag
-    // elsewhere) still selects text in the browser.
-    macOptionClickForcesSelection: true,
-    theme: {
-      background,
-      foreground,
-      cursor: colors.accent,
-      selectionBackground: `${colors.accent}55`,
-      black: colors.black,
-      red: colors.red,
-      green: colors.green,
-      yellow: colors.yellow,
-      blue: colors.blue,
-      magenta: colors.magenta,
-      cyan: colors.cyan,
-      white: colors.white,
-    },
-  })
-  fit = new FitAddon()
-  made.loadAddon(fit)
-  made.open(box.value!)
-  fit.fit()
-  // Copies made inside the session (tmux copy mode, Claude Code's /copy) arrive as OSC 52.
-  made.parser.registerOscHandler(52, (data) => {
-    const text = osc52Text(data)
-    if (text) void fromProgram(text)
-    return true
-  })
-  made.attachCustomKeyEventHandler((event) => {
-    const key = clipboardKey(event)
-    if (key === 'copy') {
-      event.preventDefault()
-      void copy()
-      return false
-    }
-    // Returning false lets the browser paste into the terminal as Ctrl+V would.
-    return key !== 'paste'
-  })
-  made.onData((data) => {
-    if (ctrl.value && data.length === 1) {
-      ctrl.value = false
-      data = ctrlOf(data) ?? data
-    }
-    send(data)
-  })
-  made.onResize(({ cols, rows }) => {
-    if (socket?.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ type: 'resize', cols, rows }))
-    }
-  })
-  resizeObserver = new ResizeObserver(() => fit?.fit())
-  resizeObserver.observe(box.value!)
-  term.value = made
-}
-
-function send(data: string) {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(encoder.encode(data))
-}
-
-function connect() {
-  if (!term.value || leaving) return
-  if (retryTimer) clearTimeout(retryTimer)
-  retryTimer = null
-  socket?.close()
-  state.value = 'connecting'
-  notice.value = null
-  const { cols, rows } = term.value
-  const opened = new WebSocket(terminalUrl(location, id.value, name.value, cols, rows))
-  opened.binaryType = 'arraybuffer'
-  socket = opened
-  opened.onopen = () => {
-    if (socket !== opened) return
-    state.value = 'open'
-    attempt = 0
-    term.value?.focus()
-  }
-  opened.onmessage = (event) => {
-    if (socket !== opened) return
-    if (event.data instanceof ArrayBuffer) term.value?.write(new Uint8Array(event.data))
-  }
-  opened.onclose = (event) => {
-    if (socket !== opened || leaving) return
-    socket = null
-    const why = closedBecause(event.code, event.reason)
-    state.value = 'closed'
-    canRetry.value = why.retry
-    notice.value = why.message
-    if (why.auto) {
-      retryTimer = setTimeout(connect, retryDelay(attempt++))
-    }
-  }
-}
-
-function reconnect() {
-  attempt = 0
-  connect()
-}
-
-function press(bytes: string) {
-  send(bytes)
-  term.value?.focus()
-}
-
-async function paste() {
+/** Keeps the tabs current. A failure here says nothing: the terminal shows its own connection. */
+async function refresh() {
+  if (document.hidden || !computer.value) return
   try {
-    const text = await navigator.clipboard.readText()
-    // The terminal's own paste lets the shell hold several lines instead of running them at once.
-    if (text) term.value?.paste(text)
-    term.value?.focus()
+    const overview = await api('clusterOverview')
+    computer.value = overview.computers.find((c) => c.id === id.value) ?? computer.value
   } catch {
-    notice.value = 'This browser did not allow reading the clipboard. Paste with your keyboard.'
+    // The next one may work.
   }
 }
 
-// Copying out. A program's copy waits here when the browser wants a tap before it writes.
-const waiting = ref<string | null>(null)
+// Tabs. Those opened here show at once, before the computer has reported them.
+const opened = ref<string[]>([])
+const tabs = computed(() => [
+  ...new Set([
+    ...(computer.value?.terminal.sessions.map((s) => s.name) ?? []),
+    ...opened.value,
+    name.value,
+  ]),
+])
+const running = (tab: string) =>
+  computer.value?.terminal.sessions.find((s) => s.name === tab)?.running ?? null
 
-async function fromProgram(text: string) {
+const to = (tab: string) => ({
+  name: 'terminal',
+  params: { id: id.value, session: tab },
+  query: route.query,
+})
+
+function newTab(type = '') {
+  const next = nextSessionName(tabs.value)
+  opened.value.push(name.value, next)
+  typeNext = type
+  void router.push(to(next))
+}
+
+function newWindow() {
+  const next = nextSessionName(tabs.value)
+  const { href } = router.resolve({ ...to(next), query: { window: '1' } })
+  const made = window.open(
+    href,
+    `hangar-terminal-${id.value}-${next}`,
+    'popup,width=960,height=640',
+  )
+  if (made) opened.value.push(next)
+  else notice.value = 'This browser blocked the new window. Allow pop-ups for Hangar, or use a tab.'
+}
+
+async function closeTab(tab: string) {
+  const program = running(tab)
+  const kept = computer.value?.terminal.kept.some((k) => k.name === tab)
+  const ok = await confirm({
+    title: `End the session ${tab}?`,
+    body: [
+      program ? `${program} is running in it, and stops now.` : 'Whatever runs in it stops now.',
+      kept
+        ? 'Hangar keeps this one running, so it starts again shortly.'
+        : 'To leave it running, close this page instead: it is here when you come back.',
+    ].join(' '),
+    action: 'End session',
+    danger: true,
+  })
+  if (!ok) return terminal.focus()
   try {
-    await navigator.clipboard.writeText(text)
-    waiting.value = null
-  } catch {
-    waiting.value = text
+    await api('endTerminalSession', { params: { id: id.value, name: tab } })
+    // The one on screen hears it from the computer, and `onEnded` moves on.
+    if (tab !== name.value) forget(tab)
+  } catch (e) {
+    notice.value = messageOf(e)
   }
 }
 
+function forget(tab: string) {
+  opened.value = opened.value.filter((n) => n !== tab)
+  if (!computer.value) return
+  const { terminal: t } = computer.value
+  computer.value = {
+    ...computer.value,
+    terminal: { ...t, sessions: t.sessions.filter((s) => s.name !== tab) },
+  }
+}
+
+function onEnded(tab: string) {
+  const next = tabAfter(tabs.value, tab)
+  forget(tab)
+  // A session that could not start says why, and stays on screen to be read.
+  if (next && notice.value === 'The session ended.') void router.replace(to(next))
+}
+
+// Copying out.
 async function copy() {
-  const text = term.value?.getSelection() || waiting.value
+  const text = terminal.selection() || waiting.value
   if (!text) {
+    notice.value = `Select some text first. If a program has the mouse, hold ${mac ? 'Option' : 'Shift'} while you drag.`
+    return terminal.focus()
+  }
+  if (await toClipboard(text)) {
+    waiting.value = null
+    terminal.clearSelection()
+  }
+  terminal.focus()
+}
+const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+
+// Pasting in: text as it is, pictures and files through the computer.
+const sending = ref<{ name: string; part: number } | null>(null)
+const picker = ref<HTMLInputElement | null>(null)
+
+async function attach(files: File[]) {
+  if (!files.length || sending.value) return
+  notice.value = null
+  if (!features.value.includes('files')) {
     notice.value =
-      'Select some text first. If a program has the mouse, hold Option (Shift on Windows) while you drag.'
-    canRetry.value = true
-    term.value?.focus()
+      'Pictures and files need the new terminal agent on this computer. Update it above.'
     return
   }
-  if (await toClipboard(text)) waiting.value = null
-  term.value?.focus()
+  const tab = name.value
+  try {
+    for (const file of files) {
+      sending.value = { name: file.name || 'picture', part: 0 }
+      const path = await terminal.upload(file, (part) => {
+        if (sending.value) sending.value.part = part
+      })
+      if (tab !== name.value) return
+      // Alone for a picture, which is how Claude Code knows to attach it.
+      terminal.paste(isPicture(file.type) ? path : `${path} `)
+    }
+  } catch (e) {
+    notice.value = messageOf(e)
+  } finally {
+    sending.value = null
+    terminal.focus()
+  }
+}
+
+/** The picture on the clipboard, if there is one. Throws when the browser does not let us look. */
+async function clipboardPicture(items: ClipboardItem[]): Promise<File | null> {
+  for (const item of items) {
+    const type = item.types.find((t) => t.startsWith('image/'))
+    if (type && !item.types.includes('text/plain')) {
+      return new File([await item.getType(type)], 'image', { type })
+    }
+  }
+  return null
+}
+
+/** The Paste button. Browsers may ask first, or refuse; then the person pastes into a box. */
+async function paste() {
+  try {
+    const items = await navigator.clipboard.read()
+    const picture = await clipboardPicture(items)
+    if (picture) return void attach([picture])
+    const text = await items
+      .find((i) => i.types.includes('text/plain'))
+      ?.getType('text/plain')
+      .then((blob) => blob.text())
+    if (text) terminal.paste(text)
+    else notice.value = 'The clipboard is empty, or holds something a terminal cannot take.'
+    terminal.focus()
+  } catch {
+    await openPasteBox()
+  }
+}
+
+/** Ctrl+V on a Mac: the picture when there is one, and otherwise the key itself. */
+async function pastePicture() {
+  try {
+    const picture = await clipboardPicture(await navigator.clipboard.read())
+    if (picture) return void attach([picture])
+  } catch {
+    // The program gets the key, as it would without Hangar.
+  }
+  terminal.send('\u0016')
+}
+
+const pasting = ref(false)
+const pasteBox = ref<HTMLTextAreaElement | null>(null)
+async function openPasteBox() {
+  pasting.value = true
+  await nextTick()
+  pasteBox.value?.focus()
+}
+function closePasteBox() {
+  pasting.value = false
+  terminal.focus()
+}
+/** Pastes into the terminal or the box: files are ours, and text in the terminal is xterm's. */
+function onPaste(event: ClipboardEvent) {
+  const files = pastedFiles(event.clipboardData)
+  const text = files.length ? '' : (event.clipboardData?.getData('text/plain') ?? '')
+  if (!files.length && !pasting.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (pasting.value) closePasteBox()
+  if (files.length) void attach(files)
+  else if (text) terminal.paste(text)
+}
+/** Some phone keyboards put a paste in as typing. */
+function onPasteTyped() {
+  const text = pasteBox.value?.value
+  if (!text) return
+  closePasteBox()
+  terminal.paste(text)
+}
+
+function pick(event: Event) {
+  const input = event.target as HTMLInputElement
+  void attach([...(input.files ?? [])])
+  input.value = ''
+}
+
+const dropping = ref(false)
+function onDrag(event: DragEvent) {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'copy'
+  dropping.value = true
+}
+function onDrop(event: DragEvent) {
+  if (!dropping.value) return
+  event.preventDefault()
+  dropping.value = false
+  void attach([...(event.dataTransfer?.files ?? [])])
 }
 
 // The screen as plain text, so a phone's own selection handles can pick from it.
 const plain = ref<string | null>(null)
-function showText() {
-  const buffer = term.value?.buffer.active
-  if (!buffer) return
-  const rows: string[] = []
-  for (let i = 0; i < buffer.length; i++)
-    rows.push(buffer.getLine(i)?.translateToString(true) ?? '')
-  plain.value = screenText(rows)
-}
 
-// More sessions, and starting one again.
-const sessions = computed(() => {
-  const names = computer.value?.terminal.sessions.map((s) => s.name) ?? []
-  return names.includes(name.value) ? names : [...names, name.value]
+// An agent from before pictures and scrolling. The command goes in a tab of its own, so nothing
+// that runs in another one is touched, and the person reads it before pressing Enter.
+const oldAgent = computed(
+  () =>
+    !!computer.value?.terminal.connected &&
+    state.value === 'open' &&
+    TERMINAL_FEATURES.some((f) => !features.value.includes(f)),
+)
+let typeNext = ''
+watch(state, (now) => {
+  if (now !== 'open' || !typeNext) return
+  const text = typeNext
+  typeNext = ''
+  // After the shell has drawn its prompt.
+  setTimeout(() => terminal.paste(text), 800)
 })
+const updateAgent = () => newTab(updateAgentCommand(location.origin))
 
-function newSession() {
-  router.push({
-    name: 'terminal',
-    params: { id: id.value, session: nextSessionName(sessions.value) },
-  })
+function press(bytes: string) {
+  terminal.send(bytes)
+  terminal.focus()
 }
 
-function popOut() {
-  const href = router.resolve({
-    name: 'terminal',
-    params: { id: id.value, session: name.value },
-  }).href
-  window.open(href, `hangar-terminal-${id.value}-${name.value}`, 'popup,width=960,height=640')
-}
-
-async function restart() {
-  const ok = await confirm({
-    title: `Start the session ${name.value} again?`,
-    body: 'Whatever runs in it now stops, and a fresh shell opens in its place.',
-    action: 'Start again',
-    danger: true,
-  })
-  if (!ok) return
-  const old = socket
-  socket = null
-  old?.close(1000)
-  state.value = 'connecting'
-  try {
-    await api('endTerminalSession', { params: { id: id.value, name: name.value } })
-  } catch (e) {
-    notice.value = messageOf(e)
-    canRetry.value = true
-  }
-  term.value?.reset()
-  attempt = 0
-  connect()
-  await loadComputer()
-}
-
-onMounted(async () => {
-  if (!session.isAdmin || isDemo()) {
-    state.value = 'closed'
+// The terminal fills what is left of the window. On a phone it covers the dashboard, and ends above
+// the keyboard, which only the visual viewport knows about.
+const page = ref<HTMLElement | null>(null)
+const phone = window.matchMedia('(max-width: 44rem)')
+const small = ref(phone.matches)
+const full = computed(() => alone.value || small.value)
+const place = ref<Record<string, string>>({ height: '60dvh' })
+function measure() {
+  small.value = phone.matches
+  const view = window.visualViewport
+  if (!page.value || !view) return
+  if (full.value) {
+    place.value = { top: `${view.offsetTop}px`, height: `${view.height}px` }
     return
   }
-  await loadComputer()
-  if (!computer.value) {
-    state.value = 'closed'
-    return
-  }
+  const top = page.value.getBoundingClientRect().top + window.scrollY
+  const main = page.value.closest('main')
+  const below = main ? parseFloat(getComputedStyle(main).paddingBottom) : 0
+  place.value = { height: `${Math.max(240, view.height - top - below)}px` }
+}
+
+/** The tab on screen stays in sight when there are more than fit. */
+async function showTab() {
   await nextTick()
+  page.value?.querySelector('.hg-term-tab.is-on')?.scrollIntoView({
+    block: 'nearest',
+    inline: 'nearest',
+  })
+}
+/** What the strip of tabs shows, so the current one is found again when any of it changes. */
+const strip = computed(() => tabs.value.map((tab) => `${tab} ${running(tab)}`).join())
+watch([name, place, strip], showTab)
+
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(async () => {
+  if (!session.isAdmin || isDemo()) return
+  await loadComputer()
+  if (!computer.value) return
+  await nextTick()
+  measure()
+  void showTab()
+  window.visualViewport?.addEventListener('resize', measure)
+  window.visualViewport?.addEventListener('scroll', measure)
+  timer = setInterval(() => void refresh(), 5000)
   try {
-    await makeTerminal()
-    connect()
+    await terminal.start()
   } catch (e) {
     state.value = 'closed'
     notice.value = `The terminal could not start in this browser: ${messageOf(e)}`
   }
 })
-
-watch([id, name], async () => {
-  plain.value = null
-  waiting.value = null
-  await loadComputer()
-  term.value?.reset()
-  attempt = 0
-  connect()
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  window.visualViewport?.removeEventListener('resize', measure)
+  window.visualViewport?.removeEventListener('scroll', measure)
 })
 
-onBeforeUnmount(() => {
-  leaving = true
-  if (retryTimer) clearTimeout(retryTimer)
-  resizeObserver?.disconnect()
-  socket?.close(1000)
-  term.value?.dispose()
+watch([id, name], async ([newId], [oldId]) => {
+  plain.value = null
+  pasting.value = false
+  terminal.reconnect()
+  if (newId !== oldId) {
+    opened.value = []
+    await loadComputer()
+  }
 })
 
 const statusWords = computed(
@@ -325,13 +388,12 @@ const statusWords = computed(
 
 <template>
   <PageHeader
+    v-if="!alone"
     help="computers"
     :title="computer ? `${computer.name} terminal` : 'Terminal'"
-    :subtitle="`Session ${name}. It keeps running on the computer when you close this page.`"
+    subtitle="Every tab keeps running on the computer when you close this page."
     :crumbs="[{ label: navCopy.computers, to: { name: 'cluster' } }]"
-  >
-    <template #actions> </template>
-  </PageHeader>
+  />
 
   <BaseMessage v-if="!session.isAdmin" tone="info">Only an admin can open a terminal.</BaseMessage>
   <BaseMessage v-else-if="isDemo()" tone="info">
@@ -341,64 +403,146 @@ const statusWords = computed(
   <BaseMessage v-else-if="loadError" tone="error">{{ loadError }}</BaseMessage>
   <BaseSkeleton v-else-if="!computer" height="20rem" />
 
-  <section v-else class="hg-term-page">
-    <div class="hg-term-bar">
-      <span class="hg-term-state" :class="`is-${state}`" role="status">
-        <span class="hg-term-dot" aria-hidden="true" />{{ statusWords }}
+  <section
+    v-else
+    ref="page"
+    class="hg-term"
+    :class="{ 'is-full': full }"
+    :style="place"
+    @paste.capture="onPaste"
+    @dragover="onDrag"
+    @dragleave.self="dropping = false"
+    @drop="onDrop"
+  >
+    <header class="hg-term-bar">
+      <RouterLink
+        v-if="small && !alone"
+        :to="{ name: 'cluster' }"
+        class="hg-term-tool hg-term-back"
+        aria-label="Back to Computers"
+      >
+        <BaseIcon name="forward" :size="18" />
+      </RouterLink>
+      <span
+        v-hint.bottom="statusWords"
+        class="hg-term-state"
+        :class="`is-${state}`"
+        role="status"
+        :aria-label="statusWords"
+      >
+        <span class="hg-term-dot" aria-hidden="true" />
       </span>
-      <nav class="hg-term-sessions" aria-label="Sessions">
-        <RouterLink
-          v-for="s in sessions"
-          :key="s"
-          :to="{ name: 'terminal', params: { id, session: s } }"
-          :aria-current="s === name ? 'page' : undefined"
-          >{{ s }}</RouterLink
-        >
-        <button type="button" class="hg-term-new" title="Open another session" @click="newSession">
-          + New
-        </button>
+      <nav class="hg-term-tabs" aria-label="Sessions">
+        <span v-for="tab in tabs" :key="tab" class="hg-term-tab" :class="{ 'is-on': tab === name }">
+          <RouterLink :to="to(tab)" :aria-current="tab === name ? 'page' : undefined">
+            {{ tab }}<span v-if="running(tab)" class="hg-term-running">{{ running(tab) }}</span>
+          </RouterLink>
+          <button type="button" :aria-label="`End the session ${tab}`" @click="closeTab(tab)">
+            <BaseIcon name="x" :size="14" />
+          </button>
+        </span>
       </nav>
-      <div class="hg-term-actions">
-        <BaseButton size="sm" variant="ghost" label="New window" @click="popOut" />
-        <BaseButton
-          size="sm"
-          variant="ghost"
-          label="Start again"
-          :disabled="state === 'loading'"
-          @click="restart"
+      <button
+        v-hint.bottom="'Ctrl+Shift+`'"
+        type="button"
+        class="hg-term-tool"
+        aria-label="New tab"
+        @click="newTab()"
+      >
+        <BaseIcon name="plus" :size="16" /><span class="hg-term-word">New tab</span>
+      </button>
+      <div class="hg-term-tools">
+        <button type="button" class="hg-term-tool" @click="copy">
+          <BaseIcon name="copy" :size="16" />Copy
+        </button>
+        <button type="button" class="hg-term-tool" @click="paste">
+          <BaseIcon name="paste" :size="16" />Paste
+        </button>
+        <button type="button" class="hg-term-tool" @click="picker?.click()">
+          <BaseIcon name="image" :size="16" />Add image
+        </button>
+        <button type="button" class="hg-term-tool" @click="newWindow">
+          <BaseIcon name="external" :size="16" />New window
+        </button>
+        <input
+          ref="picker"
+          type="file"
+          accept="image/*"
+          multiple
+          class="hg-visually-hidden"
+          tabindex="-1"
+          aria-label="Pictures to add"
+          @change="pick"
         />
       </div>
+    </header>
+
+    <div v-if="oldAgent" class="hg-term-note" role="status">
+      <span>
+        Pasting pictures and scrolling back need a newer terminal agent on this computer. The update
+        opens in a new tab: press Enter there. Your other tabs keep running through it.
+      </span>
+      <BaseButton size="sm" tone="console" label="Update it" @click="updateAgent" />
     </div>
-
-    <Transition name="hg-fade">
-      <BaseMessage v-if="notice" :tone="canRetry ? 'warn' : 'error'" class="hg-term-notice">
-        {{ notice }}
-        <BaseButton
-          v-if="canRetry && state === 'closed'"
-          size="sm"
-          label="Reconnect"
-          @click="reconnect"
-        />
-      </BaseMessage>
-    </Transition>
-
-    <BaseMessage v-if="waiting" tone="info" class="hg-term-notice">
-      A program copied some text. This browser wants a tap before it goes on your clipboard.
-      <BaseButton size="sm" label="Copy it" @click="copy" />
-    </BaseMessage>
+    <div v-if="notice" class="hg-term-note" :class="{ 'is-error': !canRetry }" role="status">
+      <span>{{ notice }}</span>
+      <BaseButton
+        v-if="canRetry && state === 'closed'"
+        size="sm"
+        tone="console"
+        label="Reconnect"
+        @click="terminal.reconnect()"
+      />
+      <button
+        v-else-if="state !== 'closed'"
+        type="button"
+        class="hg-term-tool"
+        aria-label="Dismiss"
+        @click="notice = null"
+      >
+        <BaseIcon name="x" :size="16" />
+      </button>
+    </div>
+    <div v-if="waiting" class="hg-term-note" role="status">
+      <span>A program copied some text. This browser wants a tap before it takes it.</span>
+      <BaseButton size="sm" tone="console" label="Copy it" @click="copy" />
+    </div>
+    <div v-if="sending" class="hg-term-note" role="status">
+      <span>Sending {{ sending.name }}… {{ Math.round(sending.part * 100) }}%</span>
+    </div>
 
     <div class="hg-term-frame">
       <div ref="box" class="hg-term-screen" :class="{ 'is-dim': state !== 'open' }" />
+      <div v-if="dropping" class="hg-term-over is-drop">
+        Drop to send it to {{ computer.name }}. Its path is typed for you.
+      </div>
+      <div v-if="pasting" class="hg-term-over">
+        <label for="hg-term-paste">
+          This browser wants you to paste by hand. Press {{ mac ? '⌘V' : 'Ctrl+V' }}, or touch and
+          hold in the box and choose Paste.
+        </label>
+        <textarea
+          id="hg-term-paste"
+          ref="pasteBox"
+          rows="2"
+          autocapitalize="none"
+          autocomplete="off"
+          spellcheck="false"
+          @input="onPasteTyped"
+          @keydown.esc="closePasteBox"
+        />
+        <BaseButton size="sm" tone="console" label="Cancel" @click="closePasteBox" />
+      </div>
       <div v-if="plain !== null" class="hg-term-plain">
-        <div class="hg-term-plain-bar">
-          <span>Select with your finger or mouse, then copy as usual.</span>
-          <BaseButton size="sm" label="Done" @click="plain = null" />
+        <div class="hg-term-note">
+          <span>Select with your finger, then copy as usual.</span>
+          <BaseButton size="sm" tone="console" label="Done" @click="plain = null" />
         </div>
         <pre>{{ plain }}</pre>
       </div>
     </div>
 
-    <div class="hg-term-keys" aria-label="Keys a phone keyboard lacks">
+    <div class="hg-term-keys" role="group" aria-label="Keys a phone keyboard lacks">
       <button
         type="button"
         class="hg-term-key"
@@ -407,7 +551,7 @@ const statusWords = computed(
         @click="
           () => {
             ctrl = !ctrl
-            term?.focus()
+            terminal.focus()
           }
         "
       >
@@ -422,37 +566,50 @@ const statusWords = computed(
       >
         {{ k.label }}
       </button>
-      <button type="button" class="hg-term-key" @click="copy">Copy</button>
-      <button type="button" class="hg-term-key" @click="paste">Paste</button>
-      <button type="button" class="hg-term-key" @click="showText">Select text</button>
+      <button type="button" class="hg-term-key" @click="plain = terminal.text()">
+        Select text
+      </button>
     </div>
   </section>
 </template>
 
 <style scoped>
-.hg-term-page {
-  display: grid;
-  gap: var(--hg-space-3);
+/* One dark frame, like a terminal app's window, whatever the dashboard's theme. */
+.hg-term {
+  --hg-term-line: color-mix(in srgb, var(--hg-console-ink) 18%, transparent);
+  --hg-term-raised: color-mix(in srgb, var(--hg-console-ink) 12%, var(--hg-console));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--hg-console);
+  color: var(--hg-console-ink);
+  border: 1px solid var(--hg-term-line);
+  border-radius: var(--hg-radius-sm);
+}
+.hg-term.is-full {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  border: 0;
+  border-radius: 0;
 }
 .hg-term-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--hg-space-3);
+  gap: var(--hg-space-2);
+  padding: var(--hg-space-1) var(--hg-space-2);
+  border-bottom: 1px solid var(--hg-term-line);
 }
 .hg-term-state {
   display: inline-flex;
-  align-items: center;
-  gap: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
+  padding: var(--hg-space-1);
 }
 .hg-term-dot {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
   background: var(--hg-status-cancelled);
-  transition: background-color var(--hg-motion-base, 200ms) ease;
 }
 .is-open .hg-term-dot {
   background: var(--hg-status-ready);
@@ -467,58 +624,144 @@ const statusWords = computed(
     opacity: 0.35;
   }
 }
-.hg-term-sessions {
+.hg-term-back {
+  transform: scaleX(-1);
+}
+.hg-term-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--hg-space-2);
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: var(--hg-space-1);
+  overflow-x: auto;
 }
-.hg-term-sessions a {
-  font-family: var(--hg-mono);
-  font-size: var(--hg-size-base);
-  padding: var(--hg-space-1) var(--hg-space-2);
+.hg-term-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
   border-radius: var(--hg-radius-sm);
-  border: 1px solid var(--hg-line);
-  text-decoration: none;
+  font-size: var(--hg-size-sm);
+}
+.hg-term-tab a {
+  padding: var(--hg-space-2) 0 var(--hg-space-2) var(--hg-space-3);
   color: inherit;
-}
-.hg-term-sessions a[aria-current='page'] {
-  border-color: var(--hg-term-accent);
-}
-.hg-term-new {
   font-family: var(--hg-mono);
-  font-size: var(--hg-size-base);
-  padding: var(--hg-space-1) var(--hg-space-2);
-  border-radius: var(--hg-radius-sm);
-  border: 1px dashed var(--hg-line);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hg-term-tab.is-on {
+  background: var(--hg-term-raised);
+  box-shadow: inset 0 -2px 0 var(--hg-term-accent);
+}
+.hg-term-tab:hover {
+  background: var(--hg-term-raised);
+}
+.hg-term-running {
+  margin-left: var(--hg-space-2);
+  opacity: 0.75;
+}
+.hg-term-tab button {
+  display: inline-flex;
+  padding: var(--hg-space-2);
+  border: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
 }
-.hg-term-actions {
+.hg-term-tools {
   display: flex;
-  gap: var(--hg-space-1);
+  flex: 0 0 auto;
   margin-left: auto;
+  gap: var(--hg-space-1);
+}
+.hg-term-tool {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--hg-space-1);
+  padding: var(--hg-space-2);
+  border: 0;
+  border-radius: var(--hg-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--hg-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hg-term-tool:hover {
+  background: var(--hg-term-raised);
+}
+.hg-term a:focus-visible,
+.hg-term button:focus-visible {
+  outline: 2px solid var(--hg-term-accent);
+  outline-offset: -2px;
+}
+.hg-term-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hg-space-2) var(--hg-space-3);
+  padding: var(--hg-space-2) var(--hg-space-3);
+  border-bottom: 1px solid var(--hg-term-line);
+  background: var(--hg-term-raised);
+  font-size: var(--hg-size-sm);
+}
+.hg-term-note > span {
+  flex: 1 1 16rem;
+}
+.hg-term-note.is-error {
+  box-shadow: inset 3px 0 0 var(--hg-status-failed);
 }
 .hg-term-frame {
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.hg-term-screen {
+  position: absolute;
+  inset: var(--hg-space-2);
+  overflow: hidden;
+  transition: opacity var(--hg-motion-base, 200ms) ease;
+}
+.hg-term-screen.is-dim {
+  opacity: 0.6;
+}
+.hg-term-over {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--hg-space-3);
+  padding: var(--hg-space-4);
+  overflow: auto;
+  background: color-mix(in srgb, var(--hg-console) 88%, transparent);
+  text-align: center;
+}
+.hg-term-over.is-drop {
+  border: 2px dashed var(--hg-term-accent);
+  pointer-events: none;
+}
+.hg-term-over textarea {
+  min-height: 3.5rem;
+  width: min(24rem, 100%);
+  padding: var(--hg-space-2);
+  border: 1px solid var(--hg-term-line);
+  border-radius: var(--hg-radius-sm);
+  background: var(--hg-term-raised);
+  color: inherit;
+  /* 16px, or an iPhone zooms in on it. */
+  font: 1rem var(--hg-mono);
 }
 .hg-term-plain {
   position: absolute;
   inset: 0;
+  z-index: 5;
   display: grid;
   grid-template-rows: auto 1fr;
   background: var(--hg-console);
-  color: var(--hg-console-ink);
-  border-radius: var(--hg-radius-sm);
-}
-.hg-term-plain-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--hg-space-3);
-  padding: var(--hg-space-2);
-  font-size: var(--hg-size-sm);
-  border-bottom: 1px solid var(--hg-line);
 }
 .hg-term-plain pre {
   margin: 0;
@@ -530,68 +773,63 @@ const statusWords = computed(
   -webkit-user-select: text;
   white-space: pre;
 }
-.hg-term-notice :deep(.p-message-text) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--hg-space-3);
-}
-.hg-term-screen {
-  /* Fills what is left of the screen, and never less than a useful size on a phone. */
-  height: max(18rem, calc(100dvh - 17rem));
-  padding: var(--hg-space-2);
-  background: var(--hg-console);
-  border-radius: var(--hg-radius-sm);
-  overflow: hidden;
-  transition: opacity var(--hg-motion-base, 200ms) ease;
-}
-.hg-term-screen.is-dim {
-  opacity: 0.6;
-}
 .hg-term-keys {
-  display: flex;
+  display: none;
   gap: var(--hg-space-2);
   overflow-x: auto;
-  padding-bottom: var(--hg-space-1);
-  -webkit-overflow-scrolling: touch;
+  padding: var(--hg-space-2);
+  border-top: 1px solid var(--hg-term-line);
 }
 .hg-term-key {
   flex: 0 0 auto;
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: 0 var(--hg-space-3);
-  border: 1px solid var(--hg-line);
+  border: 1px solid var(--hg-term-line);
   border-radius: var(--hg-radius-sm);
   background: transparent;
   color: inherit;
   font-family: var(--hg-mono);
   font-size: var(--hg-size-sm);
   cursor: pointer;
-  transition:
-    transform 120ms ease,
-    background-color 120ms ease;
 }
 .hg-term-key:active {
-  transform: scale(0.94);
+  background: var(--hg-term-raised);
 }
 .hg-term-key.is-on {
   background: color-mix(in srgb, var(--hg-term-accent) 25%, transparent);
   border-color: var(--hg-term-accent);
 }
+/* A keyboard has these keys already. */
+@media (hover: none), (max-width: 44rem) {
+  .hg-term-keys {
+    display: flex;
+  }
+}
+@media (max-width: 62rem) {
+  .hg-term-bar {
+    flex-wrap: wrap;
+  }
+  /* Only the tools take a second row: the tabs scroll beside New tab. */
+  .hg-term-tabs {
+    max-width: calc(100% - 9rem);
+  }
+  .hg-term-tools {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+}
+@media (max-width: 44rem) {
+  .hg-term-word {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .hg-term-key,
   .hg-term-dot,
   .hg-term-screen {
     transition: none;
     animation: none;
   }
-}
-.hg-fade-enter-active,
-.hg-fade-leave-active {
-  transition: opacity 160ms ease;
-}
-.hg-fade-enter-from,
-.hg-fade-leave-to {
-  opacity: 0;
 }
 </style>

@@ -6,6 +6,21 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### A terminal that works like a native one (2026-12-22)
+
+- **Pictures (D99).** Paste a picture with ⌘V or Ctrl+V, drop it on the terminal, or press **Add
+  image**: it is sent to the computer, where Claude Code can attach it. Other files can be dropped
+  too, up to 25 MB. **Paste** no longer does nothing when the clipboard holds a picture, and opens a
+  box to paste into when the browser refuses.
+- **Tabs and windows.** Sessions are tabs on the terminal itself, each saying what runs in it, with
+  **New tab** always in sight. **New window** opens a new session with nothing of the dashboard
+  around it. Closing a tab asks first and names the program it would stop; **Start again** is gone.
+- **Scrolling back** with the wheel, trackpad or a finger, through what the session printed before.
+- Ctrl+V pastes and Ctrl+C copies a selection on Windows; Shift+Enter is a new line in Claude Code.
+  On a phone the terminal fills the screen.
+- The terminal agent on each computer needs updating once: the terminal page offers it, in a new
+  tab. Running sessions are not stopped.
+
 ### Copy, paste and more sessions in the terminal (2026-12-22)
 
 - The terminal copies: drag and press **Copy**, ⌘C, or Ctrl+Shift+C on Windows; Option-drag (Shift on

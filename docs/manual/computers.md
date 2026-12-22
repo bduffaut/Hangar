@@ -124,33 +124,58 @@ the whole PC, and anyone who controls your Hangar server has it too. It is on by
 it off also stops the programs under **Programs kept running**.
 
 1. On the computer, check **Allow a terminal from Hangar** is on (it is by default).
-2. Under **Terminal**, press **Open** beside a session, or type a session name and press **Open
-   terminal**.
-3. On a phone, the row of keys under the terminal gives you **Ctrl**, **Esc**, **Tab**, the arrows,
-   **Copy**, **Paste** and **Select text**. Press **Ctrl**, then a letter, for keys like Ctrl+C.
+2. Under **Terminal**, press **Open** beside a session, or **New terminal** for a fresh one.
+3. On a phone, the terminal fills the screen; the arrow at the top left goes back. The row of keys
+   under it gives you **Ctrl**, **Esc**, **Tab**, the arrows and **Select text**. Press **Ctrl**,
+   then a letter, for keys like Ctrl+C.
 
-**End** stops a session and everything running in it. Turning the switch off closes every open
-terminal on that computer at once.
+Turning the switch off closes every open terminal on that computer at once.
+
+### How to open more tabs and windows
+
+- **New tab** (or Ctrl, Shift and the backtick key) opens another session: `shell-2`, `shell-3` and
+  so on. Each keeps running on its own, and its tab says what runs in it.
+- **New window** opens a new session in a window of its own, with nothing of the dashboard around
+  it, so you can keep several side by side.
+- The **x** on a tab ends that session and everything running in it, and asks first. To leave it
+  running, close the page instead. `exit` in a shell closes its tab too.
+- If the connection drops, Hangar reconnects by itself and the session is where you left it.
 
 ### How to copy and paste
 
-- **Copy:** drag over the text, then press **Copy** (or ⌘C on a Mac, Ctrl+Shift+C on Windows,
-  where Ctrl+C stops the program instead). If a program such as Claude Code has the mouse and the
-  drag does nothing, hold **Option** on a Mac (**Shift** on Windows) while you drag.
-- **Paste:** press **Paste**, or ⌘V on a Mac, Ctrl+Shift+V on Windows.
+- **Copy:** drag over the text, then ⌘C on a Mac. On Windows, Ctrl+C copies while text is selected
+  and stops the program otherwise; Ctrl+Shift+C always copies. **Copy** at the top does the same. If
+  a program such as Claude Code has the mouse and the drag does nothing, hold **Option** on a Mac
+  (**Shift** on Windows) while you drag.
+- **Paste:** ⌘V on a Mac, Ctrl+V on Windows, or **Paste** at the top. If the browser does not let
+  Hangar read the clipboard, a box opens to paste into.
 - **On a phone:** press **Select text**. The screen turns into plain text that your phone's own
   selection handles work on; copy as usual, then press **Done**.
 - **From inside a program:** a copy made in tmux's copy mode, or with Claude Code's `/copy`, lands
   on your clipboard too. If the browser wants a tap first, Hangar shows **Copy it**.
+- **Shift+Enter** starts a new line in Claude Code, without sending the message.
 
-### How to open more sessions, or start one again
+### How to give Claude Code a picture
 
-- **+ New**, beside the session names at the top, opens another session (`shell-2`, `shell-3`…).
-  Each one keeps running on its own; switch between them by their names.
-- **New window** opens this session in a window of its own, so you can keep several side by side.
-- **Start again** ends this session and opens a fresh shell in its place. Whatever was running in
-  it stops, so use it when a session is stuck, not to reconnect: if the connection dropped,
-  **Reconnect** picks the same session up again.
+Paste it as you would text (⌘V, or Ctrl+V as Claude Code has it on a Mac), drop it on the terminal,
+or press **Add image** to pick one. Hangar sends the picture to the computer and pastes its path,
+which Claude Code turns into an attached image. Any other file can be dropped the same way, up to
+25 MB.
+
+The files are saved on that computer in `~/.hangar/files`, readable only by your account. Hangar
+removes files older than 30 days when a new one arrives, so copy what you want to keep.
+
+### How to scroll back
+
+Use the wheel, the trackpad, or a finger on a phone. The numbers at the top right say how far back
+you are. Typing goes back to the bottom.
+
+### How to update the terminal on a computer
+
+Pictures and scrolling back need the newest terminal agent on the computer itself. When it is older,
+the terminal page says so: press **Update it**. A new tab opens with the command typed in; press
+Enter there, and give your Ubuntu password if it asks. The page reconnects after a few seconds. What
+runs in your other tabs is not stopped.
 
 ## How to keep Claude Code running on your PC
 

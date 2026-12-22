@@ -31,6 +31,8 @@ const paths = {
   play: 'm7 4 13 8-13 8V4Z',
   restart: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  paste: 'M9 3h6v4H9zM9 5H5v16h14V5h-4',
+  image: 'M3 5h18v14H3zM8 10h.01M3 17l5-4 4 3 4-5 5 5',
   folder: 'M3 6h6l2 2h10v11H3z',
   database:
     'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',

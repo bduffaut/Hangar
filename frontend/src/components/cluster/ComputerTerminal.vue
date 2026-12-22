@@ -7,9 +7,10 @@ import {
   keptSession,
   terminalSessionName,
 } from '@hangar/shared'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { relativeTime } from '../../lib/format.ts'
+import { nextSessionName } from '../../lib/terminal.ts'
 import {
   BaseButton,
   BaseField,
@@ -37,7 +38,12 @@ const STATES: Record<string, string> = {
 }
 
 // Opening a session.
-const fresh = ref('main')
+const nextName = computed(() => nextSessionName(t.value.sessions.map((s) => s.name)))
+const fresh = ref(nextName.value)
+// The free name moves on with the list, unless the person typed one.
+watch(nextName, (now, before) => {
+  if (fresh.value === before) fresh.value = now
+})
 const freshError = computed(() => {
   const checked = terminalSessionName.safeParse(fresh.value)
   return checked.success ? null : checked.error.issues[0]?.message
@@ -120,7 +126,8 @@ async function removeKept(name: string) {
           <li v-for="s in t.sessions" :key="s.name">
             <code>{{ s.name }}</code>
             <span class="hg-muted">
-              <template v-if="s.createdAt">started {{ relativeTime(s.createdAt) }}</template
+              <template v-if="s.running">running {{ s.running }}, </template
+              ><template v-if="s.createdAt">started {{ relativeTime(s.createdAt) }}</template
               ><template v-if="s.attached">, open in {{ s.attached }} place(s)</template>
             </span>
             <span class="hg-cterm-actions">
@@ -137,19 +144,14 @@ async function removeKept(name: string) {
         </ul>
         <form class="hg-cterm-new" @submit.prevent="open(fresh)">
           <BaseField
-            label="Session"
+            label="Name"
             :for="`session-${computer.id}`"
             :error="freshError ?? undefined"
-            help="A name for the session, like main. The same name opens it again later."
+            help="Its tab's name. The name of a session above opens that one."
           >
             <BaseInput :id="`session-${computer.id}`" v-model="fresh" autocapitalize="none" />
           </BaseField>
-          <BaseButton
-            type="submit"
-            icon="terminal"
-            label="Open terminal"
-            :disabled="!!freshError"
-          />
+          <BaseButton type="submit" icon="plus" label="New terminal" :disabled="!!freshError" />
         </form>
       </template>
 

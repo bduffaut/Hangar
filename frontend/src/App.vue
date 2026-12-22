@@ -60,6 +60,9 @@ onBeforeUnmount(stop)
 
 const reload = () => window.location.reload()
 
+/** A terminal in a window of its own has no dashboard around it (D99). */
+const alone = computed(() => route.name === 'terminal' && route.query.window === '1')
+
 /** An install form starts fresh for each app; every other page handles its own changes. */
 const pageInstance = computed(() =>
   route.name === 'app-install' ? `install-${String(route.params.id)}` : undefined,
@@ -101,7 +104,7 @@ const chartFocus = computed(() => {
     <p class="hg-muted">{{ errorCopy.network }}</p>
     <BaseButton variant="primary" icon="restart" label="Try again" @click="reload" />
   </main>
-  <AppShell v-else-if="route.meta.shell && session.signedIn">
+  <AppShell v-else-if="route.meta.shell && session.signedIn && !alone">
     <RouterView v-slot="{ Component }">
       <component :is="Component" :key="pageInstance" />
     </RouterView>

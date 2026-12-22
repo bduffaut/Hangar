@@ -1470,9 +1470,10 @@ export function demoCluster(): ClusterOverview {
         terminal: {
           enabled: true,
           connected: true,
+          features: ['files', 'scroll'],
           sessions: [
-            { name: 'main', attached: 0, createdAt: at(2 * 3_600_000) },
-            { name: 'claude', attached: 0, createdAt: at(3 * 86_400_000) },
+            { name: 'main', attached: 0, createdAt: at(2 * 3_600_000), running: null },
+            { name: 'claude', attached: 0, createdAt: at(3 * 86_400_000), running: 'claude' },
           ],
           kept: [
             {

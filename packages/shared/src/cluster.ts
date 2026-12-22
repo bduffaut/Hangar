@@ -72,7 +72,20 @@ export const terminalSessionView = z.object({
   /** Browser tabs and terminals showing it now. */
   attached: z.number(),
   createdAt: z.string().nullable(),
+  /** The program running in it, like `claude`. Null is a shell at its prompt, or not known. */
+  running: z.string().nullable(),
 })
+
+/**
+ * What a computer's terminal agent can do beyond carrying keys and output (D99). The agent on a
+ * computer is updated by hand, so an older one may lack these.
+ */
+export const TERMINAL_FEATURES = ['files', 'scroll'] as const
+export type TerminalFeature = (typeof TERMINAL_FEATURES)[number]
+
+/** The largest file the terminal takes, and the bytes of it sent in one message. */
+export const TERMINAL_FILE_MAX = 25 * 1024 * 1024
+export const TERMINAL_FILE_PIECE = 192 * 1024
 
 export const keptSessionView = keptSession.extend({
   state: z.enum(KEPT_STATES),
@@ -125,6 +138,8 @@ export const computerView = z.object({
     enabled: z.boolean(),
     /** Its terminal agent is connected now. */
     connected: z.boolean(),
+    /** What its agent can do; empty for one from before these existed. */
+    features: z.array(z.enum(TERMINAL_FEATURES)),
     sessions: z.array(terminalSessionView),
     kept: z.array(keptSessionView),
   }),
@@ -194,6 +209,43 @@ export const terminalQuery = z.object({
   cols: z.coerce.number().int().min(10).max(500).default(80),
   rows: z.coerce.number().int().min(4).max(300).default(24),
 })
+
+/** What a browser says to its terminal beside the keys, which go as bytes. */
+export const terminalMessage = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('resize'),
+    cols: z.number().int().min(2).max(500),
+    rows: z.number().int().min(2).max(300),
+  }),
+  /** The mouse wheel, in lines; negative is up, into the session's history. */
+  z.object({ type: z.literal('scroll'), lines: z.number().int().min(-200).max(200) }),
+  z.object({
+    type: z.literal('file-start'),
+    id: z.number().int().min(1).max(1_000_000),
+    name: z.string().min(1).max(200),
+    size: z.number().int().min(1).max(TERMINAL_FILE_MAX),
+  }),
+  z.object({
+    type: z.literal('file-data'),
+    id: z.number().int().min(1).max(1_000_000),
+    /** base64 */
+    data: z
+      .string()
+      .min(1)
+      .max(Math.ceil(TERMINAL_FILE_PIECE / 3) * 4),
+  }),
+])
+export type TerminalMessage = z.infer<typeof terminalMessage>
+
+/** How a file is getting on: each answer allows the next piece, and the last has its path. */
+export const terminalFileAnswer = z.object({
+  type: z.literal('file'),
+  id: z.number().int(),
+  received: z.number().optional(),
+  path: z.string().max(1000).optional(),
+  error: z.string().max(200).optional(),
+})
+export type TerminalFileAnswer = z.infer<typeof terminalFileAnswer>
 
 /**
  * Why a terminal closed, as WebSocket close codes from 4000 up, so the page can say what to do.
