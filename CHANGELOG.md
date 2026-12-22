@@ -6,6 +6,15 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### Claude Code connected to Hangar (2026-12-22)
+
+- **Settings → Claude Code (D100).** Make an access key, run the command it gives you, and Claude Code
+  on your Mac or PC can look at your apps, their logs and deploys, metrics, security findings, added
+  computers and `hangar.yml`. It cannot change anything yet. Off until an admin turns it on.
+- Keys are for admins, work only over Tailscale's HTTPS, are shown once, expire after 30, 90 or 365
+  days, and can be revoked at any time. The page lists what each key was used for.
+- Values of environment variables are never shown, and are hidden in logs.
+
 ### A terminal that works like a native one (2026-12-22)
 
 - **Pictures (D99).** Paste a picture with ⌘V or Ctrl+V, drop it on the terminal, or press **Add

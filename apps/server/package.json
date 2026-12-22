@@ -17,6 +17,7 @@
     "@fastify/rate-limit": "11.2.1",
     "@fastify/static": "10.1.6",
     "@hangar/shared": "workspace:*",
+    "@modelcontextprotocol/server": "2.6.0",
     "@node-rs/argon2": "2.2.2",
     "dockerode": "5.0.1",
     "drizzle-orm": "^0.45.4",
@@ -28,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/dockerode": "4.0.2",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",

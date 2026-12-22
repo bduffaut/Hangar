@@ -48,6 +48,7 @@ const PAGES: [string, string][] = [
   ['settings-visitors', '/tour/settings/visitors'],
   ['settings-system', '/tour/settings/system'],
   ['settings-config', '/tour/settings/config'],
+  ['settings-claude', '/tour/settings/claude'],
   ['computers', '/tour/m/cluster'],
   ['people', '/tour/people'],
   ['account', '/tour/account'],

@@ -6,6 +6,7 @@ import {
   demoDeployments,
   demoInsight,
   demoInstruments,
+  demoMcp,
   demoModules,
   demoRadar,
   demoLog,
@@ -33,6 +34,7 @@ describe('the sample hangar', () => {
     expect(() => schemas.metricsSample.parse(demoSample())).not.toThrow()
     expect(() => contract.getVisitors.response.parse(demoVisitorsSettings())).not.toThrow()
     expect(() => contract.listModules.response.parse(demoModules())).not.toThrow()
+    expect(() => contract.mcpOverview.response.parse(demoMcp())).not.toThrow()
     expect(() => contract.radarOverview.response.parse(demoRadar())).not.toThrow()
     for (const range of ['1h', '24h', '7d'] as const) {
       expect(() =>

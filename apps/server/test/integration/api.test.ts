@@ -1067,9 +1067,15 @@ describe('accounts', () => {
     const admin = Object.values(contract).filter((e) => e.access === 'admin')
     expect(admin.length).toBeGreaterThan(8)
     // A module that is off answers 404 to everyone, so its gate only shows while it is on.
-    const computers = (enabled: boolean) =>
-      call({ method: 'PUT', url: '/api/modules/cluster', body: { enabled }, cookie, csrf })
-    expect((await computers(true)).status).toBe(200)
+    const modules = async (enabled: boolean) => {
+      for (const id of ['cluster', 'mcp']) {
+        const url = `/api/modules/${id}`
+        expect((await call({ method: 'PUT', url, body: { enabled }, cookie, csrf })).status).toBe(
+          200,
+        )
+      }
+    }
+    await modules(true)
     for (const endpoint of admin) {
       const res = await call({
         method: endpoint.method as 'GET',
@@ -1080,7 +1086,7 @@ describe('accounts', () => {
       })
       expect([endpoint.path, res.status]).toEqual([endpoint.path, 403])
     }
-    expect((await computers(false)).status).toBe(200)
+    await modules(false)
   })
 
   it('takes reports from an added computer and from nobody else (D90)', async () => {

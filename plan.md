@@ -96,7 +96,7 @@ and its Rust side is where the PC-specific work goes.
 Asked for by Ben on Dec 22, and researched the same day: feasible now. Hangar serves MCP on its
 Tailscale address, so Claude Code on the Mac or the PC can run apps, change settings and use the
 PC's terminals. Seeing and clicking the Windows desktop needs a helper on the PC, so it comes last.
-Nothing here is built yet.
+Phase 2 is built: Claude Code can read, not change anything.
 
 Set-up is a key made in Settings and one `claude mcp add --transport http` command with the key as a
 Bearer header. The phone uses Remote Control into that session, which keeps the computer's MCP
@@ -105,7 +105,8 @@ servers. Claude's cloud sessions cannot reach a Tailscale-only address.
 - [ ] **Phase 1: try desktop control with no Hangar code.** On the PC, computer use in the Claude
       desktop app (it supports Windows; the CLI's is macOS only), or the open-source Windows-MCP with
       telemetry off and its PowerShell and Registry tools excluded. Shows whether phase 5 is worth it.
-- [ ] **Phase 2: the connection, and reading.** An `mcp` module (D77), off by default, on the official
+- [x] **Phase 2: the connection, and reading** (D100, branch `mcp-read`; not tried on the real
+      server yet). An `mcp` module (D77), off by default, on the official
       TypeScript SDK v2. Tools: apps, status, logs, deployments, metrics, security findings,
       computers, and `hangar.yml`.
 - [ ] **Phase 3: apps and settings.** Deploy, start, stop, restart, roll back, install from the
@@ -139,8 +140,8 @@ To check on the real PC:
 
 Each phase ships with its decision row, Guide chapter, demo answers and tests. Suggested order, for
 Ben to confirm: phases 2 to 4 after the terminal work and before the iPhone web app, phase 5 with the
-Tauri app. Also open: whether terminal access asks for approval in Hangar each session, or the key's
-permission plus Claude Code's own prompts is enough (suggested).
+Tauri app. Decided on Dec 22: a key's terminal permission is enough; Hangar does not ask again each
+session.
 
 ### 5. The PC's screen on the Mac (remote desktop): waits for the desktop app
 

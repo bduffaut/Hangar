@@ -62,7 +62,12 @@ async function visible(ctx: Ctx, viewer: Viewer) {
   return { names, canSee }
 }
 
-async function overview(ctx: Ctx, viewer: Viewer, settings: RadarSettings): Promise<RadarOverview> {
+/** What Security found that `viewer` may see, most serious first. */
+export async function radarOverview(
+  ctx: Ctx,
+  viewer: Viewer,
+  settings: RadarSettings,
+): Promise<RadarOverview> {
   const { names, canSee } = await visible(ctx, viewer)
   const rows = (await openFindings(ctx.db))
     .filter(canSee)
@@ -150,13 +155,13 @@ export const radarModule = defineModule({
     const viewerOf = (auth: { user: { id: string; role: 'admin' | 'member' } } | null) => auth!.user
 
     route(http, contract.radarOverview, async ({ auth }) =>
-      overview(ctx, viewerOf(auth), await module.settings()),
+      radarOverview(ctx, viewerOf(auth), await module.settings()),
     )
 
     route(http, contract.radarSweep, async ({ auth }) => {
       const settings = await module.settings()
       for (const sweep of RADAR_SWEEPS) await SWEEPS[sweep](ctx, settings)
-      return overview(ctx, viewerOf(auth), settings)
+      return radarOverview(ctx, viewerOf(auth), settings)
     })
 
     route(http, contract.radarFix, async ({ auth, params }) => {
@@ -184,14 +189,14 @@ export const radarModule = defineModule({
       await queueBranchHead(ctx, updated, 'manual')
       // The next sweep would see it too, but the page should not offer the fix twice.
       await SWEEPS.posture(ctx, await module.settings())
-      return overview(ctx, viewer, await module.settings())
+      return radarOverview(ctx, viewer, await module.settings())
     })
 
     route(http, contract.radarIgnore, async ({ auth, params, body }) => {
       const viewer = viewerOf(auth)
       await visibleFinding(ctx, viewer, params.key)
       await setIgnored(ctx.db, params.key, body.ignored)
-      return overview(ctx, viewer, await module.settings())
+      return radarOverview(ctx, viewer, await module.settings())
     })
 
     route(http, contract.radarExplain, async ({ auth, params }) => {

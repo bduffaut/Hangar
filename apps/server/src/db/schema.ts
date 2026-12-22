@@ -24,6 +24,7 @@ import {
   BACKUP_RUN_STATUSES,
   type AgentReport,
   type KeptSession,
+  type McpPermission,
   type QueueStatus,
 } from '@hangar/shared'
 import { sql } from 'drizzle-orm'
@@ -739,4 +740,37 @@ export const clusterJobs = pgTable(
     finishedAt: timestamp({ withTimezone: true }),
   },
   (t) => [index().on(t.status, t.createdAt)],
+)
+
+/** Access keys for Claude Code (D100). A key acts as the admin who made it, and goes with them. */
+export const mcpKeys = pgTable('mcp_keys', {
+  id: id(),
+  userId: uuid()
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  name: text().notNull(),
+  /** SHA-256 of the key, which is shown once and never stored. */
+  tokenHash: text().notNull().unique(),
+  permissions: jsonb().$type<McpPermission[]>().notNull(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  lastUsedAt: timestamp({ withTimezone: true }),
+  createdAt: createdAt(),
+})
+
+/** Each thing Claude Code asked for with a key (D100), kept 30 days. Never holds an answer. */
+export const mcpCalls = pgTable(
+  'mcp_calls',
+  {
+    id: id(),
+    /** Null once the key is revoked; its name stays. */
+    keyId: uuid().references(() => mcpKeys.id, { onDelete: 'set null' }),
+    keyName: text().notNull(),
+    tool: text().notNull(),
+    target: text(),
+    status: text().$type<'running' | 'ok' | 'failed'>().notNull().default('running'),
+    error: text(),
+    ms: integer(),
+    at: createdAt(),
+  },
+  (t) => [index().on(t.at)],
 )
