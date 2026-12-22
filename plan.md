@@ -142,6 +142,51 @@ Ben to confirm: phases 2 to 4 after the terminal work and before the iPhone web 
 Tauri app. Also open: whether terminal access asks for approval in Hangar each session, or the key's
 permission plus Claude Code's own prompts is enough (suggested).
 
+### 5. The PC's screen on the Mac (remote desktop): waits for the desktop app
+
+Asked for by Ben on Dec 22, and researched the same day: feasible. **Parked until the desktop app
+(item 3) is being built;** Hangar stays in the browser for now. Nothing here is built yet.
+
+The goal: mirror the PC onto the Mac in a window that pops out and goes full screen, where every key
+goes to the PC except one combination that leaves, Control+Option+Q.
+
+**Why it waits for the app:** a browser on a Mac cannot take every key. Chrome's Keyboard Lock works
+only in full screen and has no system-level capture on macOS (`keyboard_hook_mac.mm` in Chromium
+returns nothing), so ⌘Tab, ⌘Space and Ctrl+arrows stay with the Mac; Safari has no Keyboard Lock. A
+Mac app can catch them with an event tap, once Ben grants Accessibility and possibly Input Monitoring.
+
+How it would work:
+
+- **On the PC:** Sunshine captures the screen and encodes it on the RTX 4080. It runs as a Windows
+  service that follows the console session, so the lock and sign-in screens should work too.
+- **On the Mac:** a window of the desktop app. Control+Option+Q is handled on the Mac and never sent;
+  a dropped connection gives the keyboard back and releases any held keys.
+- **Through Hangar:** the Connect button, permissions and status. The video goes straight from the PC
+  to the Mac over Tailscale, since a detour through the server would add lag.
+- Not Windows' own Remote Desktop: it needs Windows Pro and takes over the session, not mirrors it.
+
+Order of work, once the desktop app starts:
+
+- [ ] **Phase 1: try it with no Hangar code.** Sunshine on the PC, Moonlight on the Mac: picture, lag,
+      the sign-in screen, and whether Moonlight captures ⌘Tab (its exit is fixed at
+      Control+Option+Shift+Q). Can be done any time.
+- [ ] **Phase 2:** Hangar sets Sunshine up and shows its status on the Computers page.
+- [ ] **Phase 3:** the viewer, with pop-out and full screen, perhaps on moonlight-web-stream. It also
+      opens in a browser and on the iPhone, without the Mac's system shortcuts.
+- [ ] **Phase 4:** full keyboard capture and the exit combination, in the Mac app.
+
+To sort out:
+
+- Tailscale runs only inside Ubuntu on the PC, so Windows needs it too; running both needs testing.
+- Sunshine accepts incoming connections, which breaks "nothing listens on the PC" (D91). Limit it to
+  the Tailscale address and Ben's own devices, admin only, and record the exception as a decision.
+- A PC screen that is off or unplugged may need a virtual display.
+- Ctrl+Alt+Delete needs a button. Trackpad swipes may still go to the Mac.
+- Sunshine and moonlight-web-stream are GPL-3.0: run them as separate programs, or check the licence
+  before copying any code in.
+- Open: ⌘ as the Windows key by default, with a switch for Mac-style shortcuts where ⌘C is Ctrl+C
+  (suggested).
+
 ### Not now: splitting traffic between the server and the PC
 
 Considered and set aside on Dec 22. Running stateless apps on both machines with Traefik weights,
