@@ -4,11 +4,13 @@
 Keeps one WebSocket open to Hangar. Through it Hangar opens terminals in the browser, each a tmux
 session of the person who set this computer up, so work keeps running when a tab closes or a
 phone loses signal. It also keeps chosen programs running in their own sessions, such as
-`claude remote-control`, and starts them again when they stop.
+`claude remote-control`, and starts them again when they stop. Pictures and files pasted or dropped
+in the browser are saved here, in ~/.hangar/files, so a program can open them (D99).
 
 Runs as that person (the systemd unit's User=), never as root. Standard library only.
 """
 import base64
+import binascii
 import hashlib
 import json
 import os
@@ -39,6 +41,14 @@ QUICK_SECONDS = 60
 QUICK_TIMES = 3
 FAILING_WAIT = 300
 SESSION_NAME = "abcdefghijklmnopqrstuvwxyz0123456789-"
+# What this agent can do beyond carrying keys and output, so an older one is not asked for it.
+FEATURES = ["files", "scroll"]
+MAX_FILE = 25 * 1024 * 1024
+# Pasted files are for a program to pick up now, not for keeping.
+FILE_DAYS = 30
+FILE_NAME = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
+MAX_SCROLL = 200
+SHELLS = {"bash", "zsh", "fish", "sh", "dash", "ksh", "tmux", "login"}
 
 
 class Closed(Exception):
@@ -211,17 +221,99 @@ def terminal_command(session):
     # set-clipboard on passes a program's copy (OSC 52, as from tmux copy mode or Claude Code's
     # /copy) out to the browser, which puts it on the clipboard. It is a server option, so it also
     # reaches sessions that were already running.
-    return ["tmux", "new-session", "-A", "-s", session, ";", "set-option", "-s", "set-clipboard", "on"]
+    #
+    # Hangar's tabs say what tmux's own bar would, so the bar shows only when someone has opened more
+    # windows inside tmux.
+    return [
+        "tmux", "new-session", "-A", "-s", session,
+        ";", "set-option", "-s", "set-clipboard", "on",
+        ";", "if-shell", "-F", "#{==:#{session_windows},1}", "set-option status off", "set-option -u status",
+    ]
 
 
 def set_size(fd, cols, rows):
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
 
+class Upload:
+    """A file on its way from the browser. It gets its name only once it is whole."""
+
+    def __init__(self, name, size, folder=None, now=None):
+        if not 0 < size <= MAX_FILE:
+            raise ValueError("That file is too large.")
+        folder = folder or os.path.join(user_env()["HOME"], ".hangar", "files")
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        clean_files(folder)
+        # Letters, digits, dots and dashes only, so the path needs no quoting wherever it is typed.
+        # The ending stays whatever the name, since programs go by it.
+        stem, ending = os.path.splitext(name)
+        plain = lambda text: "".join(c if c in FILE_NAME else "-" for c in text)
+        safe = (plain(stem)[-60:].lstrip(".-") or "file") + plain(ending)[:12]
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
+        self.path = os.path.join(folder, f"{stamp}-{os.urandom(2).hex()}-{safe}")
+        self.part = self.path + ".part"
+        self.size, self.received = size, 0
+        self.file = os.fdopen(os.open(self.part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb")
+
+    def write(self, data):
+        """Adds a piece. True once the whole file is there."""
+        if self.received + len(data) > self.size:
+            raise ValueError("More arrived than the file's size.")
+        self.file.write(data)
+        self.received += len(data)
+        if self.received < self.size:
+            return False
+        self.file.close()
+        os.rename(self.part, self.path)
+        return True
+
+    def cancel(self):
+        self.file.close()
+        try:
+            os.unlink(self.part)
+        except OSError:
+            pass
+
+
+def clean_files(folder, now=None):
+    """Removes what was pasted more than FILE_DAYS ago."""
+    before = (time.time() if now is None else now) - FILE_DAYS * 86400
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        try:
+            if os.path.isfile(path) and os.path.getmtime(path) < before:
+                os.unlink(path)
+        except OSError:
+            pass
+
+
+def scroll_command(session, lines):
+    """tmux's words for the mouse wheel: up into the session's history, down out of it again.
+
+    A full-screen program without the mouse (less, vim) gets arrow keys, as in any terminal.
+    Negative is up. copy-mode -e leaves by itself at the bottom.
+    """
+    pane, count = f"={session}:", min(abs(lines), MAX_SCROLL)
+    if lines < 0:
+        return [
+            "if-shell", "-F", "-t", pane, "#{&&:#{alternate_on},#{!=:#{pane_in_mode},1}}",
+            f"send-keys -t {pane} -N {count} Up",
+            f"copy-mode -e -t {pane} ; send-keys -t {pane} -X -N {count} scroll-up",
+        ]
+    return [
+        "if-shell", "-F", "-t", pane, "#{pane_in_mode}",
+        f"send-keys -t {pane} -X -N {count} scroll-down",
+        f"if-shell -F -t {pane} '#{{alternate_on}}' 'send-keys -t {pane} -N {count} Down'",
+    ]
+
+
 class Channel:
     def __init__(self, number, session, cols, rows):
         self.number = number
+        self.session = session
         self.paused = False
+        self.scrolled = False
+        self.uploads = {}
         env = user_env()
         pid, fd = pty.fork()
         if pid == 0:
@@ -235,10 +327,23 @@ class Channel:
         set_size(fd, cols, rows)
 
     def write(self, data):
+        if self.scrolled:
+            # Typing goes to the program, not to the history: back to the bottom first.
+            self.scrolled = False
+            pane = f"={self.session}:"
+            tmux("if-shell", "-F", "-t", pane, "#{pane_in_mode}", f"send-keys -t {pane} -X cancel")
         while data:
             data = data[os.write(self.fd, data) :]
 
+    def scroll(self, lines):
+        if lines:
+            self.scrolled = self.scrolled or lines < 0
+            tmux(*scroll_command(self.session, lines))
+
     def close(self):
+        for upload in self.uploads.values():
+            upload.cancel()
+        self.uploads.clear()
         try:
             os.close(self.fd)
         except OSError:
@@ -259,16 +364,22 @@ def tmux(*args):
 
 
 def list_sessions():
-    listed = tmux("list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_created}")
+    listed = tmux(
+        "list-sessions",
+        "-F",
+        "#{session_name}\t#{session_attached}\t#{session_created}\t#{pane_current_command}",
+    )
     sessions = []
     for line in (listed or "").splitlines():
-        name, attached, created = (line.split("\t") + ["", "", ""])[:3]
+        name, attached, created, program = (line.split("\t") + ["", "", "", ""])[:4]
         if not name or any(c not in SESSION_NAME for c in name) or len(name) > 31:
             continue
         when = None
         if created.isdigit():
             when = datetime.fromtimestamp(int(created), timezone.utc).isoformat().replace("+00:00", "Z")
-        sessions.append({"name": name, "attached": int(attached or 0), "createdAt": when})
+        # What runs in it, so nobody ends a session without knowing. Null is a shell at its prompt.
+        running = None if not program or program.lstrip("-") in SHELLS else program[:40]
+        sessions.append({"name": name, "attached": int(attached or 0), "createdAt": when, "running": running})
     return sessions
 
 
@@ -347,7 +458,38 @@ class Agent:
         self.next_keep = 0.0
 
     def report(self):
-        self.link.send_json({"type": "sessions", "sessions": list_sessions(), "kept": self.keeper.report()})
+        self.link.send_json(
+            {
+                "type": "sessions",
+                "sessions": list_sessions(),
+                "kept": self.keeper.report(),
+                "features": FEATURES,
+            }
+        )
+
+    def receive_file(self, channel, message):
+        """A pasted file, in pieces. Each answer lets the browser send more; the last has the path."""
+        number = message.get("id")
+        answer = {"type": "file", "channel": channel.number, "id": number}
+        upload = None
+        try:
+            if message.get("type") == "file-start":
+                upload = channel.uploads[number] = Upload(str(message["name"]), int(message["size"]))
+            else:
+                upload = channel.uploads.get(number)
+                if upload is None:
+                    return
+                if upload.write(base64.b64decode(message["data"], validate=True)):
+                    del channel.uploads[number]
+                    answer["path"] = upload.path
+            answer["received"] = upload.received
+        except (OSError, KeyError, ValueError, TypeError, binascii.Error) as error:
+            if channel.uploads.pop(number, None):
+                upload.cancel()
+            # An OSError's own words, like "No space left on device", without the path.
+            words = (error.strerror if isinstance(error, OSError) else None) or str(error)
+            answer["error"] = words[:100]
+        self.link.send_json(answer)
 
     def handle(self, binary, payload):
         if binary:
@@ -379,6 +521,8 @@ class Agent:
                 return
             try:
                 self.channels[number] = Channel(number, session, int(message["cols"]), int(message["rows"]))
+                # A new session shows up as a tab at once, not at the next report.
+                self.next_keep = min(self.next_keep, time.monotonic() + 0.5)
             except (OSError, KeyError, ValueError, TypeError, struct.error) as error:
                 self.link.send_json({"type": "closed", "channel": number, "reason": f"Could not start: {error}"[:100]})
         elif kind == "resize" and channel:
@@ -386,6 +530,10 @@ class Agent:
                 set_size(channel.fd, int(message["cols"]), int(message["rows"]))
             except (OSError, KeyError, ValueError, TypeError, struct.error):
                 pass
+        elif kind == "scroll" and channel and isinstance(message.get("lines"), int):
+            channel.scroll(message["lines"])
+        elif kind in ("file-start", "file-data") and channel:
+            self.receive_file(channel, message)
         elif kind == "close" and channel:
             del self.channels[number]
             channel.close()

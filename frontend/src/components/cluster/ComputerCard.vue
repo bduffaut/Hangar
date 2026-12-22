@@ -3,6 +3,7 @@ import type { ComputerUpdate, ComputerView } from '@hangar/shared'
 import { computed, ref } from 'vue'
 import { useClipboard } from '../../composables/useClipboard.ts'
 import { relativeTime } from '../../lib/format.ts'
+import { homeSession } from '../../lib/terminal.ts'
 import {
   BaseButton,
   BaseField,
@@ -82,6 +83,12 @@ const has = computed(() =>
     .join(', '),
 )
 
+/** Straight into the terminal, without opening the card's details. */
+const terminal = computed(() => ({
+  name: 'terminal',
+  params: { id: c.value.id, session: homeSession(c.value.terminal.sessions.map((s) => s.name)) },
+}))
+
 const awayDays = ref('7')
 const days = computed(() => Math.min(60, Math.max(1, Math.round(Number(awayDays.value)) || 7)))
 const goAway = () =>
@@ -101,6 +108,26 @@ const copyWatcher = () =>
         <BaseIcon :name="STATE_ICONS[c.state]" :size="16" />
         {{ STATES[c.state] }}
       </span>
+      <template v-if="c.terminal.enabled && c.state !== 'never'">
+        <RouterLink
+          v-if="c.terminal.connected"
+          v-hint.left="'Open terminal'"
+          :to="terminal"
+          class="hg-computer-terminal"
+          :aria-label="`Open a terminal on ${c.name}`"
+        >
+          <BaseIcon name="terminal" :size="20" />
+        </RouterLink>
+        <span
+          v-else
+          v-hint.left="'Its terminal is not connected right now'"
+          class="hg-computer-terminal is-off"
+          role="img"
+          :aria-label="`The terminal on ${c.name} is not connected right now`"
+        >
+          <BaseIcon name="terminal" :size="20" />
+        </span>
+      </template>
     </header>
     <p>{{ meaning }}</p>
     <p class="hg-muted">
@@ -188,12 +215,31 @@ const copyWatcher = () =>
 .hg-computer-head {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--hg-space-2);
+  align-items: center;
+  gap: var(--hg-space-2) var(--hg-space-3);
 }
 .hg-computer-head h3 {
+  flex: 1 1 auto;
   margin: 0;
   font-size: var(--hg-size-md);
+}
+/* A small terminal window, dark in both themes. */
+.hg-computer-terminal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--hg-line);
+  border-radius: var(--hg-radius-sm);
+  background: var(--hg-console);
+  color: var(--hg-console-ink);
+}
+a.hg-computer-terminal:hover {
+  border-color: var(--hg-accent);
+}
+.hg-computer-terminal.is-off {
+  opacity: 0.45;
 }
 .is-idle,
 .is-working,

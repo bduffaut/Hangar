@@ -2,7 +2,16 @@
 // keeps one WebSocket open to core; each browser terminal is a WebSocket to core, and core passes
 // bytes between the two. Sessions are tmux sessions of the person who set the computer up, so a
 // closed tab or a dropped phone connection leaves the work running, and the next tab picks it up.
-import { type ComputerView, KEPT_STATES, type KeptSession, TERMINAL_CLOSE } from '@hangar/shared'
+import {
+  type ComputerView,
+  KEPT_STATES,
+  type KeptSession,
+  TERMINAL_CLOSE,
+  TERMINAL_FEATURES,
+  type TerminalFeature,
+  terminalFileAnswer,
+  terminalMessage,
+} from '@hangar/shared'
 import type { WebSocketConnection } from '../../http/websocket.ts'
 
 type TerminalView = ComputerView['terminal']
@@ -32,6 +41,7 @@ interface Link {
   channels: Map<number, Channel>
   sessions: SessionView[]
   kept: KeptStatus[]
+  features: TerminalFeature[]
   nextChannel: number
 }
 
@@ -45,17 +55,26 @@ export function withChannel(channel: number, data: Buffer): Buffer {
 const SESSION = /^[a-z0-9][a-z0-9-]{0,30}$/
 
 /** What an agent says about its sessions, kept only when it is the shape expected. */
-function readSessions(value: unknown): { sessions: SessionView[]; kept: KeptStatus[] } | null {
+function readSessions(value: unknown): Pick<Link, 'sessions' | 'kept' | 'features'> | null {
   if (!value || typeof value !== 'object') return null
-  const { sessions, kept } = value as { sessions?: unknown; kept?: unknown }
+  const { sessions, kept, features } = value as Record<string, unknown>
   if (!Array.isArray(sessions) || !Array.isArray(kept)) return null
   const text = (v: unknown) => (typeof v === 'string' && v.length <= 40 ? v : null)
   const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0)
   return {
+    // An agent from before these existed says nothing about them.
+    features: TERMINAL_FEATURES.filter((f) => Array.isArray(features) && features.includes(f)),
     sessions: sessions.slice(0, 50).flatMap((s: Record<string, unknown>) => {
       const name = text(s?.name)
       return name && SESSION.test(name)
-        ? [{ name, attached: count(s.attached), createdAt: text(s.createdAt) }]
+        ? [
+            {
+              name,
+              attached: count(s.attached),
+              createdAt: text(s.createdAt),
+              running: text(s.running),
+            },
+          ]
         : []
     }),
     kept: kept.slice(0, 8).flatMap((k: Record<string, unknown>) => {
@@ -94,6 +113,7 @@ export class Terminals {
     return {
       enabled,
       connected: !!link,
+      features: link?.features ?? [],
       sessions: link?.sessions ?? [],
       kept: kept.map((k) => {
         const status = link?.kept.find((s) => s.name === k.name)
@@ -114,7 +134,14 @@ export class Terminals {
       TERMINAL_CLOSE.lost,
       'The computer reconnected. Open the terminal again.',
     )
-    const link: Link = { agent, channels: new Map(), sessions: [], kept: [], nextChannel: 1 }
+    const link: Link = {
+      agent,
+      channels: new Map(),
+      sessions: [],
+      kept: [],
+      features: [],
+      nextChannel: 1,
+    }
     this.links.set(computerId, link)
     this.log.info({ computerId }, 'A computer’s terminal agent connected')
     agent.send(JSON.stringify({ type: 'kept', kept }))
@@ -146,6 +173,11 @@ export class Terminals {
             ? message.reason.slice(0, 100)
             : 'The session ended.'
         channel.browser.close(TERMINAL_CLOSE.ended, reason)
+      } else if (message.type === 'file' && typeof message.channel === 'number') {
+        const answer = terminalFileAnswer.safeParse(message)
+        if (answer.success) {
+          link.channels.get(message.channel)?.browser.send(JSON.stringify(answer.data))
+        }
       }
     })
     agent.onClose(() => {
@@ -187,22 +219,15 @@ export class Terminals {
         link.agent.send(withChannel(id, data))
         return
       }
+      let read: unknown
       try {
-        const message = JSON.parse(data.toString()) as {
-          type?: string
-          cols?: number
-          rows?: number
-        }
-        const size = (n: unknown, max: number) =>
-          typeof n === 'number' && Number.isInteger(n) && n >= 2 && n <= max
-        if (message.type === 'resize' && size(message.cols, 500) && size(message.rows, 300)) {
-          link.agent.send(
-            JSON.stringify({ type: 'resize', channel: id, cols: message.cols, rows: message.rows }),
-          )
-        }
+        read = JSON.parse(data.toString())
       } catch {
-        // Not a message this understands.
+        return
       }
+      // Only the messages this knows, and only their own fields, reach the computer.
+      const message = terminalMessage.safeParse(read)
+      if (message.success) link.agent.send(JSON.stringify({ ...message.data, channel: id }))
     })
     browser.onClose(() => {
       if (link.channels.get(id) !== channel) return

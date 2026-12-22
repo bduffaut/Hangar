@@ -8,8 +8,8 @@ work lands.
 
 ## Where to pick up (Dec 16)
 
-**Dec 22:** next up is the terminal, Hangar on the phone and a desktop app; see "Next up (Dec 22)"
-below.
+**Dec 22:** next up is the terminal, Hangar on the phone, a desktop app and Claude Code connected
+to Hangar (MCP); see "Next up (Dec 22)" below.
 
 **Dec 17: the UX overhaul is under way** (section below): seven pull requests, each merged once CI
 passes.
@@ -38,28 +38,24 @@ checks, and the first tasks. Keep this file and both notes current as work lands
 the manual in `docs/manual/` (decision 23 below). Whatever a pull request adds or changes for a
 user, its chapter says how to do it, step by step, before the pull request merges.
 
-## Next up (Dec 22): the terminal, Hangar on the phone, and a desktop app
+## Next up (Dec 22): the terminal, Hangar on the phone, a desktop app, and Claude Code (MCP)
 
 Decided with Ben on Dec 22, while a Claude Code session ran on the PC through Hangar's terminal.
 
-### 1. Terminal copy and paste: in progress (branch `terminal-copy-sessions`, D98)
+### 1. The terminal: built (branch `terminal-native`, D98 and D99), not yet on the server
 
-- [x] Copy key, ⌘C, Ctrl+Shift+C / Ctrl+Shift+V; Option-drag selects while a program has the mouse.
-- [x] OSC 52 from the session (tmux copy mode, Claude Code's `/copy`) reaches the clipboard; the
-      agent starts tmux with `set-clipboard on`.
-- [x] **Select text** shows the screen as plain text for a phone's selection handles.
-- [ ] Check on the real PC from the Mac and the iPhone, after updating `terminal.py` there.
-- Later, if needed: Select text shows only the current screen; tmux history
-  (`capture-pane -S -`) could come through the agent link for the whole scrollback.
-
-### 2. More sessions and starting one again: in progress (same branch)
-
-- [x] **+ New** opens `shell-N`; the session names always show at the top of the page.
-- [x] **New window** pops a session out into a window of its own.
-- [x] **Start again** ends the tmux session (existing end-session endpoint) and opens a fresh one.
+- [x] Copy and paste, OSC 52, Select text on a phone (D98).
+- [x] Pictures and files by paste, drop or **Add image**; scrolling back; Shift+Enter; the keys of
+      Windows Terminal on Windows (D99).
+- [x] Sessions as tabs with what runs in them; **New window** without the dashboard; ending asks.
+- [x] Rehearsed on a local systemd machine: a program kept its process through the agent's update.
+- [ ] `pnpm ship`: on Dec 22 the server still ran `f0cdf53`, from before D98, which is why none of
+      it showed.
+- [ ] On the PC, press **Update it** on the terminal page once. Then check a picture in Claude Code
+      from the Mac and the iPhone.
 - Later: tmux split panes from buttons; renaming a session.
 
-### 3. Hangar as an installable web app on the iPhone (PWA) with push alerts
+### 2. Hangar as an installable web app on the iPhone (PWA) with push alerts
 
 Chosen over a native iPhone app (Capacitor, App Store) because it is one codebase, needs no Apple
 developer account, and iOS 16.4+ delivers Web Push to home-screen web apps.
@@ -78,7 +74,7 @@ developer account, and iOS 16.4+ delivers Web Push to home-screen web apps.
 - Needs: contract endpoints for subscribe/unsubscribe and a test push, demo answers, the Alerts
   chapter in the Guide, a decision row.
 
-### 4. A desktop app for the Mac and the PC (Tauri)
+### 3. A desktop app for the Mac and the PC (Tauri)
 
 Tauri, not Electron: it uses the system's web view, so it is about 10 MB instead of about 150 MB,
 and its Rust side is where the PC-specific work goes.
@@ -94,6 +90,102 @@ and its Rust side is where the PC-specific work goes.
   nothing listening, admin only, Tailscale only. It reports and obeys; core still decides.
 - Open questions: signing (Apple notarisation, Windows SmartScreen), auto-update channel (GitHub
   Releases), and whether the Mac app also pairs as a charter computer.
+
+### 4. Claude Code connected to Hangar (MCP)
+
+Asked for by Ben on Dec 22, and researched the same day: feasible now. Hangar serves MCP on its
+Tailscale address, so Claude Code on the Mac or the PC can run apps, change settings and use the
+PC's terminals. Seeing and clicking the Windows desktop needs a helper on the PC, so it comes last.
+Nothing here is built yet.
+
+Set-up is a key made in Settings and one `claude mcp add --transport http` command with the key as a
+Bearer header. The phone uses Remote Control into that session, which keeps the computer's MCP
+servers. Claude's cloud sessions cannot reach a Tailscale-only address.
+
+- [ ] **Phase 1: try desktop control with no Hangar code.** On the PC, computer use in the Claude
+      desktop app (it supports Windows; the CLI's is macOS only), or the open-source Windows-MCP with
+      telemetry off and its PowerShell and Registry tools excluded. Shows whether phase 5 is worth it.
+- [ ] **Phase 2: the connection, and reading.** An `mcp` module (D77), off by default, on the official
+      TypeScript SDK v2. Tools: apps, status, logs, deployments, metrics, security findings,
+      computers, and `hangar.yml`.
+- [ ] **Phase 3: apps and settings.** Deploy, start, stop, restart, roll back, install from the
+      catalog, queue a PC job. Settings go through `hangar.yml`: show the plan, then apply, refused if
+      the file changed meanwhile (D92).
+- [ ] **Phase 4: terminals on the PC.** List and open sessions, run a command, read the screen, send
+      keys, over the agent's existing outbound link (D91) with a new command in `terminal.py`. The
+      same tmux session can be watched in the browser.
+- [ ] **Phase 5: the Windows desktop.** Launch apps, screenshot, click and type, inside the Tauri app:
+      it must run in the signed-in Windows session, and the terminal agent lives in WSL.
+
+Safety rules:
+
+- **Keys are new work:** the API accepts only browser sign-ins today (cookie, Origin, CSRF). Admin
+  only, HTTPS over Tailscale only, stored hashed, shown once, with an expiry and Revoke.
+- **Four permissions per key:** read, manage apps and settings, terminal, desktop. A new key only
+  reads. Terminal means everything the PC account can do, and the page says so.
+- **Not in the first version:** deleting apps or storage, restoring backups, revealing secrets, users
+  and passwords, making keys.
+- **Logs and web pages can carry instructions aimed at Claude**, so the server enforces permissions
+  and records every call on an activity page.
+- About 20 hand-picked tools, not every endpoint, behind the same checks as the dashboard.
+
+To check on the real PC:
+
+- Whether Windows apps opened from WSL show on screen when `keeper.ps1` started WSL before sign-in
+  (probably not).
+- Desktop control needs someone signed in and the PC unlocked, so it may not suit a week away.
+- Claude's clicks probably count as Ben being back and would pause queued jobs; the watcher would
+  need to tell them apart.
+
+Each phase ships with its decision row, Guide chapter, demo answers and tests. Suggested order, for
+Ben to confirm: phases 2 to 4 after the terminal work and before the iPhone web app, phase 5 with the
+Tauri app. Also open: whether terminal access asks for approval in Hangar each session, or the key's
+permission plus Claude Code's own prompts is enough (suggested).
+
+### 5. The PC's screen on the Mac (remote desktop): waits for the desktop app
+
+Asked for by Ben on Dec 22, and researched the same day: feasible. **Parked until the desktop app
+(item 3) is being built;** Hangar stays in the browser for now. Nothing here is built yet.
+
+The goal: mirror the PC onto the Mac in a window that pops out and goes full screen, where every key
+goes to the PC except one combination that leaves, Control+Option+Q.
+
+**Why it waits for the app:** a browser on a Mac cannot take every key. Chrome's Keyboard Lock works
+only in full screen and has no system-level capture on macOS (`keyboard_hook_mac.mm` in Chromium
+returns nothing), so ⌘Tab, ⌘Space and Ctrl+arrows stay with the Mac; Safari has no Keyboard Lock. A
+Mac app can catch them with an event tap, once Ben grants Accessibility and possibly Input Monitoring.
+
+How it would work:
+
+- **On the PC:** Sunshine captures the screen and encodes it on the RTX 4080. It runs as a Windows
+  service that follows the console session, so the lock and sign-in screens should work too.
+- **On the Mac:** a window of the desktop app. Control+Option+Q is handled on the Mac and never sent;
+  a dropped connection gives the keyboard back and releases any held keys.
+- **Through Hangar:** the Connect button, permissions and status. The video goes straight from the PC
+  to the Mac over Tailscale, since a detour through the server would add lag.
+- Not Windows' own Remote Desktop: it needs Windows Pro and takes over the session, not mirrors it.
+
+Order of work, once the desktop app starts:
+
+- [ ] **Phase 1: try it with no Hangar code.** Sunshine on the PC, Moonlight on the Mac: picture, lag,
+      the sign-in screen, and whether Moonlight captures ⌘Tab (its exit is fixed at
+      Control+Option+Shift+Q). Can be done any time.
+- [ ] **Phase 2:** Hangar sets Sunshine up and shows its status on the Computers page.
+- [ ] **Phase 3:** the viewer, with pop-out and full screen, perhaps on moonlight-web-stream. It also
+      opens in a browser and on the iPhone, without the Mac's system shortcuts.
+- [ ] **Phase 4:** full keyboard capture and the exit combination, in the Mac app.
+
+To sort out:
+
+- Tailscale runs only inside Ubuntu on the PC, so Windows needs it too; running both needs testing.
+- Sunshine accepts incoming connections, which breaks "nothing listens on the PC" (D91). Limit it to
+  the Tailscale address and Ben's own devices, admin only, and record the exception as a decision.
+- A PC screen that is off or unplugged may need a virtual display.
+- Ctrl+Alt+Delete needs a button. Trackpad swipes may still go to the Mac.
+- Sunshine and moonlight-web-stream are GPL-3.0: run them as separate programs, or check the licence
+  before copying any code in.
+- Open: ⌘ as the Windows key by default, with a switch for Mac-style shortcuts where ⌘C is Ctrl+C
+  (suggested).
 
 ### Not now: splitting traffic between the server and the PC
 

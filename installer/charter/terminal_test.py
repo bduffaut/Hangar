@@ -6,6 +6,7 @@ import os
 import socket
 import struct
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -84,6 +85,56 @@ class Keeper(unittest.TestCase):
         line = terminal.kept_command({"name": "claude", "command": "claude remote-control"})
         self.assertIn("-lc", line)
         self.assertIn("sleep 15", line)
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        made = tempfile.TemporaryDirectory()
+        self.addCleanup(made.cleanup)
+        self.folder = os.path.join(made.name, "files")
+
+    def test_a_file_appears_only_when_whole_and_private(self):
+        upload = terminal.Upload("shot.png", 6, self.folder)
+        self.assertFalse(upload.write(b"abc"))
+        self.assertFalse(os.path.exists(upload.path))
+        self.assertTrue(upload.write(b"def"))
+        with open(upload.path, "rb") as f:
+            self.assertEqual(f.read(), b"abcdef")
+        self.assertEqual(os.stat(upload.path).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(self.folder).st_mode & 0o777, 0o700)
+        self.assertEqual(os.listdir(self.folder), [os.path.basename(upload.path)])
+
+    def test_a_name_cannot_leave_the_folder_or_need_quoting(self):
+        for name in ("../../etc/passwd", "a b$(rm -rf ~).png", "..", "-rf", "x" * 500 + ".png", "\n;ls", "é.png"):
+            upload = terminal.Upload(name, 1, self.folder)
+            self.addCleanup(upload.cancel)
+            self.assertEqual(os.path.dirname(upload.path), self.folder)
+            self.assertRegex(os.path.basename(upload.path), r"^[0-9]{8}-[0-9]{6}-[0-9a-f]{4}-[A-Za-z0-9_][A-Za-z0-9._-]*$")
+            self.assertEqual(upload.path.endswith(".png"), name.endswith(".png"))
+
+    def test_too_much_is_refused(self):
+        with self.assertRaises(ValueError):
+            terminal.Upload("a", terminal.MAX_FILE + 1, self.folder)
+        upload = terminal.Upload("a", 2, self.folder)
+        with self.assertRaises(ValueError):
+            upload.write(b"abc")
+        upload.cancel()
+        self.assertEqual(os.listdir(self.folder), [])
+
+    def test_old_files_go(self):
+        upload = terminal.Upload("a", 1, self.folder)
+        upload.write(b"a")
+        terminal.clean_files(self.folder)
+        self.assertEqual(len(os.listdir(self.folder)), 1)
+        terminal.clean_files(self.folder, now=time.time() + (terminal.FILE_DAYS + 1) * 86400)
+        self.assertEqual(os.listdir(self.folder), [])
+
+
+class Sessions(unittest.TestCase):
+    def test_says_what_runs_but_not_a_bare_shell(self):
+        listed = "main\t1\t1700000000\tclaude\nshell-2\t0\t1700000000\t-bash\nold\t0\t1700000000\n"
+        with mock.patch.object(terminal, "tmux", return_value=listed):
+            self.assertEqual([s["running"] for s in terminal.list_sessions()], ["claude", None, None])
 
 
 class FakeHangar:

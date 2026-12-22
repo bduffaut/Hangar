@@ -73,6 +73,60 @@ describe('terminals on a computer', () => {
     expect(agent.json().at(-1)).toEqual({ type: 'close', channel })
   })
 
+  it('passes scrolling and files on, and nothing it does not know', () => {
+    const terminals = new Terminals(quiet)
+    const agent = fake()
+    terminals.attachAgent('pc', agent.ws, [])
+    const browser = fake()
+    const other = fake()
+    terminals.open('pc', browser.ws, { session: 'main', cols: 80, rows: 24 })
+    terminals.open('pc', other.ws, { session: 'main', cols: 80, rows: 24 })
+    const channel = agent.json().find((m) => m.type === 'open')!.channel
+
+    browser.say(JSON.stringify({ type: 'scroll', lines: -3, channel: 9, extra: 1 }))
+    expect(agent.json().at(-1)).toEqual({ type: 'scroll', lines: -3, channel })
+    browser.say(JSON.stringify({ type: 'file-start', id: 1, name: 'a.png', size: 3 }))
+    browser.say(JSON.stringify({ type: 'file-data', id: 1, data: 'AAAA' }))
+    expect(agent.json().at(-1)).toEqual({ type: 'file-data', id: 1, data: 'AAAA', channel })
+
+    const before = agent.sent.length
+    browser.say(JSON.stringify({ type: 'end', session: 'main' }))
+    browser.say(JSON.stringify({ type: 'kept', kept: [] }))
+    browser.say(JSON.stringify({ type: 'scroll', lines: 1e9 }))
+    browser.say(JSON.stringify({ type: 'file-start', id: 2, name: 'a', size: 1e12 }))
+    browser.say('not json')
+    expect(agent.sent).toHaveLength(before)
+
+    agent.say(JSON.stringify({ type: 'file', channel, id: 1, received: 3, path: '/home/b/a.png' }))
+    expect(browser.json()).toEqual([{ type: 'file', id: 1, received: 3, path: '/home/b/a.png' }])
+    expect(other.sent).toEqual([])
+  })
+
+  it('knows what the computer’s agent can do, and what runs in a session', () => {
+    const terminals = new Terminals(quiet)
+    const agent = fake()
+    terminals.attachAgent('pc', agent.ws, [])
+    const sessions = [{ name: 'main', attached: 0, createdAt: null, running: 'claude' }]
+    // One from before there was anything to say.
+    agent.say(JSON.stringify({ type: 'sessions', sessions: [{ name: 'main' }], kept: [] }))
+    expect(terminals.view('pc', true, [])).toMatchObject({
+      features: [],
+      sessions: [{ running: null }],
+    })
+    agent.say(
+      JSON.stringify({
+        type: 'sessions',
+        sessions,
+        kept: [],
+        features: ['files', 'fly', 'scroll'],
+      }),
+    )
+    expect(terminals.view('pc', true, [])).toMatchObject({
+      features: ['files', 'scroll'],
+      sessions,
+    })
+  })
+
   it('keeps two terminals apart', () => {
     const terminals = new Terminals(quiet)
     const agent = fake()

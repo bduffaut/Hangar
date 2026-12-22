@@ -1,14 +1,18 @@
 import { TERMINAL_CLOSE } from '@hangar/shared'
 import { describe, expect, it } from 'vitest'
 import {
-  clipboardKey,
   closedBecause,
   ctrlOf,
+  homeSession,
   nextSessionName,
   osc52Text,
   retryDelay,
   screenText,
+  tabAfter,
+  terminalKey,
   terminalUrl,
+  updateAgentCommand,
+  wheelLines,
 } from './terminal.ts'
 
 describe('terminal', () => {
@@ -62,22 +66,76 @@ describe('copying and sessions', () => {
     expect(nextSessionName(['main', 'shell-2', 'shell-3'])).toBe('shell-4')
   })
 
-  it('knows the copy and paste keys', () => {
-    const key = (k: string, more: Partial<KeyboardEvent> = {}) =>
-      clipboardKey({
-        type: 'keydown',
-        ctrlKey: true,
-        shiftKey: true,
-        metaKey: false,
-        altKey: false,
-        key: k,
-        ...more,
-      })
-    expect(key('C')).toBe('copy')
-    expect(key('V')).toBe('paste')
-    expect(key('c', { shiftKey: false })).toBeNull()
-    expect(key('C', { type: 'keyup' })).toBeNull()
-    expect(key('X')).toBeNull()
+  it('names the first session main', () => {
+    expect(nextSessionName([])).toBe('main')
+  })
+
+  it('opens what is already there', () => {
+    expect(homeSession(['claude', 'main'])).toBe('main')
+    expect(homeSession(['claude', 'shell-2'])).toBe('claude')
+    expect(homeSession([])).toBe('main')
+  })
+
+  it('moves to a neighbour when a tab closes', () => {
+    expect(tabAfter(['a', 'b', 'c'], 'b')).toBe('c')
+    expect(tabAfter(['a', 'b', 'c'], 'c')).toBe('b')
+    expect(tabAfter(['a'], 'a')).toBeNull()
+  })
+
+  describe('keys the terminal window handles', () => {
+    const press = (key: string, more: Partial<KeyboardEvent> = {}) => ({
+      type: 'keydown',
+      ctrlKey: true,
+      shiftKey: false,
+      metaKey: false,
+      altKey: false,
+      key,
+      code: '',
+      ...more,
+    })
+    const pc = { mac: false, selected: false }
+    const mac = { mac: true, selected: false }
+
+    it('copies and pastes as Windows Terminal does', () => {
+      expect(terminalKey(press('C', { shiftKey: true }), pc)).toBe('copy')
+      expect(terminalKey(press('V', { shiftKey: true }), pc)).toBe('paste')
+      expect(terminalKey(press('v'), pc)).toBe('paste')
+      expect(terminalKey(press('c'), { mac: false, selected: true })).toBe('copy')
+    })
+
+    it('leaves Ctrl+C to stop a program', () => {
+      expect(terminalKey(press('c'), pc)).toBeNull()
+      expect(terminalKey(press('c'), { mac: true, selected: true })).toBeNull()
+    })
+
+    it('looks for a picture on Ctrl+V on a Mac, and leaves the Command keys to the browser', () => {
+      expect(terminalKey(press('v'), mac)).toBe('paste-image')
+      expect(terminalKey(press('v', { ctrlKey: false, metaKey: true }), mac)).toBeNull()
+    })
+
+    it('tells a new line from Enter, on the keypress too', () => {
+      const enter = { ctrlKey: false, shiftKey: true }
+      expect(terminalKey(press('Enter', enter), mac)).toBe('newline')
+      expect(terminalKey(press('Enter', { ...enter, type: 'keypress' }), mac)).toBe('newline')
+      expect(terminalKey(press('Enter', { ctrlKey: false }), mac)).toBeNull()
+    })
+
+    it('opens a tab with Ctrl+Shift+`', () => {
+      expect(terminalKey(press('~', { shiftKey: true, code: 'Backquote' }), mac)).toBe('new-tab')
+    })
+  })
+
+  it('counts a wheel movement in lines', () => {
+    expect(wheelLines({ deltaY: -34, deltaMode: 0 }, 17, 24)).toBe(-2)
+    expect(wheelLines({ deltaY: 3, deltaMode: 1 }, 17, 24)).toBe(3)
+    expect(wheelLines({ deltaY: 1, deltaMode: 2 }, 17, 24)).toBe(24)
+  })
+
+  it('updates the agent only with a whole file, and restarts nothing else', () => {
+    const command = updateAgentCommand('https://hangar.example.ts.net')
+    expect(command).toContain('https://hangar.example.ts.net/api/m/cluster/files/terminal.py')
+    expect(command.split(' && ').at(-1)).toBe('sudo systemctl restart hangar-terminal')
+    expect(command).not.toContain('\n')
   })
 
   it('turns a screen into text', () => {
