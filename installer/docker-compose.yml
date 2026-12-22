@@ -40,7 +40,7 @@ services:
       - ./plugins-local:/plugins-local:ro
       # Let's Encrypt certificates and account (D80), kept across restarts and updates.
       - traefik-acme:/letsencrypt
-      # Refused requests, for Radar's threat checks (D82).
+      # Every request, for the Security page; core empties it every few seconds (D82).
       - traefik-logs:/var/log/traefik
     networks: [hangar, hangar-apps]
 

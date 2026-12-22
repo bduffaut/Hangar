@@ -955,6 +955,8 @@ validate|plan|apply|show|edit`, `modules list|enable|disable`, module commands
 - [x] Threat detection on sign-in failures and the proxy's refused requests; tests
 - [x] Optional explainer (Ollama, Anthropic, OpenAI-compatible), off by default; tests
 - [x] Radar page with fix, ignore and explain; alerts; `hangar radar sweep`; tour data
+- [x] The watch (D101): every request counted, attacks recognised and scored, live requests, blocking
+      in the proxy, connections of each app, sign-ins and changes, a safety score
 - [x] Integration test for sweeping, ignoring and Explain
 
 ### Phase 6: Grafana in one click (D83)
@@ -1261,6 +1263,8 @@ Docker integration run only:
   wrapper does).
 - Health check overrides against a real app run locally, because the development core runs
   outside Docker; CI's integration job covers them.
+- Security's watch (D101): the proxy restart during the update, a block seen through the real
+  Cloudflare tunnel and over `https`, and the connections of real apps.
 - Radar's host probes on real hardware: reading `/proc/net/tcp` and `/etc/ssh` through a
   read-only helper container, and Traefik's access log field names on a live proxy. Unit tests
   cover the parsers with real samples; CI runs the sweeps but its machine has no SSH server.

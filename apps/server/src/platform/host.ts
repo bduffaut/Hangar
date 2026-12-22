@@ -314,6 +314,34 @@ export async function readListeningTables(ctx: Ctx): Promise<{ tcp: string; tcp6
   }
 }
 
+/**
+ * The connection tables and byte counters of containers, by the process id Docker gives (D101).
+ * Only numbers reach the probe, and it reads the same read-only /proc as above.
+ */
+const PRINT_NETWORKS = `
+for p in "$@"; do
+  printf '#@pid %s\\n' "$p"
+  cat "/host/proc/$p/net/tcp" "/host/proc/$p/net/tcp6" "/host/proc/$p/net/dev" 2>/dev/null
+done
+exit 0
+`
+
+export async function readContainerNetworks(ctx: Ctx, pids: number[]): Promise<string> {
+  const { exitCode, output } = await ctx.docker.runProbe({
+    image: await image(ctx),
+    cmd: [
+      'sh',
+      '-c',
+      PRINT_NETWORKS,
+      'networks',
+      ...pids.filter((p) => Number.isInteger(p) && p > 0).map(String),
+    ],
+    binds: ['/proc:/host/proc:ro'],
+  })
+  if (exitCode !== 0) throw new Error(`Could not read the connections of containers: ${output}`)
+  return output
+}
+
 /** The SSH server's settings files, each after a marker line (D82). Null when there are none. */
 const PRINT_SSH = `
 for f in /host/etc/ssh/sshd_config /host/etc/ssh/sshd_config.d/*.conf; do

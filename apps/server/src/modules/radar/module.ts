@@ -33,6 +33,8 @@ import {
   setState,
 } from './store.ts'
 import { SWEEPS } from './sweeps.ts'
+import { lookAtConnections } from './watch/connections.ts'
+import { watchRoutes } from './watch/routes.ts'
 
 const KEY_STATE = 'explainer-key'
 const KEY_AAD = 'radar:explainer-key'
@@ -128,9 +130,9 @@ export const radarModule = defineModule({
   id: RADAR_MODULE_ID,
   name: 'Security',
   description:
-    'Looks for weak spots (open ports, SSH, weak passwords, old versions), unusual CPU and memory use, and someone guessing passwords, and tells you what to do about each.',
+    'Counts the traffic to your apps, shows who is attacking and blocks them, and looks for weak spots, unusual behaviour and passwords being guessed.',
   settings: radarSettings,
-  // It only reads, and uses no container of its own: on unless hangar.yml turns it off.
+  // Unless someone asks for blocking, it only reads, and uses no container of its own: on unless hangar.yml turns it off.
   defaultEnabled: true,
   pages: [{ path: '/m/radar', title: 'Security', icon: 'radar' }],
   tasks: [
@@ -147,11 +149,16 @@ export const radarModule = defineModule({
     {
       name: 'threat',
       everyMinutes: 5,
-      run: (ctx, settings, now) => SWEEPS.threat(ctx, settings, now).then(() => {}),
+      async run(ctx, settings, now) {
+        // The check for odd connections reads what this look finds.
+        await lookAtConnections(ctx, now)
+        await SWEEPS.threat(ctx, settings, now)
+      },
     },
   ],
   routes(http, module) {
     const { ctx } = http
+    watchRoutes(http, module)
     const viewerOf = (auth: { user: { id: string; role: 'admin' | 'member' } } | null) => auth!.user
 
     route(http, contract.radarOverview, async ({ auth }) =>

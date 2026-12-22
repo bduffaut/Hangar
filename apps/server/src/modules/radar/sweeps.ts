@@ -9,10 +9,10 @@ import {
   type RadarSweep,
   severityRank,
 } from '@hangar/shared'
-import { readFile, stat, truncate } from 'node:fs/promises'
 import type { Ctx } from '../../context.ts'
 import { signInFailuresSince } from '../../core/security/events.ts'
 import { readListeningTables, readSshConfigFiles } from '../../platform/host.ts'
+import { overlaps } from '../../platform/net.ts'
 import { raise } from '../alerts/service.ts'
 import { adminIds } from '../alerts/repo.ts'
 import { getEnv } from '../env-vars/service.ts'
@@ -29,7 +29,12 @@ import { parseProcNet, parseSshConfig } from './host.ts'
 import { type PostureApp, postureFindings } from './posture.ts'
 import type { RadarSettings } from './settings.ts'
 import { pruneResolved, recordSweep, setState } from './store.ts'
-import { parseAccessLog, THREAT_WINDOW_MS, threatFindings } from './threat.ts'
+import { THREAT_WINDOW_MS, threatFindings } from './threat.ts'
+import { signInFindings } from './watch/activity.ts'
+import { oddConnections } from './watch/connections.ts'
+import { exposureFindings } from './watch/exposure.ts'
+import { watchProblem } from './watch/service.ts'
+import { activeBlocks, requestsSince } from './watch/store.ts'
 import { weakSecrets } from './weak.ts'
 
 const checksOf = (sweep: RadarSweep) =>
@@ -125,7 +130,13 @@ export async function sweepPosture(ctx: Ctx, settings: RadarSettings, now = new 
       `Security couldn't read the variables of ${unreadable === 1 ? '1 app' : `${unreadable} apps`}.`,
     )
 
-  const found = postureFindings({
+  const leaks = await exposureFindings(ctx).catch(() => {
+    covered.delete('secrets-served')
+    gaps.push("Security couldn't check whether apps hand out private files.")
+    return []
+  })
+
+  const posture = postureFindings({
     sockets: sockets ?? [],
     ssh,
     published: published ?? [],
@@ -133,7 +144,8 @@ export async function sweepPosture(ctx: Ctx, settings: RadarSettings, now = new 
     backupsOn: Boolean(stored.backups?.enabled),
     facesInternet: stored.https.mode === 'acme',
     cluster: (await readConnection(ctx.config.configDir)) !== null,
-  }).filter((d) => covered.has(d.check))
+  })
+  const found = [...posture, ...leaks].filter((d) => covered.has(d.check))
   const result = await finish(ctx, 'posture', settings, found, [...covered], gaps, now)
   await pruneResolved(ctx.db, now)
   return result
@@ -199,20 +211,6 @@ export async function sweepAnomalies(ctx: Ctx, settings: RadarSettings, now = ne
   }
 }
 
-/** Past this, the proxy's log is emptied after reading, so it never fills the disk. */
-const ACCESS_LOG_MAX_BYTES = 5 * 1024 * 1024
-
-async function readAccessLog(path: string): Promise<string | null> {
-  try {
-    const size = (await stat(path)).size
-    const text = await readFile(path, 'utf8')
-    if (size > ACCESS_LOG_MAX_BYTES) await truncate(path, 0).catch(() => {})
-    return text
-  } catch {
-    return null
-  }
-}
-
 export async function sweepThreats(ctx: Ctx, settings: RadarSettings, now = new Date()) {
   const gaps: string[] = []
   const since = now.getTime() - THREAT_WINDOW_MS
@@ -221,13 +219,18 @@ export async function sweepThreats(ctx: Ctx, settings: RadarSettings, now = new 
     ip: s.ip,
     subject: s.subject,
   }))
-  const log = await readAccessLog(ctx.config.proxyAccessLog)
-  if (log === null) {
-    gaps.push(
-      "The proxy's log of refused requests isn't there yet, so only dashboard sign-ins were checked. It appears once the proxy restarts with this version.",
-    )
-  }
-  const found = threatFindings({ signIns, requests: log ? parseAccessLog(log, since) : [] })
+  const problem = watchProblem(ctx)
+  if (problem) gaps.push(problem)
+  // A blocked address gets nowhere any more, so what it did before is dealt with.
+  const blocked = (await activeBlocks(ctx.db, now)).map((b) => b.address)
+  const requests = (await requestsSince(ctx.db, new Date(since)))
+    .filter((r) => !blocked.some((b) => overlaps(b, r.address)))
+    .map((r) => ({ ...r, at: r.at.getTime(), ip: r.address }))
+  const found = [
+    ...threatFindings({ signIns, requests }),
+    ...(await signInFindings(ctx.db, now)),
+    ...(await oddConnections(ctx)),
+  ]
   return finish(ctx, 'threat', settings, found, checksOf('threat'), gaps, now)
 }
 

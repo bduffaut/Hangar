@@ -22,16 +22,20 @@ import {
   type CatalogService,
   BACKUP_RUN_KINDS,
   BACKUP_RUN_STATUSES,
+  type ActivityKind,
   type AgentReport,
+  type AttackKind,
   type KeptSession,
   type McpPermission,
   type QueueStatus,
+  type TrafficSource,
 } from '@hangar/shared'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
   bigint,
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -678,14 +682,94 @@ export const securityEvents = pgTable(
   'security_events',
   {
     id: id(),
-    kind: text().$type<'sign_in_failed'>().notNull(),
+    kind: text().$type<ActivityKind>().notNull(),
     ip: text().notNull(),
-    /** The username tried, which may not exist. */
+    /** The username tried, which may not exist; for a change, who made it. */
     subject: text().notNull(),
+    /** For a change (D101): the endpoint's name, and the app or thing it was about. */
+    what: text(),
+    target: text(),
     at: createdAt(),
   },
   (t) => [index().on(t.at), index().on(t.kind, t.at)],
 )
+
+/**
+ * Traffic through the proxy (D101), counted per five minutes, source and app. `app` is a name, not
+ * a key, so the counts outlive the app; '' is a request no app answers for.
+ */
+export const trafficBuckets = pgTable(
+  'traffic_buckets',
+  {
+    at: timestamp({ withTimezone: true }).notNull(),
+    source: text().$type<TrafficSource>().notNull(),
+    app: text().notNull(),
+    requests: integer().notNull().default(0),
+    refused: integer().notNull().default(0),
+    errors: integer().notNull().default(0),
+    attacks: integer().notNull().default(0),
+    blocked: integer().notNull().default(0),
+    bytes: doublePrecision().notNull().default(0),
+    ms: doublePrecision().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.at, t.source, t.app] })],
+)
+
+/** Each address that asked for something (D101), per day. IPv6 is kept per /64. */
+export const trafficAddresses = pgTable(
+  'traffic_addresses',
+  {
+    address: text().notNull(),
+    day: text().notNull(),
+    country: text(),
+    agent: text(),
+    app: text().notNull().default(''),
+    requests: integer().notNull().default(0),
+    refused: integer().notNull().default(0),
+    errors: integer().notNull().default(0),
+    blocked: integer().notNull().default(0),
+    attacks: integer().notNull().default(0),
+    /** Suspicious requests of each kind. */
+    kinds: jsonb().$type<Partial<Record<AttackKind, number>>>().notNull().default({}),
+    firstSeenAt: timestamp({ withTimezone: true }).notNull(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.address, t.day] }), index().on(t.day)],
+)
+
+/** Refused and suspicious requests one by one (D101). Paths never keep what follows `?`. */
+export const trafficRequests = pgTable(
+  'traffic_requests',
+  {
+    id: id(),
+    at: timestamp({ withTimezone: true }).notNull(),
+    address: text().notNull(),
+    app: text().notNull(),
+    host: text().notNull(),
+    method: text().notNull(),
+    path: text().notNull(),
+    status: integer().notNull(),
+    kind: text().$type<AttackKind>(),
+  },
+  (t) => [index().on(t.at), index().on(t.address, t.at)],
+)
+
+/** Addresses the proxy turns away (D101): one address, or a range such as an IPv6 /64. */
+export const blockedAddresses = pgTable('blocked_addresses', {
+  id: id(),
+  address: text().notNull().unique(),
+  reason: text().notNull(),
+  /** Who blocked it; null when Hangar did. */
+  by: text(),
+  /** How often Hangar blocked it by itself: each time lasts longer. */
+  times: integer().notNull().default(1),
+  createdAt: createdAt(),
+  expiresAt: timestamp({ withTimezone: true }),
+  /** Unblocked or run out: kept a while, so coming back counts as a repeat. */
+  endedAt: timestamp({ withTimezone: true }),
+  hits: integer().notNull().default(0),
+  lastHitAt: timestamp({ withTimezone: true }),
+})
 
 /** Small things a module keeps between runs (D82): when Radar last swept, its sealed API key. */
 export const moduleState = pgTable(

@@ -9,4 +9,6 @@ change under **Do it yourself**. Where the change is on another page, a button t
 
 **Check now** runs the checks again.
 
+Admins also see who asks for what, and can block an address: click it, then press **Block**.
+
 [Read more in the Guide](../modules.md#security)

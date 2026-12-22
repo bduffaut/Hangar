@@ -12,6 +12,7 @@ import * as mcp from './mcp.ts'
 import * as mod from './modules.ts'
 import * as mv from './moves.ts'
 import * as st from './starters.ts'
+import * as watch from './watch.ts'
 import * as w from './widgets.ts'
 import * as s from './schemas.ts'
 
@@ -917,6 +918,86 @@ export const contract = {
     access: 'admin',
     body: rad.radarExplainerKeyBody,
     response: s.ok,
+  }),
+  watchOverview: endpoint({
+    method: 'GET',
+    path: '/api/m/radar/watch',
+    access: 'admin',
+    query: watch.watchQuery,
+    response: watch.watchOverview,
+  }),
+  watchLive: endpoint({
+    method: 'GET',
+    path: '/api/m/radar/watch/live',
+    access: 'admin',
+    query: watch.watchLiveQuery,
+    response: watch.watchLive,
+  }),
+  watchAddresses: endpoint({
+    method: 'GET',
+    path: '/api/m/radar/watch/addresses',
+    access: 'admin',
+    query: watch.watchAddressesQuery,
+    response: watch.watchAddresses,
+  }),
+  watchAddress: endpoint({
+    method: 'GET',
+    path: '/api/m/radar/watch/addresses/:address',
+    access: 'admin',
+    params: watch.watchAddressParams,
+    response: watch.watchAddressDetail,
+  }),
+  watchBlocks: endpoint({
+    method: 'GET',
+    path: '/api/m/radar/watch/blocks',
+    access: 'admin',
+    response: watch.watchBlocks,
+  }),
+  blockAddress: endpoint({
+    method: 'POST',
+    path: '/api/m/radar/watch/blocks',
+    access: 'admin',
+    body: watch.watchBlockBody,
+    response: watch.watchBlocks,
+  }),
+  unblockAddress: endpoint({
+    method: 'DELETE',
+    path: '/api/m/radar/watch/blocks/:id',
+    access: 'admin',
+    params: watch.watchBlockParams,
+    response: watch.watchBlocks,
+  }),
+  setAutoBlock: endpoint({
+    method: 'PUT',
+    path: '/api/m/radar/watch/auto-block',
+    access: 'admin',
+    body: watch.watchAutoBlockBody,
+    response: watch.watchBlocks,
+  }),
+  watchConnections: endpoint({
+    method: 'GET',
+    path: '/api/m/radar/watch/connections',
+    access: 'admin',
+    response: watch.watchConnections,
+  }),
+  checkConnections: endpoint({
+    method: 'POST',
+    path: '/api/m/radar/watch/connections',
+    access: 'admin',
+    response: watch.watchConnections,
+  }),
+  watchActivity: endpoint({
+    method: 'GET',
+    path: '/api/m/radar/watch/activity',
+    access: 'admin',
+    response: watch.watchActivity,
+  }),
+  endSession: endpoint({
+    method: 'DELETE',
+    path: '/api/m/radar/watch/sessions/:id',
+    access: 'admin',
+    params: watch.watchSessionParams,
+    response: watch.watchActivity,
   }),
   clusterOverview: endpoint({
     method: 'GET',

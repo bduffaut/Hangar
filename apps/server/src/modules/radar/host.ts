@@ -11,13 +11,13 @@ export interface ListeningSocket {
 
 const TCP_LISTEN = '0A'
 
-function ipv4(hex: string): string {
+export function ipv4(hex: string): string {
   // /proc/net/tcp writes the address as one little-endian 32-bit number.
   const bytes = hex.match(/../g)!.map((b) => Number.parseInt(b, 16))
   return bytes.reverse().join('.')
 }
 
-function ipv6(hex: string): string {
+export function ipv6(hex: string): string {
   // Four little-endian 32-bit words.
   const words = hex.match(/.{8}/g)!.map((w) => w.match(/../g)!.reverse().join(''))
   const groups = words

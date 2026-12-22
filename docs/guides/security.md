@@ -46,6 +46,27 @@ can ask for it, to find devices at home) also answers on your home network, at i
   again.
 - **GitHub access is read-only**, to the repositories each person chooses.
 
+## What the Security page records
+
+Everything stays in Hangar's own database on this computer, only admins can see it, and no address is
+looked up at an outside service.
+
+| What                                                                     | Kept for |
+| ------------------------------------------------------------------------ | -------- |
+| Counts of requests for each app, with no addresses                       | 90 days  |
+| Each internet address, with its counts, country and what it calls itself | 30 days  |
+| Refused and suspicious requests: time, address, page and answer          | 7 days   |
+| Sign-ins and changes in the dashboard                                    | 90 days  |
+| Failed sign-ins and refused changes                                      | 7 days   |
+
+Hangar never keeps the part of a web address after the `?`, cookies, or anything typed into a page.
+That part passes through the proxy's own log, which Hangar empties every few seconds.
+Visitors' addresses are personal data in many countries: if you run a site for other people, say so
+in its privacy notice.
+
+A blocked address is turned away by the proxy before it reaches an app. Blocking is off until you
+use it, and it stops scripts, not someone determined, who can come back from another address.
+
 ## What it does not protect against
 
 - **Everyone with an account runs code on the computer.** Apps and builds share the computer's

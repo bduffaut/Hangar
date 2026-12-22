@@ -1055,6 +1055,14 @@ export function createDocker(docker = new Dockerode()) {
       }
     },
 
+    /** The main process of each running container, as the computer numbers it (D101). */
+    async containerPids(ids: string[]): Promise<Map<string, number>> {
+      const found = await Promise.all(
+        ids.map(async (id) => [id, (await inspectContainer(id))?.State.Pid ?? 0] as const),
+      )
+      return new Map(found.filter(([, pid]) => pid > 0))
+    },
+
     /** The image a running container was created from (core's own, for probes). */
     async containerImage(idOrName: string): Promise<string | null> {
       const info = await inspectContainer(idOrName)

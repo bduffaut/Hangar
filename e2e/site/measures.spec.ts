@@ -31,6 +31,11 @@ const PAGES: [string, string][] = [
   ['account', '/tour/account'],
   ['metrics', '/tour/m/instruments'],
   ['security', '/tour/m/radar'],
+  ['security live', '/tour/m/radar?tab=live'],
+  ['security addresses', '/tour/m/radar?tab=addresses'],
+  ['security blocked', '/tour/m/radar?tab=blocked'],
+  ['security connections', '/tour/m/radar?tab=connections'],
+  ['security activity', '/tour/m/radar?tab=activity'],
   ['guide', '/tour/guide'],
 ]
 

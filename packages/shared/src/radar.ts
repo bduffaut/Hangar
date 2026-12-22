@@ -33,6 +33,9 @@ export const RADAR_CHECKS = {
   'memory-climbing': { sweep: 'anomaly', name: 'Memory keeps climbing' },
   'sign-in-guessing': { sweep: 'threat', name: 'Someone is guessing passwords' },
   scanning: { sweep: 'threat', name: 'Someone is probing for weak spots' },
+  'secrets-served': { sweep: 'posture', name: 'An app hands out private files' },
+  'new-sign-in': { sweep: 'threat', name: 'A sign-in from a new address' },
+  'odd-connection': { sweep: 'threat', name: 'An app connects somewhere odd' },
   'refused-burst': { sweep: 'threat', name: 'Many refused requests from one address' },
 } as const satisfies Record<string, { sweep: RadarSweep; name: string }>
 export type RadarCheck = keyof typeof RADAR_CHECKS

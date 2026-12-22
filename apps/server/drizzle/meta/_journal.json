@@ -260,6 +260,13 @@
       "when": 1797976034657,
       "tag": "0036_mcp",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797978154346,
+      "tag": "0037_watch",
+      "breakpoints": true
     }
   ]
 }
