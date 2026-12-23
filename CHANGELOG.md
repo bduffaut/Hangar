@@ -6,6 +6,19 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### A terminal on the server, and more for Claude Code (2026-12-22)
+
+- **The server is one of your Computers (D105).** Run `sudo hangar-terminal` on it once and it has a
+  terminal in the dashboard, and for Claude Code keys that may use terminals. It never runs queued
+  jobs. `sudo hangar-terminal off` takes it out.
+- **Scrolling a terminal feels native (D106).** It moves as far as your hand does, glides after a
+  flick, and no longer waits for the computer. Press **Update it** on each computer's terminal page.
+- **Claude Code sees more (D104):** log search, a start time and the output from before a crash; a
+  timeline of what happened; backups; metrics over time; and whether an app answers.
+- **Claude Code does more (D104):** wait for a deploy to end, cancel a queued job, have Security look
+  again, and ignore a finding with a reason. Commands in a terminal come back with their exit code.
+- Hangar now records when an app crashes or runs out of memory.
+
 ### Claude Code connected to Hangar (2026-12-22)
 
 - **Settings → Claude Code (D100).** Make an access key, run the command it gives you, and Claude Code

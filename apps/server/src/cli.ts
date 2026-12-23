@@ -2,6 +2,7 @@
 // hangar-core (`docker exec -it hangar-core hangar-admin …`); the installer calls it too.
 import { createInterface } from 'node:readline'
 import {
+  CLUSTER_MODULE_ID,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   schemas,
@@ -23,6 +24,8 @@ import { configCommand } from './core/config/command.ts'
 import { configSync } from './core/config/sync.ts'
 import { setSettings } from './modules/settings/repo.ts'
 import { syncRouting } from './worker/reconciler.ts'
+import { moduleRegistry } from './core/modules/index.ts'
+import { addServer, forgetServer } from './modules/cluster/service.ts'
 import { createLibrary, libraryList } from './modules/storage/service.ts'
 
 const USAGE = `Usage: hangar-admin <command>
@@ -41,6 +44,9 @@ const USAGE = `Usage: hangar-admin <command>
                              Let apps use a folder of this computer, read-only unless --writable,
                              as Settings → Storage → Add library does (for scripted set-ups)
   library list               The libraries apps may use
+  server-terminal add <hostname> | off
+                             Used by \`sudo hangar-terminal\`, which gives this server a terminal
+                             under Computers. Run that instead
 
   config validate [-]        Check hangar.yml (or the text on standard input) without applying it
   config plan                What \`config apply\` would change, without changing anything
@@ -160,6 +166,25 @@ async function main() {
         console.error(
           `Added library ${library.name} (${library.path}). Give it to an app in the app's Storage, or with libraries: in hangar.yml.`,
         )
+        break
+      }
+      case 'server-terminal': {
+        const [action, hostname] = args
+        if (action === 'off') {
+          await forgetServer(ctx)
+          break
+        }
+        if (action !== 'add' || !hostname) throw new Error(USAGE)
+        const { enabled } = await moduleRegistry(ctx).state(CLUSTER_MODULE_ID)
+        if (!enabled) {
+          throw new Error(
+            'Computers is turned off in Hangar. Turn it on under Settings → System → Modules, then run this again.',
+          )
+        }
+        const { key, name } = await addServer(ctx, hostname)
+        console.error(`This server is called ${name} in Hangar.`)
+        // Only the key goes to stdout, so the script can capture it.
+        console.log(key)
         break
       }
       case 'config':

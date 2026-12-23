@@ -1,9 +1,10 @@
-import { TERMINAL_CLOSE } from '@hangar/shared'
-import type { TerminalFeature, TerminalMessage } from '@hangar/shared'
+import { TERMINAL_CLOSE, TERMINAL_HISTORY_LINES, terminalHistoryAnswer } from '@hangar/shared'
+import type { TerminalFeature, TerminalHistoryAnswer, TerminalMessage } from '@hangar/shared'
 import type { FitAddon } from '@xterm/addon-fit'
 import type { Terminal } from '@xterm/xterm'
 import { onBeforeUnmount, type Ref, ref, shallowRef } from 'vue'
 import { sendFile } from '../lib/terminal-files.ts'
+import { glide, isReply, Scroller, unpackHistory } from '../lib/terminal-scroll.ts'
 import {
   closedBecause,
   ctrlOf,
@@ -12,9 +13,17 @@ import {
   screenText,
   terminalKey,
   terminalUrl,
-  wheelLines,
+  wheelPixels,
 } from '../lib/terminal.ts'
 import { terminal as colors } from '../theme/tokens.ts'
+
+/** What the history has to share with the live terminal for its text to sit in the same places. */
+const lookOf = ({ options: o }: Terminal) => ({
+  fontFamily: o.fontFamily,
+  fontSize: o.fontSize,
+  theme: o.theme,
+  macOptionClickForcesSelection: true,
+})
 
 export type TerminalState = 'loading' | 'connecting' | 'open' | 'closed'
 
@@ -102,25 +111,19 @@ export function useTerminal(options: {
       if (text) void fromProgram(text)
       return true
     })
-    made.attachCustomKeyEventHandler((event) => {
-      const key = terminalKey(event, { mac: isMac, selected: made.hasSelection() })
-      if (!key) return true
-      // The browser then pastes by itself, which needs no permission.
-      if (key === 'paste') return false
-      event.preventDefault()
-      if (key === 'newline') {
-        if (event.type === 'keydown') send('\u001b\r')
-      } else options.onKey(key)
-      return false
-    })
+    made.attachCustomKeyEventHandler((event) => onKey(made, event))
     made.onData((data) => {
-      if (ctrl.value && data.length === 1) {
-        ctrl.value = false
-        data = ctrlOf(data) ?? data
-      }
-      send(data)
+      if (isReply(data)) send(data)
+      else type(data)
     })
-    made.onResize(({ cols, rows }) => say({ type: 'resize', cols, rows }))
+    // Mouse reports in the oldest encoding, which are bytes and not text.
+    made.onBinary((data) => {
+      if (isOpen()) socket!.send(Uint8Array.from(data, (c) => c.charCodeAt(0)))
+    })
+    made.onResize(({ cols, rows }) => {
+      past?.view.resize(cols, rows)
+      say({ type: 'resize', cols, rows })
+    })
     scrolling(made, box)
     resizeObserver = new ResizeObserver(() => fitter?.fit())
     resizeObserver.observe(box)
@@ -128,34 +131,178 @@ export function useTerminal(options: {
     connect()
   }
 
-  /**
-   * The wheel, a trackpad or a finger moves through what the session printed before. That history is
-   * tmux's, on the computer, so the movement goes there. A program that takes the mouse gets it.
-   */
-  function scrolling(made: Terminal, box: HTMLElement) {
-    let lines = 0
-    let timer: ReturnType<typeof setTimeout> | null = null
-    made.attachCustomWheelEventHandler((event) => {
-      if (made.modes.mouseTrackingMode !== 'none' || !options.can('scroll')) return true
-      event.preventDefault()
-      const height = box.querySelector('.xterm-screen')?.clientHeight ?? 0
-      lines += wheelLines(event, height / made.rows, made.rows)
-      timer ??= setTimeout(() => {
-        timer = null
-        const whole = Math.trunc(lines)
-        lines -= whole
-        if (whole) say({ type: 'scroll', lines: Math.max(-200, Math.min(200, whole)) })
-      }, 30)
-      return false
-    })
+  /** Keys the page or the terminal window handles; true leaves the key to xterm. */
+  function onKey(on: Terminal, event: KeyboardEvent): boolean {
+    const key = terminalKey(event, { mac: isMac, selected: on.hasSelection() })
+    if (!key) return true
+    // The browser then pastes by itself, which needs no permission.
+    if (key === 'paste') return false
+    event.preventDefault()
+    if (key === 'newline') {
+      if (event.type === 'keydown') type('\u001b\r')
+    } else options.onKey(key)
+    return false
+  }
 
-    let last: number | null = null
+  /** The person typed: back to the bottom, and on to the program. */
+  function type(data: string) {
+    closePast()
+    if (ctrl.value && data.length === 1) {
+      ctrl.value = false
+      data = ctrlOf(data) ?? data
+    }
+    send(data)
+  }
+
+  // The session's history (D106): a second terminal over the live one, there only while the person
+  // is scrolled up, so that moving through it is the browser's own work and never waits.
+  let past: { view: Terminal; element: HTMLElement } | null = null
+  function closePast() {
+    if (!past) return
+    const { view, element } = past
+    past = null
+    view.dispose()
+    element.remove()
+    term.value?.focus()
+  }
+
+  async function openPast(data: string) {
+    const live = term.value
+    const box = options.box.value
+    if (!live || !box) return
+    const from = socket
+    const text = await unpackHistory(data)
+    const { Terminal } = await import('@xterm/xterm')
+    // Another session, or a program took over meanwhile.
+    if (leaving || past || socket !== from) return
+    const element = document.createElement('div')
+    Object.assign(element.style, {
+      position: 'absolute',
+      inset: '0',
+      zIndex: '1',
+      background: live.options.theme?.background ?? '',
+    })
+    const view = new Terminal({
+      ...lookOf(live),
+      cols: live.cols,
+      rows: live.rows,
+      scrollback: TERMINAL_HISTORY_LINES,
+      cursorInactiveStyle: 'none',
+    })
+    // Opened before it is written: xterm shows what was there already from its top.
+    element.style.visibility = 'hidden'
+    box.append(element)
+    view.open(element)
+    await new Promise<void>((done) => view.write(`${text}\u001b[?25l`, done))
+    const empty = view.buffer.active.baseY === 0
+    if (empty) scroller?.answered('nothing')
+    if (empty || leaving || past || socket !== from) {
+      view.dispose()
+      return element.remove()
+    }
+    element.style.visibility = ''
+    past = { view, element }
+    // Typing goes to the program, so back to it first, as in any terminal.
+    view.attachCustomKeyEventHandler((event) => onKey(view, event))
+    view.onData((typed) => type(typed))
+    element.addEventListener(
+      'paste',
+      (event) => {
+        const pasted = event.clipboardData?.getData('text/plain')
+        event.preventDefault()
+        event.stopPropagation()
+        closePast()
+        if (pasted) live.paste(pasted)
+      },
+      { capture: true },
+    )
+    element.addEventListener('mouseup', () => {
+      if (!view.hasSelection()) live.focus()
+    })
+    scroller?.answered('history')
+  }
+
+  let scroller: Scroller | null = null
+  let frame = 0
+  /** Moves once a frame, however many events the movement came in. */
+  function moveSoon() {
+    frame ||= requestAnimationFrame((now) => {
+      frame = 0
+      if (scroller?.flush(now)) moveSoon()
+    })
+  }
+
+  /** The wheel, a trackpad or a finger moves through what the session printed before. */
+  function scrolling(made: Terminal, box: HTMLElement) {
+    const rowHeight = () =>
+      (box.querySelector('.xterm-screen')?.clientHeight ?? 0) / made.rows || 17
+    let at = { clientX: 0, clientY: 0 }
+    let turning = false
+    scroller = new Scroller({
+      rowHeight,
+      takesMouse: () => made.modes.mouseTrackingMode !== 'none',
+      hasHistory: () => options.can('history'),
+      turnWheel(rows) {
+        // xterm turns a trackpad's small movements into almost nothing, and gives a program one
+        // step an event however far it went. An event a row, in lines, comes through as it is.
+        const screen = box.querySelector('.xterm-screen')
+        turning = true
+        for (let i = 0; i < Math.abs(rows); i++) {
+          screen?.dispatchEvent(
+            new WheelEvent('wheel', {
+              ...at,
+              deltaY: Math.sign(rows),
+              deltaMode: WheelEvent.DOM_DELTA_LINE,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        }
+        turning = false
+      },
+      scrollThere: (lines) => say({ type: 'scroll', lines }),
+      ask: (wanted) => say({ type: 'history', lines: wanted ? TERMINAL_HISTORY_LINES : 0 }),
+      history: {
+        isOpen: () => past !== null,
+        move(rows) {
+          past?.view.scrollLines(rows)
+          const buffer = past?.view.buffer.active
+          return !buffer || buffer.viewportY >= buffer.baseY
+        },
+        close: closePast,
+      },
+    })
+    const moved = (pixels: number, where: { clientX: number; clientY: number }) => {
+      at = { clientX: where.clientX, clientY: where.clientY }
+      scroller!.move(pixels, performance.now())
+      moveSoon()
+    }
+
+    box.addEventListener(
+      'wheel',
+      (event) => {
+        // Ctrl is the browser's zoom, a pinch included, and sideways is nobody's.
+        if (turning || event.ctrlKey || event.metaKey || !event.deltaY) return
+        if (made.modes.mouseTrackingMode === 'none' && !options.can('scroll')) return
+        event.preventDefault()
+        event.stopPropagation()
+        moved(wheelPixels(event, rowHeight(), made.rows), event)
+      },
+      { capture: true, passive: false },
+    )
+
+    let last: { y: number; time: number } | null = null
     let moving = false
+    let speed = 0
+    let gliding = 0
     box.addEventListener(
       'touchstart',
       (event) => {
-        last = event.touches.length === 1 ? event.touches[0]!.clientY : null
+        cancelAnimationFrame(gliding)
+        const touch = event.touches.length === 1 ? event.touches[0]! : null
+        last = touch && { y: touch.clientY, time: event.timeStamp }
         moving = false
+        speed = 0
       },
       { passive: true },
     )
@@ -163,29 +310,50 @@ export function useTerminal(options: {
       'touchmove',
       (event) => {
         const touch = event.touches[0]
-        if (last === null || !touch) return
-        if (!moving && Math.abs(touch.clientY - last) < 8) return
+        if (!last || !touch) return
+        const pixels = last.y - touch.clientY
+        if (!moving && Math.abs(pixels) < 8) return
         moving = true
         event.preventDefault()
-        made.element?.dispatchEvent(
-          new WheelEvent('wheel', {
-            deltaY: last - touch.clientY,
-            clientX: touch.clientX,
-            clientY: touch.clientY,
-            bubbles: true,
-            cancelable: true,
-          }),
-        )
-        last = touch.clientY
+        const ms = Math.max(1, event.timeStamp - last.time)
+        speed = speed * 0.4 + (pixels / ms) * 0.6
+        moved(pixels, touch)
+        last = { y: touch.clientY, time: event.timeStamp }
       },
       { passive: false },
     )
+    // A flick glides on, as everywhere else on a phone.
+    box.addEventListener(
+      'touchend',
+      (event) => {
+        if (!moving || !last || event.timeStamp - last.time > 60) return
+        let before = performance.now()
+        const step = (now: number) => {
+          const next = glide(speed, Math.max(0, now - before))
+          before = now
+          if (!next || leaving) return
+          speed = next.speed
+          moved(next.pixels, at)
+          gliding = requestAnimationFrame(step)
+        }
+        gliding = requestAnimationFrame(step)
+      },
+      { passive: true },
+    )
+  }
+
+  async function onHistory(answer: TerminalHistoryAnswer) {
+    if (answer.own) scroller?.answered('computer')
+    else if (!answer.data) scroller?.answered('failed')
+    else await openPast(answer.data).catch(() => scroller?.answered('failed'))
+    moveSoon()
   }
 
   function connect() {
     if (!term.value || leaving) return
     if (retryTimer) clearTimeout(retryTimer)
     retryTimer = null
+    closePast()
     socket?.close()
     state.value = 'connecting'
     notice.value = null
@@ -202,7 +370,12 @@ export function useTerminal(options: {
     }
     opened.onmessage = (event) => {
       if (socket !== opened) return
-      if (event.data instanceof ArrayBuffer) term.value?.write(new Uint8Array(event.data))
+      if (event.data instanceof ArrayBuffer) {
+        term.value?.write(new Uint8Array(event.data))
+        return
+      }
+      const answer = terminalHistoryAnswer.safeParse(JSON.parse(String(event.data)))
+      if (answer.success) void onHistory(answer.data)
     }
     opened.onclose = (event) => {
       if (socket !== opened || leaving) return
@@ -241,7 +414,7 @@ export function useTerminal(options: {
 
   /** The screen as plain text. */
   function text(): string {
-    const buffer = term.value?.buffer.active
+    const buffer = (past?.view ?? term.value)?.buffer.active
     const rows: string[] = []
     for (let i = 0; i < (buffer?.length ?? 0); i++) {
       rows.push(buffer!.getLine(i)?.translateToString(true) ?? '')
@@ -251,6 +424,8 @@ export function useTerminal(options: {
 
   onBeforeUnmount(() => {
     leaving = true
+    cancelAnimationFrame(frame)
+    closePast()
     if (retryTimer) clearTimeout(retryTimer)
     resizeObserver?.disconnect()
     socket?.close(1000)
@@ -265,13 +440,19 @@ export function useTerminal(options: {
     waiting,
     start,
     reconnect,
-    send,
+    send: type,
     upload,
     text,
     // The terminal's own paste lets the shell hold several lines instead of running them at once.
-    paste: (value: string) => term.value?.paste(value),
-    selection: () => term.value?.getSelection() ?? '',
-    clearSelection: () => term.value?.clearSelection(),
-    focus: () => term.value?.focus(),
+    paste(value: string) {
+      closePast()
+      term.value?.paste(value)
+    },
+    selection: () => past?.view.getSelection() || term.value?.getSelection() || '',
+    clearSelection() {
+      past?.view.clearSelection()
+      term.value?.clearSelection()
+    },
+    focus: () => (past?.view ?? term.value)?.focus(),
   }
 }

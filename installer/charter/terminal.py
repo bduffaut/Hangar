@@ -28,6 +28,7 @@ import sys
 import termios
 import fcntl
 import time
+import zlib
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
@@ -43,12 +44,15 @@ QUICK_TIMES = 3
 FAILING_WAIT = 300
 SESSION_NAME = "abcdefghijklmnopqrstuvwxyz0123456789-"
 # What this agent can do beyond carrying keys and output, so an older one is not asked for it.
-FEATURES = ["files", "scroll", "control"]
+FEATURES = ["files", "scroll", "control", "history"]
 MAX_FILE = 25 * 1024 * 1024
 # Pasted files are for a program to pick up now, not for keeping.
 FILE_DAYS = 30
 FILE_NAME = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
 MAX_SCROLL = 200
+# A session's history goes to the browser in one message, so scrolling happens there (D106).
+MAX_HISTORY_LINES = 5000
+MAX_HISTORY_BYTES = 700_000
 # What one answer about a session's screen may hold; Hangar takes messages of up to 1 MB.
 MAX_SCREEN_LINES = 1000
 MAX_SCREEN_CHARS = 100_000
@@ -314,6 +318,28 @@ def scroll_command(session, lines):
         f"send-keys -t {pane} -X -N {count} scroll-down",
         f"if-shell -F -t {pane} '#{{alternate_on}}' 'send-keys -t {pane} -N {count} Down'",
     ]
+
+
+def history(session, lines):
+    """What the session printed, with its colors, down to the bottom of the screen, for the browser to
+    scroll through by itself. `own` says to scroll here instead: a full-screen program, someone in
+    tmux's own copy mode, or a split window, where one pane's lines are not what is on screen.
+    """
+    pane = f"={session}:"
+    fields = ("alternate_on", "pane_in_mode", "window_panes", "session_windows")
+    told = (tmux("display-message", "-p", "-t", pane, " ".join("#{%s}" % f for f in fields)) or "").split()
+    if told != ["0", "0", "1", "1"]:
+        return {"own": True}
+    lines = max(0, min(lines, MAX_HISTORY_LINES))
+    while lines:
+        text = tmux("capture-pane", "-p", "-e", "-t", pane, "-S", str(-lines))
+        if text is None:
+            break
+        data = base64.b64encode(zlib.compress(text.encode("utf-8", "replace"))).decode()
+        if len(data) <= MAX_HISTORY_BYTES:
+            return {"own": False, "data": data}
+        lines //= 2
+    return {"own": False}
 
 
 class Channel:
@@ -629,6 +655,10 @@ class Agent:
                 pass
         elif kind == "scroll" and channel and isinstance(message.get("lines"), int):
             channel.scroll(message["lines"])
+        elif kind == "history" and channel and isinstance(message.get("lines"), int):
+            answer = {"type": "history", "channel": number}
+            answer.update(history(channel.session, message["lines"]))
+            self.link.send_json(answer)
         elif kind in ("file-start", "file-data") and channel:
             self.receive_file(channel, message)
         elif kind == "close" and channel:

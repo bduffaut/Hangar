@@ -106,6 +106,7 @@ export async function radarOverview(
       firstSeenAt: r.firstSeenAt.toISOString(),
       lastSeenAt: r.lastSeenAt.toISOString(),
       ignoredAt: r.ignoredAt?.toISOString() ?? null,
+      ignoredReason: r.ignoredReason,
     })),
     sweeps,
     gaps,
@@ -123,6 +124,24 @@ async function visibleFinding(ctx: Ctx, viewer: Viewer, key: string): Promise<Fi
       'Security has nothing open by that name. It may have been fixed already.',
     )
   }
+  return row
+}
+
+/** Looks at everything now, instead of when each check is next due. */
+export async function sweepNow(ctx: Ctx, settings: RadarSettings): Promise<void> {
+  for (const sweep of RADAR_SWEEPS) await SWEEPS[sweep](ctx, settings)
+}
+
+/** Marks an open finding as one to live with, or watches it again. */
+export async function ignoreFinding(
+  ctx: Ctx,
+  viewer: Viewer,
+  key: string,
+  ignored: boolean,
+  reason: string | null = null,
+): Promise<FindingRow> {
+  const row = await visibleFinding(ctx, viewer, key)
+  await setIgnored(ctx.db, key, ignored, reason)
   return row
 }
 
@@ -167,7 +186,7 @@ export const radarModule = defineModule({
 
     route(http, contract.radarSweep, async ({ auth }) => {
       const settings = await module.settings()
-      for (const sweep of RADAR_SWEEPS) await SWEEPS[sweep](ctx, settings)
+      await sweepNow(ctx, settings)
       return radarOverview(ctx, viewerOf(auth), settings)
     })
 
@@ -201,8 +220,7 @@ export const radarModule = defineModule({
 
     route(http, contract.radarIgnore, async ({ auth, params, body }) => {
       const viewer = viewerOf(auth)
-      await visibleFinding(ctx, viewer, params.key)
-      await setIgnored(ctx.db, params.key, body.ignored)
+      await ignoreFinding(ctx, viewer, params.key, body.ignored)
       return radarOverview(ctx, viewer, await module.settings())
     })
 
@@ -244,7 +262,7 @@ export const radarModule = defineModule({
       summary: 'Look now, and list what Security finds',
       adminOnly: true,
       async run(ctx, { settings, print }) {
-        for (const sweep of RADAR_SWEEPS) await SWEEPS[sweep](ctx, settings)
+        await sweepNow(ctx, settings)
         const rows = (await openFindings(ctx.db)).sort(
           (a, b) => severityRank(a.severity) - severityRank(b.severity),
         )

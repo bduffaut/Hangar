@@ -17,13 +17,24 @@ export async function computerByTokenHash(db: Db, tokenHash: string): Promise<Co
   return row ?? null
 }
 
+/** The row for the computer Hangar runs on (D105), when its terminal was set up. */
+export async function serverComputer(db: Db): Promise<Computer | null> {
+  const [row] = await db.select().from(clusterComputers).where(eq(clusterComputers.isServer, true))
+  return row ?? null
+}
+
 export async function getComputer(db: Db, id: string): Promise<Computer | null> {
   const [row] = await db.select().from(clusterComputers).where(eq(clusterComputers.id, id))
   return row ?? null
 }
 
-export async function insertComputer(db: Db, name: string, tokenHash: string): Promise<Computer> {
-  const [row] = await db.insert(clusterComputers).values({ name, tokenHash }).returning()
+export async function insertComputer(
+  db: Db,
+  name: string,
+  tokenHash: string,
+  isServer = false,
+): Promise<Computer> {
+  const [row] = await db.insert(clusterComputers).values({ name, tokenHash, isServer }).returning()
   return row!
 }
 

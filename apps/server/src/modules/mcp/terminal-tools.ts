@@ -42,7 +42,11 @@ const KEYS = [
 ] as const
 
 const where = {
-  computer: z.string().min(1).max(60).describe('Its name, from list_computers'),
+  computer: z
+    .string()
+    .min(1)
+    .max(60)
+    .describe('Which computer, by its name in list_computers. The server can be one.'),
   session: terminalSessionName
     .default(DEFAULT_SESSION)
     .describe('A session’s name. Left out: Claude Code’s own.'),
@@ -77,6 +81,32 @@ const screen = (seen: ControlAnswer) => {
   const state = seen.prompt ? 'At a prompt' : `Running ${seen.program || 'a program'}`
   const text = seen.text.trim() ? quoteLog(seen.text.split('\n'), {}) : 'The screen is empty.'
   return `${state}, in ${seen.folder}.\n${text}`
+}
+
+/**
+ * How the last command ended, asked as a command of its own: added to the first one it would break
+ * on a comment or an `&`. The space in front keeps it out of the history where the shell does that.
+ */
+async function exitCode(
+  ctx: Ctx,
+  { computer, session }: { computer: string; session: string },
+  shell: string,
+): Promise<number | null> {
+  const last = shell.replace(/^-/, '') === 'fish' ? '$status' : '$?'
+  try {
+    const { line } = await step(ctx, computer, {
+      do: 'run',
+      session,
+      text: ` echo "exit:${last}"`,
+    })
+    const look = () => step(ctx, computer, { do: 'read', session, lines: 5, since: line })
+    const { seen } = await settle(look, 5)
+    const code = /^exit:(\d{1,3})$/m.exec(seen.text)?.[1]
+    return code === undefined ? null : Number(code)
+  } catch {
+    // The person started something in the session meanwhile, or it ended. The output still counts.
+    return null
+  }
 }
 
 /** Looks until the session is back at a prompt and its screen is still, or the time is up. */
@@ -119,7 +149,7 @@ export const TERMINAL_TOOLS = [
     name: 'run_command',
     title: 'Run a command on a computer',
     description:
-      'Types a command into a session that is at its prompt, opening the session if needed, and returns what it printed. Waits up to `wait_seconds`; a command that takes longer keeps running, and read_screen shows how it is getting on. There is no exit code: add `; echo $?` to see one.',
+      'Types a command into a session that is at its prompt, opening the session if needed, and returns what it printed. Waits up to `wait_seconds`; a command that takes longer keeps running, and read_screen shows how it is getting on. The exit code comes with it.',
     permission: 'terminal',
     changes: 'interrupts',
     input: z.object({
@@ -142,10 +172,11 @@ export const TERMINAL_TOOLS = [
         () => step(ctx, computer, { do: 'read', session, lines: input.lines, since: line }),
         input.wait_seconds,
       )
-      const more = done
-        ? ''
-        : `Not finished after ${input.wait_seconds} seconds, and still running. Look with read_screen.\n`
-      return more + screen(seen)
+      if (!done) {
+        return `Not finished after ${input.wait_seconds} seconds, and still running. Look with read_screen.\n${screen(seen)}`
+      }
+      const code = await exitCode(ctx, input, seen.program)
+      return `${code === null ? '' : `Exit code ${code}. `}${screen(seen)}`
     },
   }),
   tool({

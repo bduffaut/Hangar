@@ -52,19 +52,24 @@ export function hideSecrets(lines: string[], env: Record<string, string>): strin
   return lines.map((line) => secrets.reduce((text, s) => text.replaceAll(s, HIDDEN), line))
 }
 
-/**
- * The newest of `lines` that fit, between markers. Anyone who can make an app print something can
- * write to Claude here, so the markers are random and the first line says what the text is.
- */
-export function quoteLog(raw: string[], env: Record<string, string>): string {
+/** Lines as someone may read or search them: no colors or control codes, secrets hidden. */
+export function plainLines(raw: string[], env: Record<string, string>): string[] {
   // Colors go first: a code in the middle of a secret would keep it from being found.
   const plain = raw.map((line) =>
     // eslint-disable-next-line no-control-regex
     stripVTControlCharacters(line).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ''),
   )
+  return hideSecrets(plain, env)
+}
+
+/**
+ * The newest of `lines` that fit, between markers. Anyone who can make an app print something can
+ * write to Claude here, so the markers are random and the first line says what the text is.
+ */
+export function quoteLog(raw: string[], env: Record<string, string>): string {
   const kept: string[] = []
   let size = 0
-  for (const line of hideSecrets(plain, env).reverse()) {
+  for (const line of plainLines(raw, env).reverse()) {
     const short = line.length > MAX_LINE ? `${line.slice(0, MAX_LINE)}…` : line
     size += short.length + 1
     if (size > MAX_CHARS - 1_000) break

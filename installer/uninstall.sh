@@ -73,10 +73,18 @@ if command -v tailscale >/dev/null 2>&1; then
     tailscale serve --https="$port" off >/dev/null 2>&1 || true
   done
 fi
+# The server's own terminal (D105). Its files are shared with nothing: the server never joins as a
+# computer that runs jobs.
+if [ -f /etc/systemd/system/hangar-terminal.service ]; then
+  systemctl disable --now hangar-terminal >/dev/null 2>&1 || true
+  rm -f /etc/systemd/system/hangar-terminal.service /etc/hangar-charter.env /opt/hangar-charter/terminal.py
+  rmdir /opt/hangar-charter 2>/dev/null || true
+fi
 systemctl disable --now hangar-https.path hangar-https.service >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/hangar-https.path /etc/systemd/system/hangar-https.service
 rm -f /etc/systemd/system/docker.service.d/hangar-tailscale.conf /etc/sysctl.d/90-hangar.conf
 systemctl daemon-reload >/dev/null 2>&1 || true
 rm -f /usr/local/bin/hangar /usr/local/bin/hangar-update /usr/local/bin/hangar-uninstall /usr/local/bin/hangar-admin \
-  /usr/local/bin/hangar-tailscale /usr/local/bin/hangar-doctor /usr/local/bin/hangar-cluster
+  /usr/local/bin/hangar-tailscale /usr/local/bin/hangar-doctor /usr/local/bin/hangar-cluster \
+  /usr/local/bin/hangar-terminal
 printf '\nHangar has been removed. Tailscale is still installed; remove it with: sudo apt-get remove tailscale\n'

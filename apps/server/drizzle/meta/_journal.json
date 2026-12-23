@@ -267,6 +267,13 @@
       "when": 1797978154346,
       "tag": "0037_watch",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797997708536,
+      "tag": "0038_server_terminal",
+      "breakpoints": true
     }
   ]
 }

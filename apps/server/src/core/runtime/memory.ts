@@ -17,6 +17,8 @@ interface Workload {
   startedAt: Date | null
   restartCount: number
   output: string[]
+  /** How much of `output` is from before it last started. */
+  before: number
 }
 
 export interface MemoryRuntime extends Runtime {
@@ -56,6 +58,7 @@ export function createMemoryRuntime(): MemoryRuntime {
         startedAt: new Date(),
         restartCount: 0,
         output: [],
+        before: 0,
       })
       return id
     },
@@ -71,6 +74,7 @@ export function createMemoryRuntime(): MemoryRuntime {
       const workload = must(ref)
       workload.running = true
       workload.startedAt = new Date()
+      workload.before = workload.output.length
     },
     async stop(ref) {
       const workload = find(ref)
@@ -80,6 +84,7 @@ export function createMemoryRuntime(): MemoryRuntime {
       const workload = must(ref)
       workload.running = true
       workload.startedAt = new Date()
+      workload.before = workload.output.length
     },
     async remove(ref) {
       const workload = find(ref)
@@ -118,8 +123,12 @@ export function createMemoryRuntime(): MemoryRuntime {
       stream.on('close', () => set.delete(stream))
       return stream
     },
-    async logTail(ref, lines) {
-      return find(ref)?.output.slice(-lines) ?? []
+    // Lines have no times here, so `since` is left to the runtimes that keep them.
+    async logTail(ref, lines, range = {}) {
+      const workload = find(ref)
+      if (!workload) return []
+      const { output, before } = workload
+      return (range.beforeStart ? output.slice(0, before) : output).slice(-lines)
     },
     async exec(ref, command) {
       const workload = must(ref)

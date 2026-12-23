@@ -110,15 +110,27 @@ async function removeKept(name: string) {
       />
       <label :for="`terminal-${computer.id}`">Allow a terminal from Hangar</label>
     </div>
-    <p class="hg-muted">
+    <p v-if="computer.isServer" class="hg-muted">
+      A command line on the server itself, in your browser, from your Mac or phone over Tailscale.
+      It runs as the account that set it up, so it can do whatever that account can, to Hangar and
+      to anything else on this server. Each session keeps running when you close the page. Turning
+      this off closes every session and stops the programs below.
+    </p>
+    <p v-else class="hg-muted">
       A command line on this PC, in your browser, from your Mac or phone over Tailscale. It runs as
       your Ubuntu account. Each session keeps running when you close the page, so you can pick it up
       later from anywhere. Turning this off closes every session and stops the programs below.
     </p>
     <template v-if="t.enabled">
       <p v-if="!t.connected" class="hg-muted">
-        Its terminal agent is not connected. Check that the computer is on, or run its setup command
-        again to add the agent.
+        <template v-if="computer.isServer">
+          Its terminal agent is not connected. Run <code>sudo hangar-terminal</code> on the server
+          to start it again.
+        </template>
+        <template v-else>
+          Its terminal agent is not connected. Check that the computer is on, or run its setup
+          command again to add the agent.
+        </template>
       </p>
       <template v-else>
         <p v-if="!t.sessions.length" class="hg-muted">No sessions open. Start one below.</p>
@@ -157,9 +169,9 @@ async function removeKept(name: string) {
 
       <h4>Programs kept running</h4>
       <p class="hg-muted">
-        Long-running programs, such as Claude Code's remote control, that Hangar starts when the PC
-        starts and starts again whenever they stop. Each runs in its own session, so you can open it
-        above to see what it is doing.
+        Long-running programs, such as Claude Code's remote control, that Hangar starts when the
+        computer starts and starts again whenever they stop. Each runs in its own session, so you
+        can open it above to see what it is doing.
       </p>
       <ul v-if="t.kept.length" class="hg-cterm-list">
         <li v-for="k in t.kept" :key="k.name">

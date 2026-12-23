@@ -16,7 +16,7 @@ import ComputerHealth from './ComputerHealth.vue'
 import ComputerTerminal from './ComputerTerminal.vue'
 
 // One computer (D90, D91): what it is doing now and why, what each control does, whether its parts
-// are running, and its terminal.
+// are running, and its terminal. The server's own card (D105) is only a terminal.
 const props = defineProps<{ computer: ComputerView; busy: boolean }>()
 const emit = defineEmits<{ update: [body: ComputerUpdate]; remove: []; end: [session: string] }>()
 
@@ -47,8 +47,17 @@ const STATE_ICONS: Record<ComputerView['state'], IconName> = {
   paused: 'minus-circle',
 }
 
+const stateWords = computed(() =>
+  c.value.isServer && c.value.state === 'idle' ? 'Connected' : STATES[c.value.state],
+)
+
 // What the state means and what happens next, in one or two sentences.
 const meaning = computed(() => {
+  if (c.value.isServer) {
+    return c.value.terminal.connected
+      ? 'The computer Hangar runs on. It has a terminal, and never runs queued jobs.'
+      : 'The computer Hangar runs on. Its terminal is not connected: run sudo hangar-terminal on it again.'
+  }
   const minutes = c.value.idleMinutes
   switch (c.value.state) {
     case 'never':
@@ -106,7 +115,7 @@ const copyWatcher = () =>
       <h3>{{ c.name }}</h3>
       <span class="hg-computer-state" :class="`is-${c.state}`">
         <BaseIcon :name="STATE_ICONS[c.state]" :size="16" />
-        {{ STATES[c.state] }}
+        {{ stateWords }}
       </span>
       <template v-if="c.terminal.enabled && c.state !== 'never'">
         <RouterLink
@@ -130,7 +139,7 @@ const copyWatcher = () =>
       </template>
     </header>
     <p>{{ meaning }}</p>
-    <p class="hg-muted">
+    <p v-if="!c.isServer" class="hg-muted">
       {{ has || 'Size not reported yet'
       }}<template v-if="c.lastSeenAt">. Last heard from {{ relativeTime(c.lastSeenAt) }}</template
       >.
@@ -143,7 +152,7 @@ const copyWatcher = () =>
       <BaseButton size="sm" icon="copy" label="Copy" @click="copyWatcher" />
     </BaseMessage>
 
-    <div v-if="c.state !== 'never'" class="hg-computer-actions">
+    <div v-if="!c.isServer && c.state !== 'never'" class="hg-computer-actions">
       <template v-if="!c.awayUntil">
         <BaseButton size="sm" :label="`Away for ${days} days`" :disabled="busy" @click="goAway" />
         <BaseField label="Days" :for="`away-days-${c.id}`" class="hg-computer-days">
@@ -165,7 +174,7 @@ const copyWatcher = () =>
         @click="emit('update', { paused: !c.paused })"
       />
     </div>
-    <p v-if="c.state !== 'never'" class="hg-muted hg-computer-note">
+    <p v-if="!c.isServer && c.state !== 'never'" class="hg-muted hg-computer-note">
       <template v-if="!c.awayUntil">
         Away takes jobs even while the mouse moves, until someone signs in or unlocks it.
       </template>
@@ -174,10 +183,12 @@ const copyWatcher = () =>
     </p>
 
     <details class="hg-computer-more">
-      <summary>Health and terminal</summary>
-      <h4>Is everything running?</h4>
-      <ComputerHealth :computer="c" />
-      <h4>Terminal</h4>
+      <summary>{{ c.isServer ? 'Terminal' : 'Health and terminal' }}</summary>
+      <template v-if="!c.isServer">
+        <h4>Is everything running?</h4>
+        <ComputerHealth :computer="c" />
+        <h4>Terminal</h4>
+      </template>
       <ComputerTerminal
         :computer="c"
         :busy="busy"
@@ -187,9 +198,11 @@ const copyWatcher = () =>
       <h4>Remove</h4>
       <p class="hg-muted">
         {{
-          c.state === 'never'
-            ? 'It has not been set up yet. Remove it if you added it by mistake.'
-            : 'Takes it out of Hangar. A job it is running goes back to the queue.'
+          c.isServer
+            ? 'Takes its terminal out of Hangar. To stop the program on the server too, run sudo hangar-terminal off there instead.'
+            : c.state === 'never'
+              ? 'It has not been set up yet. Remove it if you added it by mistake.'
+              : 'Takes it out of Hangar. A job it is running goes back to the queue.'
         }}
       </p>
       <BaseButton

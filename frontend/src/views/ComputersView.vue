@@ -56,6 +56,10 @@ onBeforeUnmount(() => {
   if (timer) clearInterval(timer)
 })
 
+/** Computers that run jobs: all but the server's own terminal (D105). */
+const helpers = computed(() => data.value?.computers.filter((c) => !c.isServer) ?? [])
+const server = computed(() => data.value?.computers.find((c) => c.isServer) ?? null)
+
 const off = computed(() => modules.loaded && !modules.isOn('cluster'))
 
 // Three tabs, kept in the address (?tab=jobs) so a link or a reload opens the same one.
@@ -125,6 +129,8 @@ async function add() {
 }
 const toClipboard = useClipboard()
 const copy = () => toClipboard(command.value!, 'Copied. Paste it into Ubuntu on that computer.')
+const SERVER_COMMAND = 'sudo hangar-terminal'
+const copyServer = () => toClipboard(SERVER_COMMAND, 'Copied. Run it on the server.')
 const copyWindows = () =>
   toClipboard(WINDOWS_LINES.join('\n'), 'Copied. Paste it into PowerShell opened as administrator.')
 
@@ -139,7 +145,9 @@ const endSession = (c: ComputerView, name: string) =>
 async function remove(c: ComputerView) {
   const ok = await confirm({
     title: `Remove ${c.name}?`,
-    body: 'Its job goes back to the queue and Hangar stops accepting it. To clean up the computer itself, run sudo k3s-agent-uninstall.sh there.',
+    body: c.isServer
+      ? 'Its terminal leaves Hangar, and Claude Code cannot use it any more. To add it again, run sudo hangar-terminal on the server.'
+      : 'Its job goes back to the queue and Hangar stops accepting it. To clean up the computer itself, run sudo k3s-agent-uninstall.sh there.',
     action: 'Remove',
   })
   if (ok) await act(c.id, () => api('removeComputer', { params: { id: c.id } }))
@@ -210,7 +218,7 @@ const STATE_WORDS: Partial<Record<ComputerView['state'], string>> = {
 }
 /** Why a job is waiting, from what the computers are doing now. */
 function waitingWhy(): string {
-  const computers = data.value?.computers ?? []
+  const computers = helpers.value
   if (!computers.length) return 'Waiting for a computer: add one first.'
   if (computers.some((c) => c.state === 'idle' || c.state === 'away'))
     return 'About to start: Hangar checks the queue every minute.'
@@ -233,7 +241,7 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
   <PageHeader
     help="computers"
     title="Computers"
-    subtitle="Lend Hangar your PC while you are not using it, to run long jobs on its cores and graphics card."
+    subtitle="Terminals on your computers and this server, and long jobs on a PC while you are not using it."
   >
     <template v-if="data && session.isAdmin && !off" #actions>
       <BaseButton
@@ -245,7 +253,7 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
       />
       <BaseButton
         v-else-if="tab === 'computers'"
-        :variant="data.computers.length ? 'secondary' : 'primary'"
+        :variant="helpers.length ? 'secondary' : 'primary'"
         icon="plus"
         label="Add a computer"
         @click="tab = 'add'"
@@ -261,7 +269,7 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
   <BaseSkeleton v-else-if="!data" height="12rem" />
 
   <div v-else class="hg-computers">
-    <BaseMessage v-if="!data.ready" tone="warn">
+    <BaseMessage v-if="!data.ready && (helpers.length || tab !== 'computers')" tone="warn">
       The server is not ready for other computers yet. Run <code>sudo hangar-cluster</code> on it
       once, then reload this page.
     </BaseMessage>
@@ -286,6 +294,13 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
             />
           </li>
         </ul>
+        <div v-if="!server" class="hg-computers-server">
+          <p class="hg-muted">
+            Want a terminal on this server too? Run this on it once, from your own account.
+          </p>
+          <code>{{ SERVER_COMMAND }}</code>
+          <BaseButton size="sm" icon="copy" label="Copy" @click="copyServer" />
+        </div>
       </template>
 
       <template #jobs>
@@ -294,7 +309,7 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
             A job runs one program in a container on whichever computer is free. It can reach the
             internet, but not your home network or your other apps.
           </p>
-          <p v-if="data.computers.length" class="hg-computers-try">
+          <p v-if="helpers.length" class="hg-computers-try">
             <BaseButton
               size="sm"
               variant="ghost"
@@ -515,6 +530,14 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
 }
 .hg-computers-name {
   margin-top: var(--hg-space-2);
+}
+.hg-computers-server {
+  display: grid;
+  gap: var(--hg-space-2);
+  justify-items: start;
+}
+.hg-computers-server p {
+  margin: 0;
 }
 .hg-computers-pair {
   display: grid;

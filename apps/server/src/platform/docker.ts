@@ -1,6 +1,6 @@
 import { PassThrough, type Readable } from 'node:stream'
 import Dockerode from 'dockerode'
-import type { WorkloadSpec } from '../core/runtime/types.ts'
+import type { LogRange, WorkloadSpec } from '../core/runtime/types.ts'
 
 /**
  * The tunnel's network, shared with Traefik and core. Each account's apps and builds get a network
@@ -170,6 +170,56 @@ const isNotFound = (error: unknown) => (error as { statusCode?: number }).status
 /** Docker multiplexes stdout and stderr into frames: 1 byte stream, 3 padding, 4 bytes length. */
 /** How much of a command's output is held while it runs, in characters. */
 const EXEC_OUTPUT_KEPT = 4096
+
+/** How far back the output from before a container's last start is looked for, in lines. */
+export const BEFORE_START_LINES = 20_000
+
+/** Something Docker did to one of Hangar's containers (D104). */
+export interface ContainerEvent {
+  action: 'kill' | 'oom' | 'die'
+  containerId: string
+  kind: string | null
+  projectId: string | null
+  service: string | null
+  exitCode: number | null
+  /** The signal of a `kill`, as Docker numbers it. */
+  signal: string | null
+  at: Date
+  /** Docker's own time for it, to carry on from after a lost connection. */
+  timeNano: string
+}
+
+/** One line of Docker's event stream, or null when it is not about a container of Hangar's. */
+export function readContainerEvent(line: string): ContainerEvent | null {
+  let event: {
+    Type?: string
+    Action?: string
+    time?: number
+    Actor?: { ID?: string; Attributes?: Record<string, string> }
+  }
+  try {
+    event = JSON.parse(line)
+  } catch {
+    return null
+  }
+  const { Action: action, Actor: actor } = event
+  if (event.Type !== 'container' || !actor?.ID || !event.time) return null
+  if (action !== 'kill' && action !== 'oom' && action !== 'die') return null
+  const about = actor.Attributes ?? {}
+  const exitCode = Number.parseInt(about.exitCode ?? '', 10)
+  return {
+    action,
+    containerId: actor.ID,
+    kind: about[LABELS.kind] ?? null,
+    projectId: about[LABELS.project] ?? null,
+    service: about[LABELS.service] ?? null,
+    exitCode: Number.isNaN(exitCode) ? null : exitCode,
+    signal: about.signal ?? null,
+    at: new Date(event.time * 1000),
+    // Read from the text: as a number it is past what JavaScript holds exactly.
+    timeNano: /"timeNano":(\d+)/.exec(line)?.[1] ?? `${event.time}000000000`,
+  }
+}
 
 function demuxLogs(buffer: Buffer): string {
   let out = ''
@@ -589,15 +639,67 @@ export function createDocker(docker = new Dockerode()) {
       }
     },
 
-    async containerLogTail(idOrName: string, lines: number): Promise<string[]> {
+    async containerLogTail(
+      idOrName: string,
+      lines: number,
+      range: LogRange = {},
+    ): Promise<string[]> {
       try {
-        const output = await docker
-          .getContainer(idOrName)
-          .logs({ stdout: true, stderr: true, tail: lines, follow: false })
-        return demuxLogs(output).split(/\r?\n/).filter(Boolean)
+        const container = docker.getContainer(idOrName)
+        let until: number | undefined
+        if (range.beforeStart) {
+          const started = validDate((await container.inspect()).State.StartedAt)
+          if (!started) return []
+          until = started.getTime() / 1000
+        }
+        const output = await container.logs({
+          stdout: true,
+          stderr: true,
+          // Docker counts back from the end before it looks at `until`, so ask for more, then cut.
+          tail: until ? Math.max(lines, BEFORE_START_LINES) : lines,
+          follow: false,
+          ...(range.since ? { since: range.since.getTime() / 1000 } : {}),
+          ...(until ? { until } : {}),
+        })
+        return demuxLogs(output).split(/\r?\n/).filter(Boolean).slice(-lines)
       } catch (error) {
         if (isNotFound(error)) return []
         throw error
+      }
+    },
+
+    /**
+     * Follows what happens to Hangar's containers, from just after `after` (a `timeNano`) when
+     * given. Resolves when Docker ends the stream or `signal` aborts.
+     */
+    async followContainerEvents(
+      onEvent: (event: ContainerEvent) => void,
+      signal: AbortSignal,
+      after?: string,
+    ): Promise<void> {
+      const from = after && String(BigInt(after) + 1n).padStart(10, '0')
+      const stream = (await docker.getEvents({
+        filters: {
+          type: ['container'],
+          event: ['kill', 'oom', 'die'],
+          label: [`${LABELS.managed}=true`],
+        },
+        ...(from ? { since: `${from.slice(0, -9)}.${from.slice(-9)}` as unknown as number } : {}),
+        abortSignal: signal,
+      })) as Readable
+      stream.setEncoding('utf8')
+      let rest = ''
+      try {
+        for await (const chunk of stream) {
+          const lines = (rest + String(chunk)).split('\n')
+          rest = lines.pop()!
+          for (const line of lines) {
+            const event = readContainerEvent(line)
+            if (event) onEvent(event)
+          }
+        }
+      } catch (error) {
+        if (!signal.aborted) throw error
       }
     },
 

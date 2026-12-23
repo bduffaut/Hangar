@@ -25,8 +25,15 @@ connect to a Claude Code session on that computer with Remote Control.
 
 - The server's CPU, memory, disk and temperature, and which modules are on.
 - The apps you can see yourself, with their addresses, settings and parts.
-- What an app printed, and the log of each deploy and queued job: up to 500 lines at a time.
-- Metrics, what Security found, and your added computers, when those modules are on.
+- What an app printed, and the log of each deploy and queued job: up to 500 lines at a time. It can
+  search an app's log, start from a time, and read what was printed before the app last started, which
+  is where a crash shows. Health checks that passed are left out unless it asks.
+- What happened lately, newest first: deploys, stops, crashes, apps that ran out of memory, settings
+  changes, and what Security found. Crashes are recorded from this version on.
+- When each app was last backed up, and whether it worked.
+- Whether an app answers at its own addresses, asked from the server.
+- Metrics, now and over time, with when each was highest.
+- What Security found, and your added computers, when those modules are on.
 - `hangar.yml`, and the apps in the catalog.
 
 It never gets the value of an environment variable, only the names. Hangar hides those values in logs
@@ -46,7 +53,10 @@ It can then, for the apps you can use yourself:
 - deploy, start, stop, restart and roll back;
 - install an app from the catalog, except one that needs a folder or a USB device picked: install that
   from the Apps page. Claude Code asks you before accepting an app's terms;
-- queue a job for an added computer;
+- wait up to two minutes for a deploy, install or rollback, and say how it ended;
+- queue a job for an added computer, or cancel one;
+- have Security look again, and ignore a finding with your reason, or undo that. The reason shows on
+  the Security page;
 - change `hangar.yml`. It first gets a plan of what would happen and should show it to you. Hangar
   applies only that plan, and refuses if the file changed in between.
 
@@ -62,7 +72,8 @@ works from any address Hangar answers on.
 
 ## Let it use your computers' terminals
 
-This lets Claude Code on one computer work on another, such as from your Mac on your PC.
+This lets Claude Code on one computer work on another, such as from your Mac on your PC, or on the
+server itself. Each command names the computer it runs on.
 
 1. Set up the computer and its terminal first ([Computers](computers.md)), and leave its terminal
    switched on.
@@ -72,7 +83,10 @@ This lets Claude Code on one computer work on another, such as from your Mac on 
    terminals** beside the key, and confirm.
 4. In Claude Code, type `/mcp` and reconnect **hangar**.
 
-It can then open a session, run a command and read what it printed, read a session's screen, and type
+To have the server among them, run `sudo hangar-terminal` on it once
+([how](computers.md#how-to-open-a-terminal-on-the-server)).
+
+It can then open a session, run a command and read what it printed and its exit code, read a session's screen, and type
 or press keys in one. It works in a session called `claude-code` unless you ask for another. Open that
 session in the browser to watch, or to type in it yourself. It does not type a command into a session
 that is busy with a program.

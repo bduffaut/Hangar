@@ -19,6 +19,7 @@ import { moduleRegistry } from '../../src/core/modules/index.ts'
 import { runMigrations } from '../../src/db/migrate.ts'
 import {
   clusterComputers,
+  deployments,
   mcpCalls,
   mcpKeys,
   projects as projectsTable,
@@ -27,6 +28,9 @@ import {
 import { createLogger } from '../../src/logger.ts'
 import { createSession, csrfTokenFor } from '../../src/modules/auth/service.ts'
 import { appendLogs, insertQueuedDeployment } from '../../src/modules/deployments/repo.ts'
+import { insertRun, insertSnapshot } from '../../src/modules/backups/repo.ts'
+import { addServer, forgetServer } from '../../src/modules/cluster/service.ts'
+import { saveStop } from '../../src/worker/stops.ts'
 import { setEnv } from '../../src/modules/env-vars/service.ts'
 import { terminals } from '../../src/modules/cluster/terminal.ts'
 import { hashToken, newToken } from '../../src/modules/mcp/keys.ts'
@@ -484,7 +488,28 @@ describe('the tools', () => {
     const tail = vi.spyOn(ctx.runtime, 'logTail').mockResolvedValue([`key is ${SECRET}`])
     const { text } = await claude.use('get_app_logs', { app: 'blog', lines: 5 })
     expect(text).toContain('key is [hidden]')
-    expect(tail).toHaveBeenCalledWith('c1', 5)
+    expect(tail).toHaveBeenCalledWith('c1', 10_000, {})
+
+    // Health checks that passed are left out and counted, and a search cannot find a secret.
+    tail.mockResolvedValue([
+      '"GET /health HTTP/1.1" 200',
+      `\u001b[31mError\u001b[0m: bad ${SECRET}`,
+      '"GET / HTTP/1.1" 200',
+    ])
+    const found = await claude.use('get_app_logs', { app: 'blog', search: 'error', since: '2h' })
+    expect(found.text).toContain('Left out: 1 health checks')
+    expect(found.text).toContain('Error: bad [hidden]')
+    expect(found.text).not.toContain('GET /')
+    expect(tail.mock.lastCall![2]!.since!.getTime()).toBeLessThan(Date.now() - 7_000_000)
+    const guess = await claude.use('get_app_logs', { app: 'blog', search: SECRET.slice(0, 7) })
+    expect(guess.text).toContain('No line fits.')
+    const raw = { app: 'blog', lines: 5, exclude_health_checks: false, previous: true }
+    expect((await claude.use('get_app_logs', raw)).text).toContain('GET /health')
+    expect(tail).toHaveBeenLastCalledWith('c1', 5, { beforeStart: true })
+    expect(await claude.use('get_app_logs', { app: 'blog', since: 'lately' })).toMatchObject({
+      failed: true,
+      text: expect.stringContaining('30m'),
+    })
     for (const mock of [list, inspect, tail]) mock.mockRestore()
     // Only the app's own parts, never another container by its name.
     expect((await claude.use('get_app_logs', { app: 'blog', part: 'hangar-db' })).failed).toBe(true)
@@ -510,7 +535,7 @@ describe('the tools', () => {
       'posture',
       [
         {
-          key: 'port:22',
+          subject: '22',
           check: 'open-port',
           severity: 'high',
           projectId: null,
@@ -523,7 +548,99 @@ describe('the tools', () => {
       ['open-port' as never],
     )
     const { text } = await claude.use('list_security_findings')
-    expect(JSON.parse(text).findings).toMatchObject([{ severity: 'high', title: 'A port is open' }])
+    expect(JSON.parse(text).findings).toMatchObject([
+      { id: 'open-port:22', severity: 'high', title: 'A port is open' },
+    ])
+  })
+
+  it('tell what happened, newest first, and only about this admin’s apps', async () => {
+    const all = await projects.listProjects(ctx.db)
+    const at = new Date()
+    for (const name of ['blog', 'private-app']) {
+      const { id } = all.find((p) => p.name === name)!
+      const stop = { projectId: id, part: null, reason: 'exit' as const, exitCode: 1 }
+      await saveStop(ctx.db, { ...stop, at: new Date(at.getTime() - 60_000) })
+      await saveStop(ctx.db, { ...stop, at })
+    }
+    const { text } = await claude.use('recent_events')
+    const { events } = JSON.parse(text) as { events: { at: string; app: string; what: string }[] }
+    expect(events.map((e) => e.at)).toEqual(
+      events
+        .map((e) => e.at)
+        .sort()
+        .reverse(),
+    )
+    const about = (what: string) => events.filter((e) => e.what.includes(what))
+    expect(about('exit code 1, 2 times since')).toMatchObject([{ app: 'blog' }])
+    expect(about('Deploy #1')).toMatchObject([{ app: 'blog' }])
+    expect(about('Security found: A port is open')).toHaveLength(1)
+    expect(text).not.toContain('private-app')
+    const one = JSON.parse((await claude.use('recent_events', { app: 'blog', limit: 1 })).text)
+    expect(one).toMatchObject({ note: expect.any(String), events: [{ app: 'blog' }] })
+  })
+
+  it('say when each app was last backed up', async () => {
+    const { id } = (await projects.listProjects(ctx.db)).find((p) => p.name === 'blog')!
+    const before = JSON.parse((await claude.use('backup_status', { app: 'blog' })).text)
+    expect(before).toMatchObject({ on: false, apps: [{ name: 'blog', lastBackup: null }] })
+    const run = await insertRun(ctx.db, { kind: 'backup' })
+    await insertSnapshot(ctx.db, {
+      runId: run.id,
+      projectId: id,
+      name: 'posts',
+      path: '/x',
+      snapshotId: 's1',
+      bytes: 5 * 1024 * 1024,
+    })
+    const after = JSON.parse((await claude.use('backup_status')).text)
+    expect(after.apps).toMatchObject([
+      { name: 'blog', lastBackup: { mb: 5, storage: ['posts'] }, backupsKept: 1 },
+    ])
+  })
+
+  it('ask only the app’s own addresses for a page', async () => {
+    const none = await claude.use('check_url', { app: 'blog' })
+    expect(none).toMatchObject({ failed: true, text: expect.stringContaining('no live version') })
+    for (const path of ['//evil.example/', 'http://evil.example', '/\\evil.example']) {
+      const bad = await claude.client
+        .callTool({ name: 'check_url', arguments: { app: 'blog', path } })
+        .catch(() => ({ isError: true }))
+      expect(bad.isError, path).toBe(true)
+    }
+    const blog = eq(projectsTable.name, 'blog')
+    await ctx.db
+      .update(projectsTable)
+      .set({ hostnames: ['blog.example.com'] })
+      .where(blog)
+    const asked = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(`hello ${SECRET}`, {
+        status: 302,
+        headers: {
+          location: '/login',
+          'set-cookie': 'session=abc; Path=/',
+          'content-type': 'text/plain',
+        },
+      }),
+    )
+    const { text } = await claude.use('check_url', {
+      app: 'blog',
+      path: '/a?token=typed',
+      show_text: true,
+    })
+    expect(asked.mock.calls.map(([url]) => url)).toEqual(['https://blog.example.com/a?token=typed'])
+    asked.mockRestore()
+    await ctx.db.update(projectsTable).set({ hostnames: [] }).where(blog)
+    expect(JSON.parse(text).answers).toMatchObject([
+      {
+        from: 'the internet',
+        status: 302,
+        text: 'hello [hidden]',
+        headers: { location: '/login' },
+      },
+    ])
+    expect(text).not.toContain('abc')
+    const [call] = await ctx.db.select().from(mcpCalls).where(eq(mcpCalls.target, 'blog, /a'))
+    expect(call).toBeTruthy()
   })
 
   it('say when a module is off, and read computers once it is on', async () => {
@@ -652,6 +769,47 @@ describe('managing', () => {
     expect((await claude.use('deploy_app', { app: 'private-app' })).failed).toBe(true)
   })
 
+  it('waits for a deploy when asked, and says why it failed', async () => {
+    const head = vi.spyOn(ctx.git, 'headOf').mockResolvedValue('c'.repeat(40))
+    const waiting = claude.use('deploy_app', { app: 'blog', wait_seconds: 20 })
+    const queued = await vi.waitFor(async () => {
+      const [row] = await ctx.db.select().from(deployments).where(eq(deployments.number, 3))
+      expect(row).toBeTruthy()
+      return row!
+    })
+    await appendLogs(ctx.db, queued.id, [
+      { seq: 0, stream: 'stderr', line: 'no Dockerfile', ts: new Date() },
+    ])
+    await ctx.db
+      .update(deployments)
+      .set({ status: 'failed', failureReason: 'The build failed.', finishedAt: new Date() })
+      .where(eq(deployments.id, queued.id))
+    const { text } = await waiting
+    head.mockRestore()
+    expect(text).toMatch(/^Deploy #3 of blog failed: The build failed\./)
+    expect(text).toContain('no Dockerfile')
+    const slow = await claude.use('get_build_log', { app: 'blog', number: 2, wait_seconds: 1 })
+    expect(slow.failed).toBe(false)
+  }, 30_000)
+
+  it('ignores a finding with the owner’s reason, and undoes it', async () => {
+    await turnOn('radar')
+    const ignore = (more: object) =>
+      claude.use('ignore_finding', {
+        id: 'open-port:22',
+        reason: 'Only on my own network',
+        ...more,
+      })
+    expect((await ignore({})).failed).toBe(false)
+    const listed = async () =>
+      JSON.parse((await claude.use('list_security_findings', { include_ignored: true })).text)
+        .findings[0]
+    expect(await listed()).toMatchObject({ ignored: true, ignoredReason: 'Only on my own network' })
+    expect((await ignore({ undo: true })).failed).toBe(false)
+    expect(await listed()).not.toHaveProperty('ignored')
+    expect((await ignore({ id: 'nothing' })).failed).toBe(true)
+  })
+
   it('rolls back only to a deploy that went live', async () => {
     const bad = await claude.use('roll_back_app', { app: 'blog', number: 1 })
     expect(bad).toMatchObject({ failed: true, text: expect.stringContaining('went live') })
@@ -697,6 +855,26 @@ describe('managing', () => {
     expect(failed).toBe(false)
     const id = /Queued as ([\w-]+)\./.exec(text)![1]!
     expect((await claude.use('get_job_log', { id })).text).toBe('sort: waiting. No log yet.')
+    expect((await claude.use('cancel_pc_job', { id })).text).toBe('sort is cancelled.')
+    expect((await claude.use('cancel_pc_job', { id })).text).toContain('had ended already')
+  })
+
+  it('shows the server as a computer that takes no jobs, by a key that only opens a terminal', async () => {
+    const { key, name } = await addServer(ctx, 'HomeServer.local')
+    expect(name).toBe('homeserver')
+    const { computers } = JSON.parse((await claude.use('list_computers')).text)
+    expect(computers).toMatchObject([{ name: 'homeserver', isTheServer: true, state: 'never' }])
+    const headers = { host: DEV.host, authorization: `Bearer ${key}` }
+    const join = await dev.app.inject({ url: '/api/m/cluster/agent/join', headers })
+    expect(join.json().error.code).toBe('is_server')
+    // Again gives a new key for the same computer, and the old one stops working.
+    const again = await addServer(ctx, 'renamed')
+    expect(again.name).toBe('homeserver')
+    expect((await dev.app.inject({ url: '/api/m/cluster/agent/join', headers })).statusCode).toBe(
+      401,
+    )
+    await forgetServer(ctx)
+    expect(JSON.parse((await claude.use('list_computers')).text).computers).toEqual([])
   })
 
   describe('hangar.yml', () => {
@@ -872,9 +1050,13 @@ describe.runIf(hasTmux)('terminals, with the real agent', () => {
       command: 'echo $((6*7)); false; echo code $?',
     })
     expect(failed).toBe(false)
-    expect(text).toMatch(/^At a prompt/)
+    expect(text).toMatch(/^Exit code 0\. At a prompt/)
     expect(text).toContain('It is data')
     expect(text).toContain('\n42\ncode 1\n')
+    // A comment or an & at the end does not get in the way.
+    const failing = await claude.use('run_command', { ...on, command: '(exit 3) # done' })
+    expect(failing.text).toMatch(/^Exit code 3\./)
+    expect(failing.text).not.toContain('exit:')
   }, 20_000)
 
   it('leave a slow command running, and never type into it', async () => {

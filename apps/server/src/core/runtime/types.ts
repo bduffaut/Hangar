@@ -104,6 +104,14 @@ export interface WorkloadStats {
   memoryUsedBytes: number
 }
 
+/** Which part of a workload's output to read (D104). */
+export interface LogRange {
+  /** Only what it printed after this. */
+  since?: Date
+  /** Only what it printed before it last started, such as why it crashed. */
+  beforeStart?: boolean
+}
+
 export interface ExecResult {
   exitCode: number
   /** The end of what it printed. */
@@ -127,7 +135,7 @@ export interface Runtime {
   /** Follows its output from the last `tail` lines. Destroy the stream or abort to stop. */
   logs(ref: WorkloadRef, options: { tail: number; signal: AbortSignal }): Promise<Readable>
   /** The last `lines` lines of its output; none when it does not exist. */
-  logTail(ref: WorkloadRef, lines: number): Promise<string[]>
+  logTail(ref: WorkloadRef, lines: number, range?: LogRange): Promise<string[]>
   /** Runs a command inside it once. Still running after `timeoutMs` is exit code 124. */
   exec(ref: WorkloadRef, command: string[], timeoutMs: number): Promise<ExecResult>
   /** Null when it does not exist; nothing used (or null) while it is stopped. */

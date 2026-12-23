@@ -202,6 +202,7 @@ async function explain(f: RadarFinding) {
             ><template v-else> on this computer</template>, first seen
             {{ relativeTime(f.firstSeenAt) }}<template v-if="f.ignoredAt">. Ignored</template>.
           </p>
+          <p v-if="f.ignoredReason" class="hg-muted">Why it is ignored: {{ f.ignoredReason }}</p>
           <p>
             <template v-for="(p, i) in pieces(f.detail)" :key="i"
               ><code v-if="p.code">{{ p.part }}</code

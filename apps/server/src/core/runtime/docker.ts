@@ -24,7 +24,7 @@ export function createDockerRuntime(docker: Docker): Runtime {
     remove: (ref, grace) => docker.removeContainer(ref, grace),
     inspect: (ref) => docker.containerState(ref),
     logs: (ref, { tail, signal }) => docker.followLogs(ref, tail, signal),
-    logTail: (ref, lines) => docker.containerLogTail(ref, lines),
+    logTail: (ref, lines, range) => docker.containerLogTail(ref, lines, range),
     exec: (ref, command, timeoutMs) => docker.execOnce(ref, command, timeoutMs),
     stats: (ref) => docker.containerStats(ref),
     async list({ kind, projectId, module }) {

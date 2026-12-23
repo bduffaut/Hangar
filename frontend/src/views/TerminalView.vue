@@ -479,8 +479,8 @@ const statusWords = computed(
 
     <div v-if="oldAgent" class="hg-term-note" role="status">
       <span>
-        Pasting pictures and scrolling back need a newer terminal agent on this computer. The update
-        opens in a new tab: press Enter there. Your other tabs keep running through it.
+        Pasting pictures and smooth scrolling need a newer terminal agent on this computer. The
+        update opens in a new tab: press Enter there. Your other tabs keep running through it.
       </span>
       <BaseButton size="sm" tone="console" label="Update it" @click="updateAgent" />
     </div>
