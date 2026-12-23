@@ -10,7 +10,11 @@ import { BaseIcon } from '../../ui/index.ts'
 <template>
   <header class="hg-sitebar">
     <div class="hg-sitebar-inner">
-      <RouterLink :to="{ name: 'welcome' }" class="hg-sitebar-home hg-press" aria-label="Hangar home">
+      <RouterLink
+        :to="{ name: 'welcome' }"
+        class="hg-sitebar-home hg-press"
+        aria-label="Hangar home"
+      >
         <BrandMark />
       </RouterLink>
       <nav class="hg-sitebar-links" aria-label="Site">
