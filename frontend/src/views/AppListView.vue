@@ -206,6 +206,15 @@ const linkOf = (p: ProjectView) => p.publicUrls[0] ?? p.url ?? null
 .hg-applist-name {
   color: var(--hg-ink);
 }
+/* In a table every row is a link: the column says so, and the line shows on the one you are at. */
+.hg-applist-name,
+.hg-applist-address a {
+  text-decoration-color: transparent;
+}
+.hg-applist-name:hover,
+.hg-applist-address a:hover {
+  text-decoration-color: currentColor;
+}
 .hg-applist-deploy {
   display: grid;
 }

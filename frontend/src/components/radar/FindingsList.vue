@@ -361,7 +361,7 @@ async function explain(f: RadarFinding) {
   color: var(--hg-status-failed);
 }
 .hg-radar-severity.is-medium {
-  color: var(--hg-status-building);
+  color: var(--hg-warning);
 }
 .hg-radar-severity.is-low {
   color: var(--hg-ink-muted);

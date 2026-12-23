@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { CATALOG, type DeploymentStatus, landingCopy } from '@hangar/shared'
+import AppPlate from '../components/apps/AppPlate.vue'
+import { hueOf } from '../components/apps/catalog.ts'
+import { glyphOf } from '../components/apps/glyphs.ts'
 import BarSpark from '../components/BarSpark.vue'
 import InstallCommand from '../components/InstallCommand.vue'
 import DeployReplay from '../components/site/DeployReplay.vue'
@@ -121,7 +124,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
           </div>
           <ul class="hg-catalog">
             <li v-for="app in apps" :key="app.id">
-              <span class="hg-catalog-mark" aria-hidden="true">{{ app.name[0] }}</span>
+              <AppPlate :hue="hueOf(app)" :glyph="glyphOf(app)" size="md" />
               <span class="hg-catalog-name">{{ app.name }}</span>
               <span class="hg-catalog-summary">{{ app.summary }}</span>
             </li>
@@ -319,7 +322,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   justify-items: start;
 }
 .hg-hero h1 {
-  max-width: 14ch;
+  max-width: 18ch;
 }
 .hg-hero-lede {
   font-size: var(--hg-size-md);
@@ -491,34 +494,20 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
 }
 .hg-catalog li {
   display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr);
-  grid-template-areas:
-    'mark name'
-    'mark summary';
-  gap: 0.1rem var(--hg-space-3);
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 0.1rem var(--hg-space-4);
   padding: var(--hg-space-4) 0;
   border-top: 1px solid var(--hg-glass-edge);
 }
-.hg-catalog-mark {
-  grid-area: mark;
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  font-family: var(--hg-display);
-  font-weight: var(--hg-weight-bold);
-  font-size: var(--hg-size-md);
-  color: var(--hg-ink);
-  background: var(--hg-raised);
-  border: 1px solid var(--hg-glass-edge);
-  border-radius: var(--hg-radius-md);
+.hg-catalog li :deep([data-plate]) {
+  grid-row: 1 / span 2;
 }
 .hg-catalog-name {
-  grid-area: name;
   font-weight: var(--hg-weight-bold);
 }
 .hg-catalog-summary {
-  grid-area: summary;
+  grid-column: 2;
   font-size: var(--hg-size-base);
   line-height: 1.5;
   color: var(--hg-ink-muted);
@@ -758,6 +747,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   align-items: start;
 }
 .hg-start-command {
+  margin-bottom: var(--hg-space-6);
   grid-column: 1 / -1;
   display: grid;
   gap: var(--hg-space-5);

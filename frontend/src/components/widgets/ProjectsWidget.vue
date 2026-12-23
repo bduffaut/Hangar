@@ -109,7 +109,7 @@ const portAddress = (p: ProjectView) =>
 <style scoped>
 .hg-apps-widget {
   container-type: inline-size;
-  padding: 0 var(--hg-space-1) var(--hg-space-2);
+  padding: 0;
 }
 .hg-apps-loading {
   display: grid;
@@ -123,7 +123,7 @@ const portAddress = (p: ProjectView) =>
 }
 .hg-apps-table th,
 .hg-apps-table td {
-  padding: var(--hg-space-2) var(--hg-space-3);
+  padding: var(--hg-space-2) var(--hg-space-4);
   text-align: left;
   vertical-align: middle;
   border-bottom: 1px solid var(--hg-line);
@@ -157,6 +157,15 @@ const portAddress = (p: ProjectView) =>
 }
 .hg-apps-name {
   color: var(--hg-ink);
+}
+/* In a table every row is a link: the column says so, and the line shows on the one you are at. */
+a.hg-apps-name,
+a.hg-apps-clip {
+  text-decoration-color: transparent;
+}
+a.hg-apps-name:hover,
+a.hg-apps-clip:hover {
+  text-decoration-color: currentColor;
 }
 .hg-apps-col-deploy {
   white-space: nowrap;

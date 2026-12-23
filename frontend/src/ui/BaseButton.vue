@@ -119,10 +119,14 @@ async function onClick(event: MouseEvent) {
     background-color var(--hg-motion-fast) var(--hg-motion-easing),
     border-color var(--hg-motion-fast) var(--hg-motion-easing),
     color var(--hg-motion-fast) var(--hg-motion-easing),
-    transform var(--hg-motion-fast) var(--hg-motion-easing);
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
-.hg-button:not(:disabled):active {
-  transform: scale(0.97);
+/* Down at once, back with a spring (theme/base.css); a small icon button moves a little more. */
+.hg-button:active {
+  transition-duration: var(--hg-motion-press);
+}
+.hg-button.p-button-icon-only {
+  --hg-press: 0.92;
 }
 /* Busy work finished: a ring spreads from the button and fades. */
 .hg-button.is-landed,

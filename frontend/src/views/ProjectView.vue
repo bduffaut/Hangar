@@ -77,6 +77,9 @@ const TABS = computed(() =>
 // One primary button per view (D95): tabs with a main action of their own (Save, Add a job)
 // keep it, and Deploy or Update in the header steps back to a plain button there.
 const headerPrimary = computed(() => !['environment', 'jobs', 'settings'].includes(tab.value))
+/** Opening a running web app is what people come here for, so it is the primary then; Deploy or
+    Update is the primary only while there is nothing to open. */
+const canOpen = computed(() => Boolean(project.value?.url) && running.value)
 
 // A project created moments ago elsewhere (another tab, the CLI) may not be in the list yet, so a
 // missing name gets one fresh look before the page says it does not exist.
@@ -238,18 +241,18 @@ const context = computed(() => {
       </template>
       <template #actions>
         <a
-          v-if="project.url && running"
-          :href="project.url"
+          v-if="canOpen"
+          :href="project.url!"
           target="_blank"
           rel="noopener"
-          class="hg-open-app"
+          class="hg-open-app hg-press"
+          :class="{ 'is-primary': headerPrimary }"
         >
-          Open <BaseIcon name="external" :size="14" />
+          Open <BaseIcon name="external" :size="16" />
         </a>
         <BaseButton
           v-if="running"
           icon="restart"
-          class="hg-project-quiet"
           label="Restart"
           aria-label="Restart"
           :loading="busy === 'restart'"
@@ -259,7 +262,6 @@ const context = computed(() => {
         <BaseButton
           v-if="project.current"
           :icon="project.desiredState === 'running' ? 'stop' : 'play'"
-          class="hg-project-quiet"
           :label="project.desiredState === 'running' ? 'Stop' : 'Start'"
           :aria-label="project.desiredState === 'running' ? 'Stop' : 'Start'"
           :loading="busy === 'stop' || busy === 'start'"
@@ -267,7 +269,7 @@ const context = computed(() => {
           @click="toggleRunning"
         />
         <BaseButton
-          :variant="headerPrimary ? 'primary' : 'secondary'"
+          :variant="headerPrimary && !canOpen ? 'primary' : 'secondary'"
           :icon="project.kind === 'image' ? 'download' : 'rocket'"
           :label="project.kind === 'image' ? 'Update' : 'Deploy'"
           :loading="busy === 'deploy'"
@@ -277,35 +279,35 @@ const context = computed(() => {
       </template>
     </PageHeader>
 
-    <UpdateNotice
-      v-if="project.kind === 'image'"
-      :key="`update-${project.id}`"
-      :project="project"
-    />
-
-    <section
-      v-if="template && project.current && !firstStepsDone"
-      class="hg-first-steps hg-glass"
-      aria-labelledby="first-steps-title"
-    >
-      <div class="hg-first-steps-head">
-        <h2 id="first-steps-title">Getting started with {{ template.name }}</h2>
-        <BaseButton size="sm" variant="ghost" label="Done" @click="dismissFirstSteps" />
-      </div>
-      <ol>
-        <li v-for="step in template.firstSteps" :key="step">{{ step }}</li>
-      </ol>
-      <a v-if="project.url" :href="project.url" target="_blank" rel="noopener">
-        Open {{ template.name }} <BaseIcon name="external" :size="14" />
-      </a>
-      <!-- An app that is not a web page (D51): where to connect, ready to paste. -->
-      <div v-else-if="project.ports[0]?.address" class="hg-first-steps-address">
-        <CopyField :value="project.ports[0].address" label="address" />
-      </div>
-    </section>
-
     <BaseTabs :key="project.id" v-model="tab" :tabs="TABS">
+      <!-- News and first steps are part of the overview, so every tab starts at the same place. -->
       <template #overview>
+        <UpdateNotice
+          v-if="project.kind === 'image'"
+          :key="`update-${project.id}`"
+          :project="project"
+        />
+
+        <section
+          v-if="template && project.current && !firstStepsDone"
+          class="hg-first-steps hg-glass"
+          aria-labelledby="first-steps-title"
+        >
+          <div class="hg-first-steps-head">
+            <h2 id="first-steps-title">Getting started with {{ template.name }}</h2>
+            <BaseButton size="sm" variant="ghost" label="Done" @click="dismissFirstSteps" />
+          </div>
+          <ol>
+            <li v-for="step in template.firstSteps" :key="step">{{ step }}</li>
+          </ol>
+          <a v-if="project.url" :href="project.url" target="_blank" rel="noopener">
+            Open {{ template.name }} <BaseIcon name="external" :size="14" />
+          </a>
+          <!-- An app that is not a web page (D51): where to connect, ready to paste. -->
+          <div v-else-if="project.ports[0]?.address" class="hg-first-steps-address">
+            <CopyField :value="project.ports[0].address" label="address" />
+          </div>
+        </section>
         <ProjectInstruments
           :key="`instruments-${project.id}`"
           :project="project"
@@ -366,15 +368,41 @@ const context = computed(() => {
 .hg-open-app {
   display: inline-flex;
   align-items: center;
-  gap: var(--hg-space-1);
-  align-self: center;
-  padding: 0 var(--hg-space-2);
-  min-height: 2.5rem;
+  justify-content: center;
+  gap: var(--hg-space-2);
+  min-height: var(--hg-control-primary);
+  padding: 0 1rem;
+  border: 1px solid var(--hg-line);
+  border-radius: var(--hg-radius-md);
+  background: var(--hg-raised);
+  color: var(--hg-ink);
+  font-weight: var(--hg-weight-medium);
+  text-decoration: none;
+  transition:
+    background-color var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
-/* On a phone the header's buttons stay on one row: Restart and Stop show only their icons. */
+.hg-open-app.is-primary {
+  background: var(--hg-accent-fill);
+  border-color: var(--hg-accent-fill);
+  color: var(--hg-on-accent);
+}
+.hg-open-app.is-primary:hover {
+  background: color-mix(in srgb, var(--hg-accent-fill) 86%, var(--hg-ink));
+}
+.hg-open-app:not(.is-primary):hover {
+  border-color: color-mix(in srgb, var(--hg-ink-muted) 55%, transparent);
+}
+@media (any-pointer: coarse) {
+  .hg-open-app {
+    min-height: 2.75rem;
+  }
+}
+/* On a phone the buttons fill two even columns, each with its word: a bare square is a guess. */
 @media (max-width: 40rem) {
-  .hg-project-quiet :deep(.p-button-label) {
-    display: none;
+  :deep(.hg-page-actions) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .hg-first-steps {

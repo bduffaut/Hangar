@@ -6,6 +6,22 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 ## [Unreleased]
 
+### A calmer, quicker dashboard (2026-12-23)
+
+- **Everything answers your finger (D107).** Buttons, tiles and menu items give when pressed and
+  spring back, and hover colors no longer stick after a tap on a phone.
+- **The phone Menu is a real sheet.** Drag or flick it down, or tap beside it. Your account, Help and
+  Sign out are at its end, so the top bar holds only search, alerts and you.
+- **Search is at the top of the menu**, and Sign out sits beside your name.
+- **An app's page starts with what you came for:** **Open** is the main button while it runs, every
+  button has its word on a phone, and update notices no longer push the tabs down the page.
+- Page buttons sit beside the title. Settings has a shorter list, and memory charts count in 32, 64
+  and 128 MB.
+- Leaving with unsaved variables or `hangar.yml` edits asks in Hangar's own window.
+- Fixed: Computers was cut off at the right on phones, the Address box ran over its edge, and cards on
+  Metrics and People touched.
+- The public site shows the apps' own symbols in the catalog.
+
 ### A terminal on the server, and more for Claude Code (2026-12-22)
 
 - **The server is one of your Computers (D105).** Run `sudo hangar-terminal` on it once and it has a

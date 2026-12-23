@@ -1,6 +1,6 @@
 # Your account
 
-Open **Account** from the menu (on a phone, from **More**). Everything here is about you alone: how
+Open your account from the foot of the menu (on a phone, from the top bar). Everything here is about you alone: how
 you sign in, what you may use, where your alerts go and how the dashboard looks.
 
 ## Change your password

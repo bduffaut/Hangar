@@ -8,6 +8,7 @@ import { crumbCopy, helpCopy } from '@hangar/shared'
 import { onBeforeUnmount, watchEffect } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { useHelp } from '../composables/useHelp.ts'
+import { BaseIcon } from '../ui/index.ts'
 
 export interface Crumb {
   label: string
@@ -33,8 +34,8 @@ function openHelp(event: MouseEvent) {
 </script>
 
 <template>
-  <header class="hg-page-header">
-    <div class="hg-page-heading">
+  <header class="hg-page-header" :class="{ 'has-actions': $slots.actions }">
+    <div v-if="crumbs?.length || $slots.before" class="hg-page-before">
       <nav v-if="crumbs?.length" class="hg-crumbs" :aria-label="crumbCopy.label">
         <ol>
           <li v-for="crumb in crumbs" :key="crumb.label">
@@ -44,20 +45,23 @@ function openHelp(event: MouseEvent) {
         </ol>
       </nav>
       <slot name="before" />
-      <div class="hg-page-title-row">
-        <component :is="as" class="hg-page-title">{{ title }}</component>
-        <button
-          v-if="help"
-          type="button"
-          class="hg-page-info"
-          :aria-label="helpCopy.infoLabel(title)"
-          aria-controls="hg-help"
-          :aria-expanded="helpPanel.open.value && helpPanel.view.value === 'page'"
-          @click="openHelp"
-        >
-          {{ helpCopy.info }}
-        </button>
-      </div>
+    </div>
+    <div class="hg-page-title-row">
+      <component :is="as" class="hg-page-title">{{ title }}</component>
+      <button
+        v-if="help"
+        type="button"
+        class="hg-page-info"
+        :aria-label="helpCopy.infoLabel(title)"
+        aria-controls="hg-help"
+        :aria-expanded="helpPanel.open.value && helpPanel.view.value === 'page'"
+        @click="openHelp"
+      >
+        <BaseIcon name="info" :size="16" />
+        {{ helpCopy.info }}
+      </button>
+    </div>
+    <div v-if="subtitle || $slots.meta" class="hg-page-under">
       <p v-if="subtitle" class="hg-page-context">{{ subtitle }}</p>
       <div v-if="$slots.meta" class="hg-page-meta"><slot name="meta" /></div>
     </div>
@@ -66,38 +70,59 @@ function openHelp(event: MouseEvent) {
 </template>
 
 <style scoped>
+/* The actions sit on the title's own line, whatever is above or below it. */
 .hg-page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--hg-space-4) var(--hg-space-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'before' 'title' 'under' 'actions';
+  gap: var(--hg-space-2) var(--hg-space-5);
   margin-bottom: var(--hg-space-6);
-  padding-top: var(--hg-space-3);
+}
+.hg-page-header.has-actions {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'before before' 'title actions' 'under under';
+}
+.hg-page-before {
+  grid-area: before;
+  min-width: 0;
 }
 .hg-page-title-row {
+  grid-area: title;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--hg-space-1) var(--hg-space-3);
+  align-items: center;
+  gap: 0 var(--hg-space-2);
+  min-width: 0;
+  min-height: 2.5rem;
 }
+/* Quiet: help is there when wanted, and the accent is kept for what to do next. */
 .hg-page-info {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
-  padding: 0 var(--hg-space-1);
+  gap: var(--hg-space-1);
+  min-height: 2rem;
+  padding: 0 var(--hg-space-2);
   border: 0;
+  border-radius: var(--hg-radius-md);
   background: transparent;
-  color: var(--hg-accent);
+  color: var(--hg-ink-muted);
   font: inherit;
   font-size: var(--hg-size-sm);
-  font-weight: var(--hg-weight-medium);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
   cursor: pointer;
+  transition:
+    color var(--hg-motion-fast) var(--hg-motion-easing),
+    background-color var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
-.hg-page-info:hover {
+.hg-page-info:hover,
+.hg-page-info[aria-expanded='true'] {
   color: var(--hg-ink);
+  background: var(--hg-raised);
+}
+@media (any-pointer: coarse) {
+  .hg-page-info {
+    min-height: 2.75rem;
+  }
 }
 .hg-crumbs ol {
   display: flex;
@@ -138,41 +163,51 @@ function openHelp(event: MouseEvent) {
   white-space: nowrap;
   max-width: 24ch;
 }
-.hg-page-heading {
-  display: grid;
-  gap: var(--hg-space-2);
-  min-width: 0;
-  flex: 1 1 24rem;
-}
 .hg-page-title {
   font-family: var(--hg-display);
   font-weight: var(--hg-weight-semibold);
   font-size: clamp(var(--hg-size-xxl), 1.5rem + 2vw, var(--hg-size-xxxl));
   line-height: var(--hg-lh-display);
   letter-spacing: -0.01em;
-  overflow-wrap: break-word;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .hg-page-context {
   max-width: 65ch;
   color: var(--hg-ink-muted);
-  font-size: var(--hg-size-md);
+  font-size: var(--hg-size-base);
+}
+.hg-page-under {
+  grid-area: under;
+  display: grid;
+  gap: var(--hg-space-3);
+  min-width: 0;
 }
 .hg-page-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--hg-space-2) var(--hg-space-4);
-  margin-top: var(--hg-space-1);
 }
 .hg-page-actions {
+  grid-area: actions;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--hg-space-2);
+}
+@media (max-width: 52rem) {
+  .hg-page-header.has-actions {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'before' 'title' 'under' 'actions';
+  }
+  .hg-page-actions {
+    margin-top: var(--hg-space-2);
+  }
 }
 @media (max-width: 44rem) {
   .hg-page-header {
     margin-bottom: var(--hg-space-5);
-    padding-top: var(--hg-space-2);
   }
 }
 </style>

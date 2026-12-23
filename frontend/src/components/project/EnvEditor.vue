@@ -9,7 +9,14 @@ import {
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { api, messageOf } from '../../api/client.ts'
-import { BaseButton, BaseInput, BaseMessage, BaseSkeleton, useNotify } from '../../ui/index.ts'
+import {
+  BaseButton,
+  BaseInput,
+  BaseMessage,
+  BaseSkeleton,
+  useConfirmAction,
+  useNotify,
+} from '../../ui/index.ts'
 import EmptyState from '../EmptyState.vue'
 import HgPanel from '../HgPanel.vue'
 
@@ -57,8 +64,9 @@ async function reveal(key: string) {
 
 /** The rows as they were when editing began, to tell whether anything would be lost. */
 let before = ''
+const confirm = useConfirmAction()
 const mayLeave = () =>
-  !editing.value || JSON.stringify(rows.value) === before || window.confirm(unsavedCopy.env)
+  !editing.value || JSON.stringify(rows.value) === before || confirm(unsavedCopy.env)
 onBeforeRouteLeave(mayLeave)
 onBeforeRouteUpdate(mayLeave)
 

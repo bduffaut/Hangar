@@ -358,6 +358,7 @@ const isHere = (to: { name: string } | undefined) => !!to && route.name === to.n
   list-style: none;
 }
 .hg-help-card {
+  --hg-press: 0.985;
   display: grid;
   gap: var(--hg-space-1);
   width: 100%;

@@ -86,7 +86,7 @@ const iconOf = (href: string | null, id: string) =>
                 ? copy.liveHere
                 : copy.lights[tile.light]
           "
-          class="hg-launcher-tile"
+          class="hg-launcher-tile hg-press"
           :class="`is-${tile.light}`"
           :data-app="tile.project.name"
         >
@@ -163,7 +163,8 @@ const iconOf = (href: string | null, id: string) =>
   cursor: pointer;
   transition:
     border-color var(--hg-motion-fast) var(--hg-motion-easing),
-    background-color var(--hg-motion-fast) var(--hg-motion-easing);
+    background-color var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
 .hg-launcher-tile:hover {
   border-color: color-mix(in srgb, var(--hg-accent) 60%, var(--hg-glass-edge));

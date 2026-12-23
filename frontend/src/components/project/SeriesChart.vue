@@ -3,7 +3,7 @@ import type { ChartData, ChartOptions } from '../../charts/index.ts'
 import { computed } from 'vue'
 import { BaseChart, baseOptions, chartColors, fade } from '../../charts/index.ts'
 import { cssVar } from '../../theme/css.ts'
-import { clockTime } from '../../lib/series.ts'
+import { binaryScale, clockTime, tickWords } from '../../lib/series.ts'
 
 // One measure over time: a thin line with a soft fill, one y axis, clock times below, a crosshair
 // tooltip. `limit` draws a dashed line for a ceiling (a memory limit) with its own label.
@@ -19,6 +19,8 @@ const props = withDefaults(
     suggestedMax?: number
     limit?: { value: number; label: string } | null
     height?: string
+    /** Values are bytes: the axis steps in 32, 64, 128 MB rather than 47.7. */
+    binary?: boolean
   }>(),
   { color: '--hg-series-0', min: 0, suggestedMax: undefined, limit: null, height: '9rem' },
 )
@@ -27,6 +29,9 @@ const build = computed(() => () => {
   const c = chartColors()
   const stroke = cssVar(props.color) || c.accent
   const base = baseOptions<'line'>()
+  const scale = props.binary
+    ? binaryScale(Math.max(props.suggestedMax ?? 0, ...props.points.map((p) => p.value ?? 0)))
+    : null
   const data: ChartData<'line'> = {
     labels: props.points.map((p) => clockTime(p.at)),
     datasets: [
@@ -83,9 +88,15 @@ const build = computed(() => () => {
       y: {
         min: props.min,
         suggestedMax: props.suggestedMax,
+        ...(scale && { max: scale.max }),
         grid: { color: c.line },
         border: { display: false },
-        ticks: { color: c.muted, maxTicksLimit: 4, callback: (v) => props.format(Number(v)) },
+        ticks: {
+          color: c.muted,
+          maxTicksLimit: 4,
+          ...(scale && { stepSize: scale.step }),
+          callback: (v) => tickWords(props.format(Number(v))),
+        },
       },
     },
   }

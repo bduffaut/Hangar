@@ -57,7 +57,11 @@ are data, so they take a chart series color, never the accent.
 +------+------------------------------------------------------------+
 ```
 
-- A **left rail** (cockpit side panel) holds navigation; on phones it becomes a bottom bar.
+- A **left rail** (cockpit side panel) holds navigation, with search first and what is about you at
+  its foot. On phones it becomes a bottom bar, and a slim top bar with search, alerts and your
+  account; everything else is in the Menu sheet.
+- **A page's actions sit on its title's line**, and under it on narrow screens. The primary is what
+  people came to do: on a running web app that is **Open**.
 - Content is left aligned and uses the whole width with page-specific grids, not a centred column
   of identical cards. Hierarchy comes from size and placement, not from boxing everything.
 - **Cards** (`.hg-glass`, `HgPanel`): solid panel, a hairline, a slight shadow. A card never
@@ -73,6 +77,13 @@ are data, so they take a chart series color, never the accent.
 - Dashboard pages fade in on navigation; nothing else moves on its own.
 - Motion that answers an action (opening, expanding, a deploy taking off) is welcome. No
   fade-up-on-scroll on every section, no hover lift on every card.
+- **Everything you can press gives under the finger**, within 100 ms, and springs back (`--hg-press`
+  in `theme/base.css`: 0.97, icons 0.92, large cards 0.985). A link that looks like a button or a
+  tile gets the class `hg-press`.
+- **Hover is for a mouse.** Write `:hover` as usual; the build puts it behind
+  `@media (hover: hover)` (`lib/hover.ts`), so it never sticks after a tap.
+- **What you can drag follows the finger**, keeps its speed when let go, and can be caught
+  (`lib/sheet.ts`). With reduced motion it fades instead.
 
 ## Rules
 

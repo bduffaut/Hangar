@@ -676,7 +676,7 @@ const shortImage = (image: string) => image.replace(/@sha256:[a-f0-9]+$/, '')
 .hg-gauges {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   margin: 0;
   border-top: 1px solid var(--hg-glass-edge);
   border-bottom: 1px solid var(--hg-glass-edge);

@@ -221,13 +221,12 @@ test('the configuration editor asks before an edit is lost, and lets the keyboar
   await editor.press('End')
   await page.keyboard.type('# mine')
 
-  const asked: string[] = []
-  page.on('dialog', (dialog) => {
-    asked.push(dialog.message())
-    void dialog.dismiss()
-  })
   await page.locator('a[href$="/settings/system"]').first().click()
-  expect(asked.length).toBe(1)
+  const asked = page.getByRole('alertdialog')
+  await expect(asked).toContainText('Leave without saving?')
+  await asked.getByRole('button', { name: 'Cancel' }).click()
+  await expect(asked).toHaveCount(0)
+  await expect(page).toHaveURL(/settings\/config$/)
   await expect(editor).toHaveValue(/# mine/)
 
   await editor.focus()

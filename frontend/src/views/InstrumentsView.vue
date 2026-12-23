@@ -168,7 +168,7 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
     and it comes connected to these readings, with a dashboard of this computer.
   </p>
 
-  <template v-if="!off">
+  <div v-if="!off" class="hg-instruments">
     <HgPanel v-if="session.isAdmin" title="This computer">
       <div
         v-if="data?.ready"
@@ -236,6 +236,7 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
               :points="a.memoryPoints"
               :label="`${a.name} memory over ${windowWords[range]}`"
               :format="bytes"
+              binary
               color="--hg-series-1"
               height="6rem"
             />
@@ -244,10 +245,15 @@ const off = computed(() => modules.loaded && !modules.isOn('instruments'))
       </ul>
       <BaseSkeleton v-else-if="!data && !error" height="12rem" />
     </HgPanel>
-  </template>
+  </div>
 </template>
 
 <style scoped>
+.hg-instruments {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--hg-space-5);
+}
 .hg-instruments-grafana {
   margin: 0 0 var(--hg-space-4);
   font-size: var(--hg-size-sm);

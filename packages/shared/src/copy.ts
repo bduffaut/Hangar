@@ -137,6 +137,7 @@ export const flightPlanCopy = {
 
 export const navCopy = {
   overview: 'Overview',
+  homeLabel: 'Hangar home',
   publish: 'Deploy from GitHub',
   apps: 'App catalog',
   projects: 'Your apps',
@@ -263,6 +264,8 @@ export const menuCopy = {
   open: 'Menu',
   close: 'Close the menu',
   title: 'Everything in Hangar',
+  /** The last group of the phone menu: your account, help and signing out. */
+  you: 'You',
 } as const
 
 /** Breadcrumbs above a detail page's title (D94). */
@@ -1075,7 +1078,7 @@ export const landingCopy = {
     },
   ],
   closer: 'Your computer, your apps, your data.',
-  closerNote: 'Free and open source. About ten minutes to install.',
+  closerNote: 'Free and open source.',
 } as const
 
 /** The tour on the public site: the real dashboard with a sample hangar, in the browser only. */
@@ -1359,7 +1362,12 @@ export const newProjectCopy = {
 } as const
 
 export const unsavedCopy = {
-  env: 'You have changes to the variables that are not saved. Leave anyway?',
+  env: {
+    title: 'Leave without saving?',
+    body: 'Your changes to the variables are not saved yet.',
+    action: 'Leave without saving',
+    danger: true,
+  },
 } as const
 
 export const configEditorCopy = {
@@ -1408,7 +1416,12 @@ export const configEditorCopy = {
     editor: 'Saved here',
     mcp: 'Changed by Claude Code',
   },
-  leaveWarning: 'You have edits to hangar.yml that are not saved. Leave anyway?',
+  leave: {
+    title: 'Leave without saving?',
+    body: 'Your edits to hangar.yml are not saved yet.',
+    action: 'Leave without saving',
+    danger: true,
+  },
   guide: 'What each setting does',
 } as const
 

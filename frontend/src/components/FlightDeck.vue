@@ -130,7 +130,7 @@ const historyLabel = computed(() => {
           />
         </div>
         <p class="hg-gauge-detail hg-muted">{{ r.detail ?? '' }}&#8203;</p>
-        <BarSpark class="hg-gauge-trace" :values="r.series" :max="100" :bars="40" />
+        <BarSpark class="hg-gauge-trace" :values="r.series" :max="100" :bars="40" track />
       </div>
     </div>
 
@@ -204,7 +204,6 @@ const historyLabel = computed(() => {
 .hg-deck-instrument {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 2px solid var(--hg-accent);
 }
 .hg-gauge {
   --tone: var(--hg-status-ready);

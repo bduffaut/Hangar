@@ -26,7 +26,7 @@ const needs = computed(() => needsOf(props.app).slice(0, props.feature ? 4 : 3))
 <template>
   <RouterLink
     :to="{ name: 'app-install', params: { id: app.id } }"
-    class="hg-tile"
+    class="hg-tile hg-press"
     :class="{ 'is-feature': feature }"
   >
     <span class="hg-tile-head">
@@ -69,7 +69,8 @@ const needs = computed(() => needsOf(props.app).slice(0, props.feature ? 4 : 3))
   text-decoration: none;
   transition:
     border-color var(--hg-motion-fast) var(--hg-motion-easing),
-    background-color var(--hg-motion-fast) var(--hg-motion-easing);
+    background-color var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
 .hg-tile:hover {
   border-color: color-mix(in srgb, var(--hg-accent) 70%, transparent);
@@ -81,9 +82,8 @@ const needs = computed(() => needsOf(props.app).slice(0, props.feature ? 4 : 3))
 .hg-tile:hover :deep([data-plate]) {
   transform: translateY(-1px) scale(1.04);
 }
-.hg-tile:active :deep([data-plate]) {
-  transform: scale(0.98);
-  transition-duration: 60ms;
+.hg-tile {
+  --hg-press: 0.985;
 }
 @media (prefers-reduced-motion: reduce) {
   .hg-tile :deep([data-plate]) {

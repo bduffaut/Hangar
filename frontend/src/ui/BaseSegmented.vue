@@ -23,6 +23,7 @@ defineProps<{ options: { label: string; value: T }[]; label: string }>()
 /* On a phone, choices that do not fit go to a second row instead of being cut off. */
 .p-selectbutton {
   flex-wrap: wrap;
+  width: fit-content;
   max-width: 100%;
   padding: 2px;
   gap: 2px;

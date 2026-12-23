@@ -55,7 +55,7 @@ Each computer shows one word for what it is doing, and a sentence that says why.
 
 ## What the controls do
 
-- **Away for 7 days** (change the number of days beside it): for leaving the PC. It takes jobs even
+- **Away for 7 days** (set the number of **Days** first): for leaving the PC. It takes jobs even
   if the mouse moves, and Windows is kept from sleeping. Signing in or unlocking the PC ends it, and
   so does **I'm back**.
 - **Pause** stops it taking jobs; a job it is running goes back to the queue. **Resume** undoes it.

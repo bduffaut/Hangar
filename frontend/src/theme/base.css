@@ -93,6 +93,28 @@ a:hover {
   text-decoration-color: currentColor;
 }
 
+/*
+ * Everything you can press gives a little under the finger, and springs back. It uses `scale`, not
+ * `transform`, so it adds to whatever a component already does. Large things move less
+ * (`--hg-press`), so the movement looks the same size. Zero specificity: a component can say no.
+ */
+:where(button, summary, [role='button'], .hg-press):not(:disabled, [aria-disabled='true']) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+:where(button, [role='button'], .hg-press) {
+  transition: scale var(--hg-motion-snap) var(--hg-motion-spring);
+}
+:where(button, [role='button'], .hg-press):where(:not(:disabled, [aria-disabled='true'])):active {
+  scale: var(--hg-press, 0.97);
+  transition-duration: var(--hg-motion-press);
+}
+
+/* A checkbox keeps its size beside a label that wraps. */
+:where(input[type='checkbox'], input[type='radio']) {
+  flex: none;
+}
+
 code,
 kbd,
 pre {
@@ -159,6 +181,11 @@ pre {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* A press still answers, with a fade in place of movement. */
+  :where(button, [role='button'], .hg-press):where(:not(:disabled, [aria-disabled='true'])):active {
+    scale: none;
+    opacity: 0.7;
   }
 }
 
