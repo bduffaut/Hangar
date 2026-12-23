@@ -138,7 +138,8 @@ export async function getState<T>(db: Db, key: string): Promise<T | null> {
   return (row?.value as T | undefined) ?? null
 }
 
-export async function setState(db: Db, key: string, value: unknown): Promise<void> {
+/** Never null, which the column refuses: `deleteState` clears a key. */
+export async function setState(db: Db, key: string, value: NonNullable<unknown>): Promise<void> {
   await db
     .insert(moduleState)
     .values({ module: MODULE, key, value })

@@ -18,6 +18,8 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 - **Claude Code does more (D104):** wait for a deploy to end, cancel a queued job, have Security look
   again, and ignore a finding with a reason. Commands in a terminal come back with their exit code.
 - Hangar now records when an app crashes or runs out of memory.
+- Fixed: **Connections** on the Security page said Hangar could not look at what apps connect to, even
+  when it had.
 
 ### Claude Code connected to Hangar (2026-12-22)
 
