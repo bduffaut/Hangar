@@ -212,7 +212,8 @@ async function remove() {
   transition:
     border-color 120ms ease,
     background-color 120ms ease,
-    transform 120ms ease;
+    transform 120ms ease,
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
 .hg-addon-choice:hover:not(:disabled) {
   border-style: solid;

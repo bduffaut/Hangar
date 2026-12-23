@@ -4,10 +4,16 @@ import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
+import { ref, watch } from 'vue'
 
 // Each tab's content goes in a slot named after its value: <template #radio>…</template>.
 const model = defineModel<T>({ required: true })
-defineProps<{ tabs: { value: T; label: string; hint?: string }[] }>()
+const props = defineProps<{ tabs: { value: T; label: string; hint?: string }[] }>()
+
+/** A tab's content comes from the side its tab is on: 1 right, -1 left, 0 before any change. */
+const from = ref(0)
+const at = (value: T) => props.tabs.findIndex((tab) => tab.value === value)
+watch(model, (now, was) => (from.value = Math.sign(at(now) - at(was))))
 </script>
 
 <template>
@@ -18,7 +24,13 @@ defineProps<{ tabs: { value: T; label: string; hint?: string }[] }>()
       </Tab>
     </TabList>
     <TabPanels>
-      <TabPanel v-for="tab in tabs" :key="tab.value" :value="tab.value">
+      <TabPanel
+        v-for="tab in tabs"
+        :key="tab.value"
+        :value="tab.value"
+        :class="{ 'hg-swap': from }"
+        :style="{ '--hg-from': from }"
+      >
         <slot :name="tab.value" />
       </TabPanel>
     </TabPanels>

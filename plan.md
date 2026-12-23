@@ -43,6 +43,8 @@ user, its chapter says how to do it, step by step, before the pull request merge
 - [x] Press, hover and motion rules in one place; the phone Menu as a sheet you can drag.
 - [x] Search first in the rail; page actions beside the title; Open as an app's main button.
 - [x] Phone fixes on Computers, Settings, Metrics, People and an app's page.
+- [x] The interaction pass (branch `interaction-pass`, D108): everything that opens or closes moves
+      both ways, starting with Help, the FAQ, Search and "Health and terminal".
 - [ ] On the iPhone: judge the press, the Menu's drag and the bottom bar with a real thumb.
 - Later: Computers in the phone's bottom bar in place of Guide, if the terminal is used daily.
 

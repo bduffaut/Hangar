@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// The help panel (D94): beside the page on wide screens, over it on narrow ones. It shows the
-// current page's short help (docs/manual/help) with a link into the Guide, or the tutorials, which
+// The help panel (D94, D108): it slides over the page from the right, and back out. On narrow
+// screens the page behind it is dimmed; on wide ones it stays usable, so a tutorial can be followed
+// step by step. It shows the current page's short help (docs/manual/help) with a link into the Guide, or the tutorials, which
 // are short walkthroughs with a tick per step. Escape closes it and gives focus back.
 import { helpCopy, tutorials as allTutorials } from '@hangar/shared'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -15,8 +16,8 @@ const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 const base = router.resolve({ name: 'guide' }).path.replace(/\/$/, '')
-// The panel is only mounted while open (AppShell loads it then), and the snippets and their
-// Markdown reader load with it, so the first page of the dashboard doesn't carry them.
+// AppShell mounts this the first time the panel opens, and the snippets and their Markdown reader
+// load with it, so the first page of the dashboard doesn't carry them.
 const topics = ref<Map<string, HelpTopic>>(new Map())
 const ready = ref(false)
 onMounted(async () => {
@@ -34,9 +35,18 @@ const onPage = computed(() => help.view.value === 'page')
 const heading = ref<HTMLElement | null>(null)
 async function focusHeading() {
   await nextTick()
-  heading.value?.focus()
+  // Without scrolling to it: the panel is still on its way in.
+  heading.value?.focus({ preventScroll: true })
 }
 watch(help.view, () => void focusHeading())
+// Opened again: the first time, the heading is there once the help is read.
+watch(help.open, (open) => {
+  if (open && ready.value && help.takeFocus()) void focusHeading()
+})
+/** Tutorials are to the right of the page's help, and one tutorial further right. */
+const depth = (view: string) => (view === 'page' ? 0 : view === 'tutorials' ? 1 : 2)
+const from = ref(0)
+watch(help.view, (now, was) => (from.value = Math.sign(depth(now) - depth(was))))
 
 // A new page shows its own help, unless a tutorial is being followed.
 watch(
@@ -62,147 +72,156 @@ const isHere = (to: { name: string } | undefined) => !!to && route.name === to.n
 </script>
 
 <template>
-  <div v-if="help.open.value" class="hg-help-scrim" aria-hidden="true" @click="help.close()" />
-  <aside v-if="help.open.value" id="hg-help" class="hg-help" :aria-label="helpCopy.open">
-    <div class="hg-help-head">
-      <div class="hg-help-switch" role="group" :aria-label="helpCopy.open">
+  <Transition name="hg-fade" appear>
+    <div v-if="help.open.value" class="hg-help-scrim" aria-hidden="true" @click="help.close()" />
+  </Transition>
+  <Transition name="hg-side" appear>
+    <aside v-if="help.open.value" id="hg-help" class="hg-help" :aria-label="helpCopy.open">
+      <div class="hg-help-head">
+        <div class="hg-help-switch" role="group" :aria-label="helpCopy.open">
+          <button
+            type="button"
+            :aria-pressed="onPage"
+            :class="{ 'is-on': onPage }"
+            @click="help.view.value = 'page'"
+          >
+            {{ helpCopy.pageHelp }}
+          </button>
+          <button
+            type="button"
+            :aria-pressed="!onPage"
+            :class="{ 'is-on': !onPage }"
+            @click="help.view.value = 'tutorials'"
+          >
+            {{ helpCopy.tutorials }}
+          </button>
+        </div>
         <button
           type="button"
-          :aria-pressed="onPage"
-          :class="{ 'is-on': onPage }"
-          @click="help.view.value = 'page'"
+          class="hg-help-close"
+          :aria-label="helpCopy.close"
+          @click="help.close()"
         >
-          {{ helpCopy.pageHelp }}
-        </button>
-        <button
-          type="button"
-          :aria-pressed="!onPage"
-          :class="{ 'is-on': !onPage }"
-          @click="help.view.value = 'tutorials'"
-        >
-          {{ helpCopy.tutorials }}
+          <BaseIcon name="x" :size="20" />
         </button>
       </div>
-      <button
-        type="button"
-        class="hg-help-close"
-        :aria-label="helpCopy.close"
-        @click="help.close()"
+
+      <div
+        :key="help.view.value"
+        class="hg-help-body"
+        :class="{ 'hg-swap': from }"
+        :style="{ '--hg-from': from }"
       >
-        <BaseIcon name="x" :size="20" />
-      </button>
-    </div>
-
-    <div class="hg-help-body">
-      <!-- The page's own help. -->
-      <template v-if="onPage">
-        <template v-if="topic">
-          <h2 ref="heading" tabindex="-1" class="hg-help-title">{{ topic.title }}</h2>
-          <!-- eslint-disable-next-line vue/no-v-html -- our own markdown, from the repository -->
-          <div class="hg-help-prose" v-html="topic.html" />
-          <RouterLink
-            v-if="topic.more"
-            class="hg-help-more"
-            :to="{ name: 'guide', params: { slug: topic.more.slug }, hash: topic.more.hash }"
-          >
-            <BaseIcon name="book" :size="18" />
-            {{ helpCopy.readMore }}
-          </RouterLink>
-        </template>
-        <template v-else-if="ready">
-          <h2 ref="heading" tabindex="-1" class="hg-help-title">
-            {{ help.pageTitle.value ?? helpCopy.open }}
-          </h2>
-          <p>{{ helpCopy.noTopic }}</p>
-          <RouterLink class="hg-help-more" :to="{ name: 'guide' }">
-            <BaseIcon name="book" :size="18" />
-            {{ helpCopy.readMore }}
-          </RouterLink>
-        </template>
-      </template>
-
-      <!-- One tutorial, step by step. -->
-      <template v-else-if="tutorial">
-        <button type="button" class="hg-help-back" @click="help.view.value = 'tutorials'">
-          <BaseIcon name="chevron" :size="16" class="hg-help-back-icon" />
-          {{ helpCopy.allTutorials }}
-        </button>
-        <h2 ref="heading" tabindex="-1" class="hg-help-title">{{ tutorial.title }}</h2>
-        <p class="hg-muted">{{ tutorial.body }}</p>
-        <p class="hg-help-progress" role="status">
-          {{
-            doneCount(tutorial.id, tutorial.steps.length) === tutorial.steps.length
-              ? helpCopy.finished
-              : helpCopy.progress(
-                  doneCount(tutorial.id, tutorial.steps.length),
-                  tutorial.steps.length,
-                )
-          }}
-        </p>
-        <ol class="hg-help-steps">
-          <li
-            v-for="(step, i) in tutorial.steps"
-            :key="i"
-            :class="{ 'is-done': help.isDone(tutorial.id, i), 'is-here': isHere(step.to) }"
-          >
-            <label class="hg-help-step">
-              <input
-                type="checkbox"
-                :checked="help.isDone(tutorial.id, i)"
-                @change="help.mark(tutorial.id, i, ($event.target as HTMLInputElement).checked)"
-              />
-              <span>{{ step.text }}</span>
-            </label>
+        <!-- The page's own help. -->
+        <template v-if="onPage">
+          <template v-if="topic">
+            <h2 ref="heading" tabindex="-1" class="hg-help-title">{{ topic.title }}</h2>
+            <!-- eslint-disable-next-line vue/no-v-html -- our own markdown, from the repository -->
+            <div class="hg-help-prose" v-html="topic.html" />
             <RouterLink
-              v-if="step.to && !isHere(step.to)"
-              class="hg-help-go"
-              :to="{ name: step.to.name, params: step.to.params }"
+              v-if="topic.more"
+              class="hg-help-more"
+              :to="{ name: 'guide', params: { slug: topic.more.slug }, hash: topic.more.hash }"
             >
-              {{ helpCopy.go }}
-              <span class="hg-visually-hidden">: {{ step.text }}</span>
+              <BaseIcon name="book" :size="18" />
+              {{ helpCopy.readMore }}
             </RouterLink>
-          </li>
-        </ol>
-        <BaseButton
-          v-if="doneCount(tutorial.id, tutorial.steps.length) > 0"
-          variant="ghost"
-          size="sm"
-          :label="helpCopy.startOver"
-          @click="help.reset(tutorial.id)"
-        />
-      </template>
+          </template>
+          <template v-else-if="ready">
+            <h2 ref="heading" tabindex="-1" class="hg-help-title">
+              {{ help.pageTitle.value ?? helpCopy.open }}
+            </h2>
+            <p>{{ helpCopy.noTopic }}</p>
+            <RouterLink class="hg-help-more" :to="{ name: 'guide' }">
+              <BaseIcon name="book" :size="18" />
+              {{ helpCopy.readMore }}
+            </RouterLink>
+          </template>
+        </template>
 
-      <!-- The list of tutorials. -->
-      <template v-else>
-        <h2 ref="heading" tabindex="-1" class="hg-help-title">{{ helpCopy.tutorials }}</h2>
-        <p class="hg-muted">{{ helpCopy.tutorialsIntro }}</p>
-        <ul class="hg-help-list">
-          <li v-for="t in tutorials" :key="t.id">
-            <button type="button" class="hg-help-card" @click="help.view.value = t.id">
-              <span class="hg-help-card-title">{{ t.title }}</span>
-              <span class="hg-muted">{{ t.body }}</span>
-              <span v-if="doneCount(t.id, t.steps.length)" class="hg-help-card-meta">
-                {{ helpCopy.progress(doneCount(t.id, t.steps.length), t.steps.length) }}
-              </span>
-            </button>
-          </li>
-        </ul>
-      </template>
-    </div>
-  </aside>
+        <!-- One tutorial, step by step. -->
+        <template v-else-if="tutorial">
+          <button type="button" class="hg-help-back" @click="help.view.value = 'tutorials'">
+            <BaseIcon name="chevron" :size="16" class="hg-help-back-icon" />
+            {{ helpCopy.allTutorials }}
+          </button>
+          <h2 ref="heading" tabindex="-1" class="hg-help-title">{{ tutorial.title }}</h2>
+          <p class="hg-muted">{{ tutorial.body }}</p>
+          <p class="hg-help-progress" role="status">
+            {{
+              doneCount(tutorial.id, tutorial.steps.length) === tutorial.steps.length
+                ? helpCopy.finished
+                : helpCopy.progress(
+                    doneCount(tutorial.id, tutorial.steps.length),
+                    tutorial.steps.length,
+                  )
+            }}
+          </p>
+          <ol class="hg-help-steps">
+            <li
+              v-for="(step, i) in tutorial.steps"
+              :key="i"
+              :class="{ 'is-done': help.isDone(tutorial.id, i), 'is-here': isHere(step.to) }"
+            >
+              <label class="hg-help-step">
+                <input
+                  type="checkbox"
+                  :checked="help.isDone(tutorial.id, i)"
+                  @change="help.mark(tutorial.id, i, ($event.target as HTMLInputElement).checked)"
+                />
+                <span>{{ step.text }}</span>
+              </label>
+              <RouterLink
+                v-if="step.to && !isHere(step.to)"
+                class="hg-help-go"
+                :to="{ name: step.to.name, params: step.to.params }"
+              >
+                {{ helpCopy.go }}
+                <span class="hg-visually-hidden">: {{ step.text }}</span>
+              </RouterLink>
+            </li>
+          </ol>
+          <BaseButton
+            v-if="doneCount(tutorial.id, tutorial.steps.length) > 0"
+            variant="ghost"
+            size="sm"
+            :label="helpCopy.startOver"
+            @click="help.reset(tutorial.id)"
+          />
+        </template>
+
+        <!-- The list of tutorials. -->
+        <template v-else>
+          <h2 ref="heading" tabindex="-1" class="hg-help-title">{{ helpCopy.tutorials }}</h2>
+          <p class="hg-muted">{{ helpCopy.tutorialsIntro }}</p>
+          <ul class="hg-help-list">
+            <li v-for="t in tutorials" :key="t.id">
+              <button type="button" class="hg-help-card" @click="help.view.value = t.id">
+                <span class="hg-help-card-title">{{ t.title }}</span>
+                <span class="hg-muted">{{ t.body }}</span>
+                <span v-if="doneCount(t.id, t.steps.length)" class="hg-help-card-meta">
+                  {{ helpCopy.progress(doneCount(t.id, t.steps.length), t.steps.length) }}
+                </span>
+              </button>
+            </li>
+          </ul>
+        </template>
+      </div>
+    </aside>
+  </Transition>
 </template>
 
 <style scoped>
 .hg-help {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
-  width: var(--hg-width-help);
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 40;
+  width: min(var(--hg-width-help), 100vw);
   display: flex;
   flex-direction: column;
   background: var(--hg-panel);
   border-left: 1px solid var(--hg-line);
-  z-index: 4;
+  box-shadow: var(--hg-shadow-3);
 }
 .hg-help-scrim {
   display: none;
@@ -241,6 +260,7 @@ const isHere = (to: { name: string } | undefined) => !!to && route.name === to.n
   box-shadow: var(--hg-shadow-1);
 }
 .hg-help-close {
+  --hg-press: 0.92;
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -254,6 +274,7 @@ const isHere = (to: { name: string } | undefined) => !!to && route.name === to.n
 .hg-help-close:hover,
 .hg-help-switch button:hover {
   color: var(--hg-ink);
+  background: var(--hg-raised);
 }
 .hg-help-body {
   flex: 1;
@@ -382,18 +403,8 @@ const isHere = (to: { name: string } | undefined) => !!to && route.name === to.n
   color: var(--hg-accent);
 }
 
-/* Narrower screens: over the page, from the right, with the page dimmed behind. */
+/* Narrower screens: it covers most of the page, which is dimmed behind it. */
 @media (max-width: 80rem) {
-  .hg-help {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    height: auto;
-    width: min(var(--hg-width-help), 100vw);
-    z-index: 40;
-    box-shadow: var(--hg-shadow-3);
-  }
   .hg-help-scrim {
     display: block;
     position: fixed;

@@ -24,6 +24,7 @@ import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { useProjectsStore } from '../stores/projects.ts'
 import {
   BaseButton,
+  BaseExpand,
   BaseField,
   BaseInput,
   BaseMessage,
@@ -347,64 +348,66 @@ async function create() {
             @click="advanced = !advanced"
           />
         </template>
-        <div v-if="advanced" class="hg-new-fields hg-new-grid">
-          <BaseField
-            label="Root directory"
-            for="new-root"
-            help="For a monorepo: the folder holding the app, like apps/web."
-          >
-            <BaseInput id="new-root" v-model="rootDir" placeholder="(repository root)" mono />
-          </BaseField>
-          <BaseField
-            label="Port"
-            for="new-port"
-            :error="portError"
-            help="Leave empty to detect it, falling back to 3000."
-          >
-            <BaseInput
-              id="new-port"
-              v-model="port"
-              :invalid="!!portError"
-              inputmode="numeric"
-              placeholder="auto"
-              mono
-            />
-          </BaseField>
-          <BaseField label="Memory limit (MB)" for="new-memory" :error="memoryError">
-            <BaseInput
-              id="new-memory"
-              v-model="memory"
-              :invalid="!!memoryError"
-              inputmode="numeric"
-              mono
-            />
-          </BaseField>
-          <BaseField
-            label="New commits"
-            for="new-trigger"
-            :help="triggerModeCopy[triggerMode].meaning"
-          >
-            <BaseSelect id="new-trigger" v-model="triggerMode" :options="triggerOptions" />
-          </BaseField>
-        </div>
-        <dl v-else class="hg-new-defaults">
-          <div>
-            <dt>Root directory</dt>
-            <dd>{{ rootDir.trim() || 'Repository root' }}</dd>
+        <BaseExpand swap>
+          <div v-if="advanced" class="hg-new-fields hg-new-grid">
+            <BaseField
+              label="Root directory"
+              for="new-root"
+              help="For a monorepo: the folder holding the app, like apps/web."
+            >
+              <BaseInput id="new-root" v-model="rootDir" placeholder="(repository root)" mono />
+            </BaseField>
+            <BaseField
+              label="Port"
+              for="new-port"
+              :error="portError"
+              help="Leave empty to detect it, falling back to 3000."
+            >
+              <BaseInput
+                id="new-port"
+                v-model="port"
+                :invalid="!!portError"
+                inputmode="numeric"
+                placeholder="auto"
+                mono
+              />
+            </BaseField>
+            <BaseField label="Memory limit (MB)" for="new-memory" :error="memoryError">
+              <BaseInput
+                id="new-memory"
+                v-model="memory"
+                :invalid="!!memoryError"
+                inputmode="numeric"
+                mono
+              />
+            </BaseField>
+            <BaseField
+              label="New commits"
+              for="new-trigger"
+              :help="triggerModeCopy[triggerMode].meaning"
+            >
+              <BaseSelect id="new-trigger" v-model="triggerMode" :options="triggerOptions" />
+            </BaseField>
           </div>
-          <div>
-            <dt>Port</dt>
-            <dd>{{ portValue ?? 'Detected (3000 if unsure)' }}</dd>
-          </div>
-          <div>
-            <dt>Memory limit</dt>
-            <dd>{{ memory }} MB</dd>
-          </div>
-          <div>
-            <dt>New commits</dt>
-            <dd>{{ triggerModeCopy[triggerMode].label }}</dd>
-          </div>
-        </dl>
+          <dl v-else class="hg-new-defaults">
+            <div>
+              <dt>Root directory</dt>
+              <dd>{{ rootDir.trim() || 'Repository root' }}</dd>
+            </div>
+            <div>
+              <dt>Port</dt>
+              <dd>{{ portValue ?? 'Detected (3000 if unsure)' }}</dd>
+            </div>
+            <div>
+              <dt>Memory limit</dt>
+              <dd>{{ memory }} MB</dd>
+            </div>
+            <div>
+              <dt>New commits</dt>
+              <dd>{{ triggerModeCopy[triggerMode].label }}</dd>
+            </div>
+          </dl>
+        </BaseExpand>
       </HgPanel>
 
       <HgPanel

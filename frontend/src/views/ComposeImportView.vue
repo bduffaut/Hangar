@@ -10,6 +10,7 @@ import GithubComposePicker from '../components/apps/GithubComposePicker.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import {
   BaseButton,
+  BaseExpand,
   BaseField,
   BaseIcon,
   BaseInput,
@@ -180,7 +181,9 @@ const NOTE_ICON: Record<ComposeNote['severity'], 'x' | 'alert' | 'check'> = {
             @click="fromGithub = !fromGithub"
           />
         </div>
-        <GithubComposePicker v-if="fromGithub" @loaded="loadedFromGithub" />
+        <BaseExpand>
+          <GithubComposePicker v-if="fromGithub" @loaded="loadedFromGithub" />
+        </BaseExpand>
       </form>
     </HgPanel>
 

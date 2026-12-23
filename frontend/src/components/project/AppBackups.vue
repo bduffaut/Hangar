@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import { api, messageOf } from '../../api/client.ts'
 import { absoluteTime, formatBytes, relativeTime } from '../../lib/format.ts'
 import { useSessionStore } from '../../stores/session.ts'
+import { resize } from '../../lib/expand.ts'
 import { BaseButton, BaseSkeleton, useConfirmAction, useNotify } from '../../ui/index.ts'
 import HgPanel from '../HgPanel.vue'
 
@@ -18,6 +19,7 @@ const view = ref<AppBackupsView | null>(null)
 const restoring = ref<string | null>(null)
 const SHOWN = 7
 const showAll = ref(false)
+const list = ref<HTMLElement | null>(null)
 
 onMounted(async () => {
   view.value = await api('appBackups', { params: { id: props.project.id } }).catch(() => null)
@@ -66,7 +68,7 @@ async function restore(runId: string, at: string) {
       <p v-else-if="view.points.length === 0" class="hg-muted">
         No copy yet. The first one is made tonight.
       </p>
-      <ol v-else class="hg-app-backups">
+      <ol v-else ref="list" class="hg-app-backups">
         <li v-for="point in showAll ? view.points : view.points.slice(0, SHOWN)" :key="point.runId">
           <div>
             <strong :title="absoluteTime(point.at)">{{ absoluteTime(point.at) }}</strong>
@@ -89,7 +91,7 @@ async function restore(runId: string, at: string) {
         v-if="!showAll && (view.points.length ?? 0) > SHOWN"
         variant="ghost"
         :label="`Show all ${view.points.length}`"
-        @click="showAll = true"
+        @click="resize(list, () => (showAll = true))"
       />
     </template>
   </HgPanel>

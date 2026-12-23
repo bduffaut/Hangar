@@ -57,9 +57,10 @@ the app's page, or an address to open the app itself. **Add an app** is at the t
 
 ## Help beside each page
 
-Most pages have an **Info** button beside their title. It opens the help panel with a few lines on
-what the page is for and a link to the chapter here that says more. **Help** in the menu opens and
-closes the panel; it stays open from page to page until you close it.
+Most pages have an **Info** button beside their title. It slides the help panel over the page from
+the right, with a few lines on what the page is for and a link to the chapter here that says more.
+**Help** in the menu opens and closes the panel, and **Escape** closes it. It stays open
+from page to page until you close it. On a wide screen you can keep using the page beside it.
 
 The panel's **Tutorials** are short walkthroughs of common tasks: deploying your first app,
 installing a ready-made app, finding out why a deploy failed, and, for admins, backups, inviting

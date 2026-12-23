@@ -75,7 +75,6 @@ const rows = computed(() =>
   justify-self: start;
 }
 .hg-activity-row {
-  transition: background-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-activity-row:hover {
   background: color-mix(in srgb, var(--hg-raised) 70%, transparent);

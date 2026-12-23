@@ -217,7 +217,6 @@ function mark(text: string): { text: string; hit: boolean }[] {
   color: var(--hg-ink);
   text-decoration: none;
   border-left: 2px solid transparent;
-  transition: border-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-guide-hit:hover,
 .hg-guide-hit:focus-visible {

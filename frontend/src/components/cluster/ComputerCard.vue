@@ -321,7 +321,7 @@ a.hg-computer-terminal:hover {
 .hg-computer-more summary .hg-icon {
   transition: transform var(--hg-motion-base) var(--hg-motion-easing);
 }
-.hg-computer-more[open] summary .hg-icon {
+.hg-computer-more[open]:not([data-closing]) summary .hg-icon {
   transform: rotate(90deg);
 }
 .hg-computer-fix :deep(.p-message-text) {

@@ -14,6 +14,7 @@ import { useModulesStore } from '../stores/modules.ts'
 import { useSessionStore } from '../stores/session.ts'
 import {
   BaseButton,
+  BaseExpand,
   BaseField,
   BaseInput,
   BaseMessage,
@@ -246,6 +247,7 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
     <template v-if="data && session.isAdmin && !off" #actions>
       <BaseButton
         v-if="tab === 'jobs'"
+        class="hg-swap"
         variant="primary"
         icon="plus"
         label="Queue a job"
@@ -253,6 +255,7 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
       />
       <BaseButton
         v-else-if="tab === 'computers'"
+        class="hg-swap"
         :variant="helpers.length ? 'secondary' : 'primary'"
         icon="plus"
         label="Add a computer"
@@ -304,58 +307,60 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
       </template>
 
       <template #jobs>
-        <HgPanel v-if="queueFormOpen" title="Queue a job">
-          <p class="hg-muted hg-computers-intro">
-            A job runs one program in a container on whichever computer is free. It can reach the
-            internet, but not your home network or your other apps.
-          </p>
-          <p v-if="helpers.length" class="hg-computers-try">
-            <BaseButton
-              size="sm"
-              variant="ghost"
-              icon="plus"
-              :label="anyGpu ? 'Fill in a graphics card test' : 'Fill in a test job'"
-              @click="testJob"
-            />
-          </p>
-          <form class="hg-form" @submit.prevent="queue">
-            <BaseField label="Name" for="job-name">
-              <BaseInput id="job-name" v-model="form.name" />
-            </BaseField>
-            <BaseField label="Image" for="job-image" help="Like python:3.13, or a CUDA image.">
-              <BaseInput id="job-image" v-model="form.image" autocapitalize="none" />
-            </BaseField>
-            <BaseField
-              label="Command"
-              for="job-command"
-              help="Optional. Files saved in /data stay on that computer."
-            >
-              <BaseInput id="job-command" v-model="form.command" autocapitalize="none" />
-            </BaseField>
-            <div class="hg-computers-pair">
-              <BaseField label="Cores" for="job-cores">
-                <BaseInput id="job-cores" v-model="form.cores" inputmode="numeric" />
-              </BaseField>
-              <BaseField label="Memory (GB)" for="job-memory">
-                <BaseInput id="job-memory" v-model="form.memoryGb" inputmode="numeric" />
-              </BaseField>
-            </div>
-            <div class="hg-switch-row">
-              <BaseSwitch id="job-gpu" v-model="form.gpu" />
-              <label for="job-gpu">Use the graphics card</label>
-            </div>
-            <div class="hg-computers-actions">
+        <BaseExpand>
+          <HgPanel v-if="queueFormOpen" title="Queue a job">
+            <p class="hg-muted hg-computers-intro">
+              A job runs one program in a container on whichever computer is free. It can reach the
+              internet, but not your home network or your other apps.
+            </p>
+            <p v-if="helpers.length" class="hg-computers-try">
               <BaseButton
-                type="submit"
-                variant="primary"
-                label="Queue it"
-                :disabled="!form.name.trim() || !form.image.trim()"
-                :loading="busy === 'queue'"
+                size="sm"
+                variant="ghost"
+                icon="plus"
+                :label="anyGpu ? 'Fill in a graphics card test' : 'Fill in a test job'"
+                @click="testJob"
               />
-              <BaseButton variant="ghost" label="Close" @click="queueFormOpen = false" />
-            </div>
-          </form>
-        </HgPanel>
+            </p>
+            <form class="hg-form" @submit.prevent="queue">
+              <BaseField label="Name" for="job-name">
+                <BaseInput id="job-name" v-model="form.name" />
+              </BaseField>
+              <BaseField label="Image" for="job-image" help="Like python:3.13, or a CUDA image.">
+                <BaseInput id="job-image" v-model="form.image" autocapitalize="none" />
+              </BaseField>
+              <BaseField
+                label="Command"
+                for="job-command"
+                help="Optional. Files saved in /data stay on that computer."
+              >
+                <BaseInput id="job-command" v-model="form.command" autocapitalize="none" />
+              </BaseField>
+              <div class="hg-computers-pair">
+                <BaseField label="Cores" for="job-cores">
+                  <BaseInput id="job-cores" v-model="form.cores" inputmode="numeric" />
+                </BaseField>
+                <BaseField label="Memory (GB)" for="job-memory">
+                  <BaseInput id="job-memory" v-model="form.memoryGb" inputmode="numeric" />
+                </BaseField>
+              </div>
+              <div class="hg-switch-row">
+                <BaseSwitch id="job-gpu" v-model="form.gpu" />
+                <label for="job-gpu">Use the graphics card</label>
+              </div>
+              <div class="hg-computers-actions">
+                <BaseButton
+                  type="submit"
+                  variant="primary"
+                  label="Queue it"
+                  :disabled="!form.name.trim() || !form.image.trim()"
+                  :loading="busy === 'queue'"
+                />
+                <BaseButton variant="ghost" label="Close" @click="queueFormOpen = false" />
+              </div>
+            </form>
+          </HgPanel>
+        </BaseExpand>
 
         <EmptyState
           v-if="!data.jobs.length && !queueFormOpen"

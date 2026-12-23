@@ -86,7 +86,6 @@ a {
   text-decoration-thickness: 1px;
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   text-underline-offset: 0.2em;
-  transition: text-decoration-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 
 a:hover {
@@ -97,17 +96,78 @@ a:hover {
  * Everything you can press gives a little under the finger, and springs back. It uses `scale`, not
  * `transform`, so it adds to whatever a component already does. Large things move less
  * (`--hg-press`), so the movement looks the same size. Zero specificity: a component can say no.
+ * Hover colors fade in and out here too, so a component only says what changes (D108). One that
+ * sets its own `transition` replaces all of this, and must name every property it still wants.
  */
 :where(button, summary, [role='button'], .hg-press):not(:disabled, [aria-disabled='true']) {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
-:where(button, [role='button'], .hg-press) {
-  transition: scale var(--hg-motion-snap) var(--hg-motion-spring);
+:where(a, button, summary, [role='button'], .hg-press) {
+  transition:
+    color var(--hg-motion-fast) var(--hg-motion-easing),
+    background-color var(--hg-motion-fast) var(--hg-motion-easing),
+    border-color var(--hg-motion-fast) var(--hg-motion-easing),
+    box-shadow var(--hg-motion-fast) var(--hg-motion-easing),
+    text-decoration-color var(--hg-motion-fast) var(--hg-motion-easing),
+    opacity var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
-:where(button, [role='button'], .hg-press):where(:not(:disabled, [aria-disabled='true'])):active {
+:where(tbody tr, tbody td) {
+  transition: background-color var(--hg-motion-fast) var(--hg-motion-easing);
+}
+:where(summary) {
+  --hg-press: 0.985;
+}
+:where(summary):where(:hover) {
+  color: var(--hg-accent);
+}
+:where(button, summary, [role='button'], .hg-press):where(
+    :not(:disabled, [aria-disabled='true'])
+  ):active {
   scale: var(--hg-press, 0.97);
   transition-duration: var(--hg-motion-press);
+}
+/* A link in the text keeps its place and dims instead. */
+:where(a[href]:not(.hg-press)):active {
+  opacity: 0.6;
+  transition-duration: var(--hg-motion-press);
+}
+
+/*
+ * What appears comes from where it belongs, and leaves the way it came. The names are for Vue's
+ * <Transition name="…" appear>; what expands in place uses BaseExpand and lib/expand.ts.
+ */
+.hg-side-enter-active {
+  transition: transform var(--hg-motion-slide) var(--hg-motion-panel);
+}
+.hg-side-leave-active {
+  transition: transform var(--hg-motion-base) var(--hg-motion-panel);
+}
+.hg-side-enter-from,
+.hg-side-leave-to {
+  transform: translateX(100%);
+}
+.hg-fade-enter-active {
+  transition: opacity var(--hg-motion-base) ease;
+}
+.hg-fade-leave-active {
+  transition: opacity var(--hg-motion-fast) ease;
+}
+.hg-fade-enter-from,
+.hg-fade-leave-to {
+  opacity: 0;
+}
+/* New content in the same place, such as another tab: only what arrives moves, so nothing waits.
+   `--hg-from`: 1 from the right, -1 from the left, 0 for a plain fade. */
+.hg-swap {
+  animation: hg-swap-in var(--hg-motion-base) var(--hg-motion-easing) backwards;
+}
+@keyframes hg-swap-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--hg-from, 0) * 16px));
+  }
 }
 
 /* A checkbox keeps its size beside a label that wraps. */
@@ -183,9 +243,23 @@ pre {
     scroll-behavior: auto !important;
   }
   /* A press still answers, with a fade in place of movement. */
-  :where(button, [role='button'], .hg-press):where(:not(:disabled, [aria-disabled='true'])):active {
+  :where(button, summary, [role='button'], .hg-press):where(
+      :not(:disabled, [aria-disabled='true'])
+    ):active {
     scale: none;
     opacity: 0.7;
+  }
+  /* Panels and new content fade in place of moving. */
+  .hg-side-enter-active,
+  .hg-side-leave-active,
+  .hg-fade-enter-active,
+  .hg-fade-leave-active {
+    transition: opacity var(--hg-motion-fast) ease !important;
+  }
+  .hg-side-enter-from,
+  .hg-side-leave-to {
+    transform: none;
+    opacity: 0;
   }
 }
 

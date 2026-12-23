@@ -9,7 +9,7 @@ import { ref } from 'vue'
 import { api, messageOf } from '../../api/client.ts'
 import { isDemo } from '../../demo/mode.ts'
 import { formatBytes } from '../../lib/format.ts'
-import { BaseButton, BaseField, BaseMessage, BasePassword } from '../../ui/index.ts'
+import { BaseButton, BaseExpand, BaseField, BaseMessage, BasePassword } from '../../ui/index.ts'
 import HgPanel from '../HgPanel.vue'
 
 // Moving an app to another Hangar (D71): one encrypted file, downloaded once.
@@ -43,47 +43,49 @@ async function make() {
 
 <template>
   <HgPanel :title="moveCopy.exportTitle" :description="moveCopy.exportMeaning">
-    <div v-if="result" class="hg-move-ready">
-      <BaseMessage tone="success">{{ moveCopy.ready(formatBytes(result.bytes)) }}</BaseMessage>
-      <ul v-if="result.notes.length" class="hg-move-notes">
-        <li v-for="note in result.notes" :key="note">{{ note }}</li>
-      </ul>
-      <div class="hg-move-actions">
-        <a
-          v-if="!isDemo"
-          class="hg-move-download"
-          :href="`/api/moves/${result.downloadId}`"
-          :download="result.fileName"
-          @click="result = null"
-          >{{ moveCopy.download }} {{ result.fileName }}</a
+    <BaseExpand swap>
+      <div v-if="result" class="hg-move-ready">
+        <BaseMessage tone="success">{{ moveCopy.ready(formatBytes(result.bytes)) }}</BaseMessage>
+        <ul v-if="result.notes.length" class="hg-move-notes">
+          <li v-for="note in result.notes" :key="note">{{ note }}</li>
+        </ul>
+        <div class="hg-move-actions">
+          <a
+            v-if="!isDemo"
+            class="hg-move-download"
+            :href="`/api/moves/${result.downloadId}`"
+            :download="result.fileName"
+            @click="result = null"
+            >{{ moveCopy.download }} {{ result.fileName }}</a
+          >
+          <span v-else class="hg-muted">Downloads are off in the tour.</span>
+        </div>
+      </div>
+      <form v-else class="hg-move-form" @submit.prevent="make">
+        <BaseField
+          :label="moveCopy.passphrase"
+          for="move-passphrase"
+          :help="moveCopy.passphraseHelp"
+          :error="error"
         >
-        <span v-else class="hg-muted">Downloads are off in the tour.</span>
-      </div>
-    </div>
-    <form v-else class="hg-move-form" @submit.prevent="make">
-      <BaseField
-        :label="moveCopy.passphrase"
-        for="move-passphrase"
-        :help="moveCopy.passphraseHelp"
-        :error="error"
-      >
-        <BasePassword
-          id="move-passphrase"
-          v-model="passphrase"
-          autocomplete="new-password"
-          :invalid="Boolean(error)"
-        />
-      </BaseField>
-      <div class="hg-move-actions">
-        <BaseButton
-          type="submit"
-          icon="download"
-          :label="busy ? moveCopy.making : moveCopy.make"
-          :loading="busy"
-        />
-        <span class="hg-muted hg-move-pause">{{ moveCopy.pauseNote }}</span>
-      </div>
-    </form>
+          <BasePassword
+            id="move-passphrase"
+            v-model="passphrase"
+            autocomplete="new-password"
+            :invalid="Boolean(error)"
+          />
+        </BaseField>
+        <div class="hg-move-actions">
+          <BaseButton
+            type="submit"
+            icon="download"
+            :label="busy ? moveCopy.making : moveCopy.make"
+            :loading="busy"
+          />
+          <span class="hg-muted hg-move-pause">{{ moveCopy.pauseNote }}</span>
+        </div>
+      </form>
+    </BaseExpand>
   </HgPanel>
 </template>
 

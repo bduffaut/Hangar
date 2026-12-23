@@ -39,7 +39,8 @@ defineProps<{ options: { label: string; value: T }[]; label: string }>()
   font-weight: var(--hg-weight-regular);
   transition:
     background-color var(--hg-motion-fast) var(--hg-motion-easing),
-    color var(--hg-motion-fast) var(--hg-motion-easing);
+    color var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
 .p-selectbutton :deep(.p-togglebutton:hover) {
   color: var(--hg-ink);
@@ -50,6 +51,12 @@ defineProps<{ options: { label: string; value: T }[]; label: string }>()
 .p-selectbutton :deep(.p-togglebutton-content) {
   background: transparent;
   box-shadow: none;
+  transition:
+    background-color var(--hg-motion-fast) var(--hg-motion-easing),
+    box-shadow var(--hg-motion-fast) var(--hg-motion-easing);
+}
+.p-selectbutton :deep(.p-togglebutton-checked:hover .p-togglebutton-content) {
+  background: color-mix(in srgb, var(--hg-ink) 8%, var(--hg-raised));
 }
 .p-selectbutton :deep(.p-togglebutton-checked .p-togglebutton-content) {
   background: var(--hg-raised);

@@ -11,6 +11,7 @@ import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { goToGithub } from '../lib/github.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { type Density, type ThemePreference, useDensity, useTheme } from '../theme/useTheme.ts'
+import { resize } from '../lib/expand.ts'
 import {
   BaseButton,
   BaseField,
@@ -38,6 +39,7 @@ const githubToken = ref('')
 const account = ref<AccountView | null>(null)
 const githubApp = computed(() => account.value?.githubApp ?? null)
 const showToken = ref(false)
+const githubForm = ref<HTMLElement | null>(null)
 const busy = ref<string | null>(null)
 const errors = ref<Record<string, string | null>>({})
 
@@ -237,7 +239,7 @@ const densityOptions: { label: string; value: Density }[] = [
         title="GitHub"
         :description="githubApp ? accountCopy.githubAppDescription : accountCopy.githubDescription"
       >
-        <div class="hg-form">
+        <div ref="githubForm" class="hg-form">
           <p v-if="account?.github.login && githubConnected" class="hg-connected">
             {{ accountCopy.connectedAs(account.github.login) }}
           </p>
@@ -262,7 +264,7 @@ const densityOptions: { label: string; value: Density }[] = [
               v-if="!showToken"
               variant="ghost"
               :label="accountCopy.useToken"
-              @click="showToken = true"
+              @click="resize(githubForm, () => (showToken = true))"
             />
           </div>
           <p v-if="githubApp && account?.github.kind === 'app'" class="hg-muted hg-note">

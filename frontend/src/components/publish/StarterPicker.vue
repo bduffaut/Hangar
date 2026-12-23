@@ -143,7 +143,8 @@ async function create() {
   cursor: pointer;
   transition:
     border-color var(--hg-motion-fast) var(--hg-motion-easing),
-    transform var(--hg-motion-fast) var(--hg-motion-easing);
+    transform var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
 .hg-starter:hover,
 .hg-starter:focus-visible {

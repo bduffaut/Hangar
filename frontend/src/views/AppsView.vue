@@ -447,6 +447,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   color: var(--hg-ink);
   font-weight: var(--hg-weight-bold);
 }
+.hg-index-item[aria-pressed='true']:hover {
+  background: var(--hg-raised);
+}
 .hg-index-item:focus-visible {
   outline: 2px solid var(--hg-accent);
   outline-offset: -2px;
@@ -580,6 +583,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .hg-chip[aria-pressed='true'] {
   border-color: var(--hg-accent);
   background: color-mix(in srgb, var(--hg-accent) 16%, var(--hg-panel));
+}
+.hg-chip[aria-pressed='true']:hover {
+  background: color-mix(in srgb, var(--hg-accent) 24%, var(--hg-panel));
 }
 .hg-chip[aria-pressed='true']::before {
   content: '';

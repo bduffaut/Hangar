@@ -484,7 +484,6 @@ const inlineRun = computed(() => (shown.value?.inline ? shown.value : null))
   border: 0;
   border-radius: var(--hg-radius-md);
   cursor: pointer;
-  transition: background-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-run-row:hover {
   background: color-mix(in srgb, var(--hg-ink) 5%, transparent);

@@ -10,6 +10,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api, messageOf } from '../../api/client.ts'
 import {
   BaseButton,
+  BaseExpand,
   BaseField,
   BaseInput,
   BaseMessage,
@@ -97,54 +98,60 @@ async function remove() {
     <BaseSkeleton v-if="!view && !error" height="3rem" />
     <BaseMessage v-if="error" tone="error">{{ error }}</BaseMessage>
     <template v-if="view">
-      <div v-if="!editing" class="hg-widget-setup">
-        <template v-if="view.configured">
-          <AppWidgetReading v-if="view.reading" :reading="view.reading" class="hg-widget-preview" />
-          <p v-else-if="view.problem" class="hg-muted hg-widget-line">{{ view.problem }}</p>
-        </template>
-        <p v-else class="hg-muted hg-widget-line">{{ copy.where }}</p>
-        <div class="hg-widget-actions">
-          <BaseButton
-            variant="secondary"
-            :label="view.configured ? 'Change token' : `Add ${copy.tokenLabel.toLowerCase()}`"
-            @click="editing = true"
-          />
-          <BaseButton
-            v-if="view.configured"
-            variant="ghost"
-            :loading="busy === 'remove'"
-            label="Remove"
-            @click="remove"
-          />
+      <BaseExpand swap>
+        <div v-if="!editing" class="hg-widget-setup">
+          <template v-if="view.configured">
+            <AppWidgetReading
+              v-if="view.reading"
+              :reading="view.reading"
+              class="hg-widget-preview"
+            />
+            <p v-else-if="view.problem" class="hg-muted hg-widget-line">{{ view.problem }}</p>
+          </template>
+          <p v-else class="hg-muted hg-widget-line">{{ copy.where }}</p>
+          <div class="hg-widget-actions">
+            <BaseButton
+              variant="secondary"
+              :label="view.configured ? 'Change token' : `Add ${copy.tokenLabel.toLowerCase()}`"
+              @click="editing = true"
+            />
+            <BaseButton
+              v-if="view.configured"
+              variant="ghost"
+              :loading="busy === 'remove'"
+              label="Remove"
+              @click="remove"
+            />
+          </div>
         </div>
-      </div>
-      <form v-else class="hg-widget-setup" @submit.prevent="save">
-        <BaseField :label="copy.tokenLabel" for="widget-token" :help="copy.where">
-          <BasePassword id="widget-token" v-model="token" autocomplete="off" />
-        </BaseField>
-        <BaseField
-          v-if="kind === 'home-assistant'"
-          label="Entities to show"
-          for="widget-entities"
-          :help="`Up to ${APP_WIDGET_MAX_ENTITIES}, separated by commas. Leave empty to show how many lights are on.`"
-        >
-          <BaseInput
-            id="widget-entities"
-            v-model="entities"
-            mono
-            placeholder="sensor.outside_temperature, light.kitchen"
-          />
-        </BaseField>
-        <div class="hg-widget-actions">
-          <BaseButton
-            type="submit"
-            :loading="busy === 'save'"
-            :disabled="!token.trim()"
-            label="Check and save"
-          />
-          <BaseButton variant="ghost" label="Cancel" @click="apply(view)" />
-        </div>
-      </form>
+        <form v-else class="hg-widget-setup" @submit.prevent="save">
+          <BaseField :label="copy.tokenLabel" for="widget-token" :help="copy.where">
+            <BasePassword id="widget-token" v-model="token" autocomplete="off" />
+          </BaseField>
+          <BaseField
+            v-if="kind === 'home-assistant'"
+            label="Entities to show"
+            for="widget-entities"
+            :help="`Up to ${APP_WIDGET_MAX_ENTITIES}, separated by commas. Leave empty to show how many lights are on.`"
+          >
+            <BaseInput
+              id="widget-entities"
+              v-model="entities"
+              mono
+              placeholder="sensor.outside_temperature, light.kitchen"
+            />
+          </BaseField>
+          <div class="hg-widget-actions">
+            <BaseButton
+              type="submit"
+              :loading="busy === 'save'"
+              :disabled="!token.trim()"
+              label="Check and save"
+            />
+            <BaseButton variant="ghost" label="Cancel" @click="apply(view)" />
+          </div>
+        </form>
+      </BaseExpand>
     </template>
   </HgPanel>
 </template>

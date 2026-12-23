@@ -8,6 +8,7 @@ import { installThemeVariables } from './theme/css.ts'
 import { installUi } from './ui/index.ts'
 import { reloadOnce } from './lib/staleBuild.ts'
 import { reportFault } from './lib/faults.ts'
+import { smoothDetails } from './lib/expand.ts'
 import { errorCopy } from '@hangar/shared'
 
 installThemeVariables()
@@ -33,3 +34,4 @@ installUi(app)
 app.mount('#app')
 // Safari on iPhones shows a pressed state only on a page that listens for touches.
 document.addEventListener('touchstart', () => {}, { passive: true })
+smoothDetails()
