@@ -12,7 +12,7 @@ import {
   terminalKey,
   terminalUrl,
   updateAgentCommand,
-  wheelLines,
+  wheelPixels,
 } from './terminal.ts'
 
 describe('terminal', () => {
@@ -125,10 +125,10 @@ describe('copying and sessions', () => {
     })
   })
 
-  it('counts a wheel movement in lines', () => {
-    expect(wheelLines({ deltaY: -34, deltaMode: 0 }, 17, 24)).toBe(-2)
-    expect(wheelLines({ deltaY: 3, deltaMode: 1 }, 17, 24)).toBe(3)
-    expect(wheelLines({ deltaY: 1, deltaMode: 2 }, 17, 24)).toBe(24)
+  it('counts a wheel movement in pixels, whatever the browser counts in', () => {
+    expect(wheelPixels({ deltaY: -34, deltaMode: 0 }, 17, 24)).toBe(-34)
+    expect(wheelPixels({ deltaY: 3, deltaMode: 1 }, 17, 24)).toBe(51)
+    expect(wheelPixels({ deltaY: 1, deltaMode: 2 }, 17, 24)).toBe(408)
   })
 
   it('updates the agent only with a whole file, and restarts nothing else', () => {

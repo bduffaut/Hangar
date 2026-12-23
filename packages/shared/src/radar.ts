@@ -59,6 +59,8 @@ export const radarFinding = z.object({
   lastSeenAt: z.string(),
   /** Set when someone chose to live with it: it stays listed, but no longer alerts. */
   ignoredAt: z.string().nullable(),
+  /** Why, when Claude Code was told to ignore it (D104). */
+  ignoredReason: z.string().nullable(),
 })
 export type RadarFinding = z.infer<typeof radarFinding>
 

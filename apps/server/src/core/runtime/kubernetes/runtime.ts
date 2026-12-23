@@ -380,12 +380,14 @@ export function createKubernetesRuntime(
       )
     },
 
-    async logTail(ref, lines) {
+    async logTail(ref, lines, range = {}) {
       const pod = await podFor(ref)
       if (!pod) return []
       const response = await api.request(
         'GET',
-        `${core}/pods/${pod.metadata.name}/log?tailLines=${Math.max(0, lines)}`,
+        `${core}/pods/${pod.metadata.name}/log?tailLines=${Math.max(0, lines)}` +
+          (range.since ? `&sinceTime=${encodeURIComponent(range.since.toISOString())}` : '') +
+          (range.beforeStart ? '&previous=true' : ''),
       )
       if (response.status >= 400 || typeof response.body !== 'string') return []
       return response.body.split(/\r?\n/).filter((line) => line.length > 0)

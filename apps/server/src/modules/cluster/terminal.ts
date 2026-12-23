@@ -10,6 +10,7 @@ import {
   TERMINAL_FEATURES,
   type TerminalFeature,
   terminalFileAnswer,
+  terminalHistoryAnswer,
   terminalMessage,
 } from '@hangar/shared'
 import { z } from 'zod'
@@ -210,6 +211,11 @@ export class Terminals {
         channel.browser.close(TERMINAL_CLOSE.ended, reason)
       } else if (message.type === 'file' && typeof message.channel === 'number') {
         const answer = terminalFileAnswer.safeParse(message)
+        if (answer.success) {
+          link.channels.get(message.channel)?.browser.send(JSON.stringify(answer.data))
+        }
+      } else if (message.type === 'history' && typeof message.channel === 'number') {
+        const answer = terminalHistoryAnswer.safeParse(message)
         if (answer.success) {
           link.channels.get(message.channel)?.browser.send(JSON.stringify(answer.data))
         }

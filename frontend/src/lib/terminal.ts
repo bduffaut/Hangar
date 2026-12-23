@@ -160,15 +160,15 @@ export function terminalKey(
   return key === 'c' && !mac && selected ? 'copy' : null
 }
 
-/** Lines a wheel or trackpad movement is worth, with a fraction kept for the next one. */
-export function wheelLines(
+/** How far a wheel or trackpad moved, in pixels. */
+export function wheelPixels(
   event: Pick<WheelEvent, 'deltaY' | 'deltaMode'>,
   rowHeight: number,
   rows: number,
 ): number {
-  if (event.deltaMode === 1) return event.deltaY
-  if (event.deltaMode === 2) return event.deltaY * rows
-  return event.deltaY / (rowHeight || 17)
+  if (event.deltaMode === 1) return event.deltaY * rowHeight
+  if (event.deltaMode === 2) return event.deltaY * rowHeight * rows
+  return event.deltaY
 }
 
 /** A terminal screen as plain text, one row a line, without the blank rows at the end. */

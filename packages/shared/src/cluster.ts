@@ -33,7 +33,7 @@ export type QueueStatus = (typeof QUEUE_STATUSES)[number]
 export const QUEUE_JOBS_LISTED = 50
 export const DEFAULT_IDLE_MINUTES = 10
 
-const computerName = z
+export const computerName = z
   .string()
   .trim()
   .regex(/^[a-z][a-z0-9-]{1,30}$/, 'Use 2 to 31 lowercase letters, numbers and dashes.')
@@ -78,15 +78,18 @@ export const terminalSessionView = z.object({
 
 /**
  * What a computer's terminal agent can do beyond carrying keys and output (D99); `control` is Claude
- * Code using a session (D103). The agent on a computer is updated by hand, so an older one may lack
+ * Code using a session (D103), and `history` is the browser scrolling by itself (D106). The agent on a computer is updated by hand, so an older one may lack
  * these.
  */
-export const TERMINAL_FEATURES = ['files', 'scroll', 'control'] as const
+export const TERMINAL_FEATURES = ['files', 'scroll', 'control', 'history'] as const
 export type TerminalFeature = (typeof TERMINAL_FEATURES)[number]
 
 /** The largest file the terminal takes, and the bytes of it sent in one message. */
 export const TERMINAL_FILE_MAX = 25 * 1024 * 1024
 export const TERMINAL_FILE_PIECE = 192 * 1024
+
+/** Lines of a session's history the browser asks for, to scroll through by itself (D106). */
+export const TERMINAL_HISTORY_LINES = 5000
 
 export const keptSessionView = keptSession.extend({
   state: z.enum(KEPT_STATES),
@@ -119,6 +122,8 @@ export type ComputerHealth = z.infer<typeof computerHealth>
 export const computerView = z.object({
   id: z.uuid(),
   name: z.string(),
+  /** The computer Hangar runs on (D105): it has a terminal, and never runs queued jobs. */
+  isServer: z.boolean(),
   state: z.enum(COMPUTER_STATES),
   /** What it has, as it last reported. */
   cores: z.number().nullable(),
@@ -220,6 +225,11 @@ export const terminalMessage = z.discriminatedUnion('type', [
   }),
   /** The mouse wheel, in lines; negative is up, into the session's history. */
   z.object({ type: z.literal('scroll'), lines: z.number().int().min(-200).max(200) }),
+  /** What the session printed before, at most this many lines; 0 only asks who does the scrolling. */
+  z.object({
+    type: z.literal('history'),
+    lines: z.number().int().min(0).max(TERMINAL_HISTORY_LINES),
+  }),
   z.object({
     type: z.literal('file-start'),
     id: z.number().int().min(1).max(1_000_000),
@@ -247,6 +257,15 @@ export const terminalFileAnswer = z.object({
   error: z.string().max(200).optional(),
 })
 export type TerminalFileAnswer = z.infer<typeof terminalFileAnswer>
+
+/** A session's history, zlib-compressed and in base64. */
+export const terminalHistoryAnswer = z.object({
+  type: z.literal('history'),
+  /** The computer does the scrolling, as for a full-screen program: send it `scroll` instead. */
+  own: z.boolean(),
+  data: z.string().max(800_000).optional(),
+})
+export type TerminalHistoryAnswer = z.infer<typeof terminalHistoryAnswer>
 
 /**
  * Why a terminal closed, as WebSocket close codes from 4000 up, so the page can say what to do.

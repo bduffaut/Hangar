@@ -157,6 +157,10 @@ export function createFakeKube(): FakeKube {
       if (sub === 'log') {
         const lines = output.get(name!)
         if (!lines) return answer(404, { message: 'no such pod' })
+        // A restart here makes a new pod, so no container ever ran before the one in it.
+        if (url.searchParams.get('previous') === 'true') {
+          return answer(400, { message: 'previous terminated container not found' })
+        }
         const tail = Number(url.searchParams.get('tailLines') ?? lines.length)
         return answer(
           200,

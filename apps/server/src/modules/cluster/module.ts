@@ -1,5 +1,4 @@
 // The cluster module (D90): extra computers that run queued jobs while nobody is using them.
-import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
@@ -20,7 +19,10 @@ import { isSessionCurrent } from '../auth/service.ts'
 import { availability, cameHome, isAway } from './availability.ts'
 import { readConnection } from './connection.ts'
 import {
+  cancelJob,
+  keyHash,
   later,
+  newKey,
   nodeName,
   overview,
   queueJob,
@@ -32,12 +34,10 @@ import {
 import * as store from './store.ts'
 import { terminals } from './terminal.ts'
 
-const hash = (token: string) => createHash('sha256').update(token).digest('hex')
-
 /** The computer whose key the request carries. */
 async function computerOf(ctx: Ctx, authorization: string | undefined) {
   const token = authorization?.match(/^Bearer ([\w-]{20,100})$/)?.[1]
-  const computer = token ? await store.computerByTokenHash(ctx.db, hash(token)) : null
+  const computer = token ? await store.computerByTokenHash(ctx.db, keyHash(token)) : null
   if (!computer) {
     throw new UserError(401, 'unknown_computer', 'Hangar does not know this computer.')
   }
@@ -55,6 +55,10 @@ async function charterFile(name: string): Promise<string | null> {
   }
   return null
 }
+
+/** Its key is for the terminal only: the server never runs queued jobs (D90). */
+const notForServer = () =>
+  new UserError(409, 'is_server', 'This is the server itself. It has a terminal, and runs no jobs.')
 
 async function found<T>(row: Promise<T | null>): Promise<T> {
   const value = await row
@@ -94,8 +98,8 @@ export const clusterModule = defineModule({
       if ((await store.listComputers(ctx.db)).some((c) => c.name === body.name)) {
         throw new UserError(409, 'name_taken', `There is already a computer called ${body.name}.`)
       }
-      const token = randomBytes(24).toString('base64url')
-      await store.insertComputer(ctx.db, body.name, hash(token))
+      const token = newKey()
+      await store.insertComputer(ctx.db, body.name, keyHash(token))
       const url = request.headers.origin!
       return {
         command: `curl -fsSL ${url}/api/m/cluster/files/setup.sh | sudo bash -s -- ${url} ${token}`,
@@ -176,6 +180,10 @@ export const clusterModule = defineModule({
     http.app.get('/api/m/cluster/agent/link', async (request, reply) => {
       const computer = await computerOf(ctx, request.headers.authorization)
       const agent = acceptWebSocket(request, reply)
+      // The server sends no reports of its own (D105); this is when it was last heard from.
+      if (computer.isServer) {
+        await store.updateComputer(ctx.db, computer.id, { reportedAt: new Date() })
+      }
       terminals.attachAgent(computer.id, agent, computer.terminal ? computer.kept : [])
       // Switched off while it was away: what it was keeping is ended now.
       if (!computer.terminal) terminals.setKept(computer.id, [], computer.kept)
@@ -232,12 +240,7 @@ export const clusterModule = defineModule({
     })
 
     route(http, contract.cancelQueueJob, async ({ params }) => {
-      const job = await found(store.getJob(ctx.db, params.id))
-      await stopJob(ctx, job)
-      const cancelled = { status: 'cancelled' as const, note: null, finishedAt: new Date() }
-      if (!(await store.moveJob(ctx.db, job.id, 'waiting', cancelled))) {
-        await store.moveJob(ctx.db, job.id, 'running', cancelled)
-      }
+      await cancelJob(ctx, await found(store.getJob(ctx.db, params.id)))
       return overview(ctx)
     })
 
@@ -260,6 +263,7 @@ export const clusterModule = defineModule({
 
     route(http, contract.agentReport, async ({ body, request }) => {
       const computer = await computerOf(ctx, request.headers.authorization)
+      if (computer.isServer) throw notForServer()
       const now = new Date()
       const next = { ...computer, report: body, reportedAt: now }
       // Signing in while away means someone is home: away mode is over.
@@ -283,6 +287,7 @@ export const clusterModule = defineModule({
 
     route(http, contract.agentJoin, async ({ request }) => {
       const computer = await computerOf(ctx, request.headers.authorization)
+      if (computer.isServer) throw notForServer()
       // Its first report comes after it joined. From then on it has no use for the join key, and
       // neither does anyone who got hold of its own.
       if (computer.report) {

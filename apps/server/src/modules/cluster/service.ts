@@ -1,6 +1,13 @@
 // Charter nodes (D90): carries the plan out. Runs after every report from a computer and once a
 // minute, one at a time across processes.
-import type { ClusterOverview, ComputerState, QueueJobCreate, QueueJobView } from '@hangar/shared'
+import {
+  type ClusterOverview,
+  computerName,
+  type ComputerState,
+  type QueueJobCreate,
+  type QueueJobView,
+} from '@hangar/shared'
+import { createHash, randomBytes } from 'node:crypto'
 import type { Ctx } from '../../context.ts'
 import { createHttpKubeApi, type KubeApi } from '../../core/runtime/kubernetes/api.ts'
 import { withAdvisoryLock } from '../../db/lock.ts'
@@ -13,6 +20,43 @@ import * as store from './store.ts'
 import { terminals } from './terminal.ts'
 
 const LOG_LINES = 200
+
+/** A computer's key, and what Hangar keeps of it. */
+export const keyHash = (key: string) => createHash('sha256').update(key).digest('hex')
+export const newKey = () => randomBytes(24).toString('base64url')
+
+/**
+ * Gives the server's own terminal agent a key (D105), for `sudo hangar-terminal` on the server.
+ * Running it again gives a new key and keeps the rest. Named after the machine when it can be.
+ */
+export async function addServer(
+  ctx: Ctx,
+  hostname: string,
+): Promise<{ key: string; name: string }> {
+  const key = newKey()
+  const existing = await store.serverComputer(ctx.db)
+  if (existing) {
+    await store.updateComputer(ctx.db, existing.id, { tokenHash: keyHash(key) })
+    return { key, name: existing.name }
+  }
+  const taken = new Set((await store.listComputers(ctx.db)).map((c) => c.name))
+  const wanted = hostname.split('.')[0]!.toLowerCase()
+  const name = [wanted, 'server', 'hangar-server', `server-${randomBytes(3).toString('hex')}`].find(
+    (n) => computerName.safeParse(n).success && !taken.has(n),
+  )!
+  await store.insertComputer(ctx.db, name, keyHash(key), true)
+  return { key, name }
+}
+
+/** Forgets the server's terminal. Its agent is stopped by the script that asks for this. */
+export async function forgetServer(ctx: Ctx): Promise<void> {
+  const existing = await store.serverComputer(ctx.db)
+  if (existing) await store.deleteComputer(ctx.db, existing.id)
+}
+
+/** The server has no jobs agent, so its terminal's connection says whether it is there. */
+const serverState = (c: store.Computer): ComputerState =>
+  terminals.connected(c.id) ? 'idle' : c.reportedAt ? 'offline' : 'never'
 
 let cached: { key: string; api: KubeApi } | null = null
 
@@ -176,6 +220,7 @@ async function syncOnce(ctx: Ctx, now = new Date()): Promise<void> {
   await withAdvisoryLock(ctx.db, 'cluster', async () => {
     const computers: PlanComputer[] = []
     for (const row of await store.listComputers(ctx.db)) {
+      if (row.isServer) continue
       const state = availability(row, now)
       const ready = await setNode(api, nodeName(row), takesJobs(state))
       computers.push(planComputer(row, state, ready))
@@ -251,7 +296,19 @@ export async function stopJob(ctx: Ctx, job: store.Job): Promise<void> {
   if (log !== null) await store.moveJob(ctx.db, job.id, 'running', { log })
 }
 
+/** Takes a job off the queue, stopping it if it runs. False when it had ended already. */
+export async function cancelJob(ctx: Ctx, job: store.Job): Promise<boolean> {
+  const cancelled = { status: 'cancelled' as const, note: null, finishedAt: new Date() }
+  if (await store.moveJob(ctx.db, job.id, 'waiting', cancelled)) return true
+  // Read again: it may have started since `job` was, and then the cluster has to be told.
+  const current = await store.getJob(ctx.db, job.id)
+  if (current?.status !== 'running') return false
+  await stopJob(ctx, current)
+  return store.moveJob(ctx.db, job.id, 'running', cancelled)
+}
+
 export async function removeNode(ctx: Ctx, computer: store.Computer): Promise<void> {
+  if (computer.isServer) return
   const found = await cluster(ctx)
   await found?.api.request('DELETE', `/api/v1/nodes/${nodeName(computer)}`)
 }
@@ -303,10 +360,11 @@ export async function overview(ctx: Ctx, now = new Date()): Promise<ClusterOverv
   return {
     ready: connection !== null,
     computers: computers.map((c) => {
-      const state = availability(c, now)
+      const state = c.isServer ? serverState(c) : availability(c, now)
       return {
         id: c.id,
         name: c.name,
+        isServer: c.isServer,
         state: working.has(c.id) && takesJobs(state) ? 'working' : state,
         cores: c.report?.cores ?? null,
         memoryGb: c.report?.memoryGb ?? null,

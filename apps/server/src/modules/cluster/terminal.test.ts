@@ -127,6 +127,22 @@ describe('terminals on a computer', () => {
     })
   })
 
+  it('hands the history only to the browser that asked, and nothing misshapen', () => {
+    const terminals = new Terminals(quiet)
+    const agent = fake()
+    terminals.attachAgent('pc', agent.ws, [])
+    const [browser, other] = [fake(), fake()]
+    terminals.open('pc', browser.ws, { session: 'main', cols: 80, rows: 24 })
+    const channel = agent.json().at(-1)!.channel as number
+    terminals.open('pc', other.ws, { session: 'main', cols: 80, rows: 24 })
+    browser.say(JSON.stringify({ type: 'history', lines: 5000 }))
+    expect(agent.json().at(-1)).toMatchObject({ type: 'history', channel, lines: 5000 })
+    agent.say(JSON.stringify({ type: 'history', channel, own: 'yes' }))
+    agent.say(JSON.stringify({ type: 'history', channel, own: false, data: 'eJw=' }))
+    expect(browser.json()).toEqual([{ type: 'history', own: false, data: 'eJw=' }])
+    expect(other.sent).toEqual([])
+  })
+
   it('keeps two terminals apart', () => {
     const terminals = new Terminals(quiet)
     const agent = fake()

@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zlib
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -204,6 +205,27 @@ class Control(unittest.TestCase):
         terminal.tmux("new-session", "-d", "-s", "kept", terminal.kept_command({"name": "kept", "command": "read x"}))
         time.sleep(0.5)
         self.assertFalse(terminal.look("kept")["prompt"])
+
+    def test_hands_over_the_history_with_its_colors(self):
+        self.open()
+        self.do("run", text="seq 1 300; printf '\\033[31mred\\033[0m\\n'")
+        self.until(lambda s: s["prompt"] and "red" in s["text"].split("\n"))
+        answer = terminal.history("work", 5000)
+        self.assertFalse(answer["own"])
+        text = zlib.decompress(base64.b64decode(answer["data"])).decode()
+        self.assertIn("\n1\n2\n3\n", text)
+        self.assertIn("\x1b[31mred", text)
+        self.assertEqual(terminal.history("work", 0), {"own": False})
+        with mock.patch.object(terminal, "MAX_HISTORY_BYTES", len(answer["data"]) - 1):
+            less = zlib.decompress(base64.b64decode(terminal.history("work", 5000)["data"])).decode()
+            self.assertTrue(text.endswith(less[-200:]))
+
+    def test_leaves_scrolling_to_a_full_screen_program(self):
+        self.open()
+        self.do("run", text="printf '\\033[?1049h'; sleep 30")
+        self.until(lambda s: s["program"] == "sleep")
+        self.assertEqual(terminal.history("work", 5000), {"own": True})
+        self.assertEqual(terminal.history("nothing", 5000), {"own": True})
 
     def test_refuses_what_it_should(self):
         self.assertIn("no session", self.refused("read"))

@@ -141,6 +141,10 @@ To check on the real PC:
 - Claude's clicks probably count as Ben being back and would pause queued jobs; the watcher would
   need to tell them apart.
 
+Built Dec 22 (D104 to D106): the server's own terminal under Computers (`sudo hangar-terminal`), log
+search, the timeline, backups, metrics over time and waiting for deploys in Claude Code, and terminal
+scrolling done in the browser. Still to look at on real hardware: scrolling from the iPhone.
+
 Each phase ships with its decision row, Guide chapter, demo answers and tests. Suggested order, for
 Ben to confirm: phases 2 to 4 after the terminal work and before the iPhone web app, phase 5 with the
 Tauri app. Decided on Dec 22: a key's terminal permission is enough; Hangar does not ask again each

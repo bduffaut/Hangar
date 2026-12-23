@@ -30,6 +30,7 @@ runtimeConformance(
     return runtime
   },
   {
+    restartStartsAfresh: true,
     image: 'busybox',
     network: 'test',
     afterDeploy(runtime, name) {
@@ -52,6 +53,7 @@ if (process.env.HANGAR_K8S_TESTS === '1') {
         namespace: process.env.HANGAR_KUBE_NAMESPACE ?? 'hangar',
       }),
     {
+      restartStartsAfresh: true,
       image: process.env.HANGAR_DOCKER_TEST_IMAGE ?? 'busybox:1.37',
       network: 'conformance',
       timeoutMs: 60_000,

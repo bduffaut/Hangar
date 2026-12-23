@@ -3,7 +3,8 @@
 Another computer, such as a gaming PC, can run jobs for Hangar while nobody is using it. You queue
 a job from any device, it starts when the computer is free, and it stops within seconds when
 someone sits down. A stopped job goes back to the front of the queue. Jobs never run on the server
-itself. Only admins can use this.
+itself, but the server can have a [terminal](#how-to-open-a-terminal-on-the-server) here too. Only
+admins can use this.
 
 ## How to set up the server
 
@@ -133,6 +134,24 @@ it off also stops the programs under **Programs kept running**.
 
 Turning the switch off closes every open terminal on that computer at once.
 
+### How to open a terminal on the server
+
+The computer Hangar runs on can be in the list too, with a terminal and nothing else: it never runs
+queued jobs.
+
+1. Turn on **Computers** under **Settings**, **System**, **Modules**.
+2. Sign in to the server once, as the account the terminal should use, and run
+   `sudo hangar-terminal`.
+3. The server appears under **Computers**. Press the terminal button on its card.
+
+Know what this opens: everything that account can do on the server. If it can use `sudo` without a
+password, that is the whole server and everything else that runs on it. A Claude Code key that may use
+terminals reaches it as well.
+
+Switch **Allow a terminal from Hangar** off to close it for a while. To take it out, run
+`sudo hangar-terminal off` on the server. Running `sudo hangar-terminal` again is safe: it brings the
+terminal up to date and gives it a new key.
+
 ### How to open more tabs and windows
 
 - **New tab** (or Ctrl, Shift and the backtick key) opens another session: `shell-2`, `shell-3` and
@@ -169,12 +188,15 @@ removes files older than 30 days when a new one arrives, so copy what you want t
 
 ### How to scroll back
 
-Use the wheel, the trackpad, or a finger on a phone. The numbers at the top right say how far back
-you are. Typing goes back to the bottom.
+Use the wheel, the trackpad, or a finger on a phone: a flick keeps gliding. It moves as far as your
+hand does, through the last 5,000 lines. Scroll to the bottom, or type, to go back to the live screen;
+what is printed meanwhile is there when you do.
+
+Programs that fill the screen, such as Claude Code, `less` and `vim`, scroll by themselves.
 
 ### How to update the terminal on a computer
 
-Pictures and scrolling back need the newest terminal agent on the computer itself. When it is older,
+Pictures and smooth scrolling need the newest terminal agent on the computer itself. When it is older,
 the terminal page says so: press **Update it**. A new tab opens with the command typed in; press
 Enter there, and give your Ubuntu password if it asks. The page reconnects after a few seconds. What
 runs in your other tabs is not stopped.

@@ -114,11 +114,12 @@ export async function setIgnored(
   db: Db,
   key: string,
   ignored: boolean,
+  reason: string | null = null,
   now = new Date(),
 ): Promise<void> {
   await db
     .update(radarFindings)
-    .set({ ignoredAt: ignored ? now : null })
+    .set({ ignoredAt: ignored ? now : null, ignoredReason: ignored ? reason : null })
     .where(eq(radarFindings.key, key))
 }
 

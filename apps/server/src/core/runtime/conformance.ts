@@ -11,6 +11,8 @@ export interface ConformanceOptions {
   /** Called after each deploy, for a fake runtime to act as the workload would. */
   afterDeploy?(runtime: Runtime, name: string): void | Promise<void>
   timeoutMs?: number
+  /** A restart gives a new workload with an output of its own, as a new Kubernetes pod is. */
+  restartStartsAfresh?: boolean
 }
 
 export function runtimeConformance(
@@ -114,6 +116,26 @@ export function runtimeConformance(
         await runtime.remove(s.name)
         expect(await runtime.logTail(s.name, 10)).toEqual([])
         expect(await runtime.stats(s.name)).toBeNull()
+      },
+      timeout * 3,
+    )
+
+    it(
+      'keeps what a workload printed before it last started apart',
+      async () => {
+        const s = spec('before')
+        await deploy(s)
+        const printed = async (beforeStart: boolean) =>
+          (await runtime.logTail(s.name, 50, { beforeStart })).filter((l) => l === 'ready').length
+        expect(await eventually(async () => (await printed(false)) === 1)).toBe(true)
+        expect(await printed(true)).toBe(0)
+        if (!options.restartStartsAfresh) {
+          await runtime.restart(s.name, 0)
+          await options.afterDeploy?.(runtime, s.name)
+          expect(await eventually(async () => (await printed(false)) === 2)).toBe(true)
+          expect(await printed(true)).toBe(1)
+        }
+        await runtime.remove(s.name)
       },
       timeout * 3,
     )

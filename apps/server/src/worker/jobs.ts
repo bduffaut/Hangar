@@ -29,6 +29,7 @@ import { configSync } from '../core/config/sync.ts'
 import { moduleRegistry } from '../core/modules/index.ts'
 import { pruneSecurityEvents } from '../core/security/events.ts'
 import { startWatch } from '../modules/radar/watch/service.ts'
+import { pruneStops, watchStops } from './stops.ts'
 
 const SHUTDOWN_WAIT_MS = 5_000
 const RUN_CONCURRENCY = 3
@@ -132,6 +133,7 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
     await pruneRuns(ctx)
     await pruneAlerts(ctx.db)
     await pruneSecurityEvents(ctx.db)
+    await pruneStops(ctx.db)
   })
   await ctx.queue.work('reconcile', () => reconcile(ctx))
   await ctx.queue.work('poll', () => pollProjects(ctx))
@@ -199,12 +201,15 @@ export async function startWorker(ctx: Ctx): Promise<{ stop: () => Promise<void>
   configTimer.unref()
   // Counts traffic from the proxy's log, and keeps blocked addresses out (D101).
   const stopWatch = startWatch(ctx)
+  // Remembers when an app stopped by itself (D104).
+  const stopStops = watchStops(ctx)
   ctx.log.info('Worker started')
 
   return {
     async stop() {
       clearInterval(configTimer)
       await stopWatch()
+      await stopStops()
       await checking
       await ctx.queue.stopWorking()
       const inFlight = [...running.values()]

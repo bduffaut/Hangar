@@ -219,6 +219,7 @@ install -m 0755 "$SCRIPT_DIR/update.sh" /usr/local/bin/hangar-update
 install -m 0755 "$SCRIPT_DIR/uninstall.sh" /usr/local/bin/hangar-uninstall
 install -m 0755 "$SCRIPT_DIR/doctor.sh" /usr/local/bin/hangar-doctor
 install -m 0755 "$SCRIPT_DIR/cluster.sh" /usr/local/bin/hangar-cluster
+install -m 0755 "$SCRIPT_DIR/server-terminal.sh" /usr/local/bin/hangar-terminal
 install -m 0755 "$SCRIPT_DIR/hangar.sh" /usr/local/bin/hangar
 ln -sf "$HANGAR_DIR/tailscale.sh" /usr/local/bin/hangar-tailscale
 cat >/usr/local/bin/hangar-admin <<'ADMIN'
@@ -226,7 +227,7 @@ cat >/usr/local/bin/hangar-admin <<'ADMIN'
 exec docker exec -i hangar-core hangar-admin "$@"
 ADMIN
 chmod 0755 /usr/local/bin/hangar-admin
-ok "Installed hangar, hangar-update, hangar-uninstall, hangar-admin, hangar-tailscale, hangar-doctor, and hangar-cluster"
+ok "Installed hangar, hangar-update, hangar-uninstall, hangar-admin, hangar-tailscale, hangar-doctor, hangar-cluster, and hangar-terminal"
 
 # The database owns the address after the first start, so a changed .env alone would not reach
 # the running Hangar: apply an explicit or Tailscale address to it too.

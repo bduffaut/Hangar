@@ -1500,6 +1500,7 @@ export function demoCluster(): ClusterOverview {
       {
         id: '00000000-0000-4000-8000-000000000009',
         name: 'gaming-pc',
+        isServer: false,
         state: 'working',
         cores: 32,
         memoryGb: 27,
@@ -1523,7 +1524,7 @@ export function demoCluster(): ClusterOverview {
         terminal: {
           enabled: true,
           connected: true,
-          features: ['files', 'scroll', 'control'],
+          features: ['files', 'scroll', 'control', 'history'],
           sessions: [
             { name: 'main', attached: 0, createdAt: at(2 * 3_600_000), running: null },
             { name: 'claude', attached: 0, createdAt: at(3 * 86_400_000), running: 'claude' },
@@ -1538,6 +1539,28 @@ export function demoCluster(): ClusterOverview {
               startedAt: at(3 * 86_400_000),
             },
           ],
+        },
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000008',
+        name: 'homeserver',
+        isServer: true,
+        state: 'idle',
+        cores: null,
+        memoryGb: null,
+        gpu: null,
+        lastSeenAt: at(3_600_000),
+        awayUntil: null,
+        paused: false,
+        idleMinutes: 10,
+        watcherMissing: false,
+        health: null,
+        terminal: {
+          enabled: true,
+          connected: true,
+          features: ['files', 'scroll', 'control', 'history'],
+          sessions: [{ name: 'main', attached: 0, createdAt: at(3_600_000), running: null }],
+          kept: [],
         },
       },
     ],
@@ -1567,6 +1590,7 @@ export function demoRadar(): RadarOverview {
       firstSeenAt: at(3 * DAY),
       lastSeenAt: at(10 * 60_000),
       ignoredAt: null,
+      ignoredReason: null,
     },
     {
       key: `outdated-image:${first?.id ?? 'app'}`,
@@ -1585,6 +1609,7 @@ export function demoRadar(): RadarOverview {
       firstSeenAt: at(DAY),
       lastSeenAt: at(10 * 60_000),
       ignoredAt: null,
+      ignoredReason: null,
     },
     {
       key: 'cluster-port-open:cluster',
@@ -1603,6 +1628,7 @@ export function demoRadar(): RadarOverview {
       firstSeenAt: at(2 * DAY),
       lastSeenAt: at(10 * 60_000),
       ignoredAt: null,
+      ignoredReason: null,
     },
     {
       key: 'ssh-password:sshd',
@@ -1622,6 +1648,7 @@ export function demoRadar(): RadarOverview {
       firstSeenAt: at(5 * DAY),
       lastSeenAt: at(10 * 60_000),
       ignoredAt: null,
+      ignoredReason: null,
     },
   ]
   for (const f of findings) if (demoRadarIgnored.has(f.key)) f.ignoredAt = at(60_000)

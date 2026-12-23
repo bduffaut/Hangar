@@ -453,6 +453,29 @@ export const deployments = pgTable(
   ],
 )
 
+/**
+ * Times an app, or a part of it, stopped by itself (D104): it crashed, ended, or was killed for
+ * using too much memory. Stops Hangar or a person asked for are not here. The same thing again
+ * within a few minutes adds to `times`, so an app that keeps crashing is one row. Kept 30 days.
+ */
+export const appStops = pgTable(
+  'app_stops',
+  {
+    id: id(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** The stack service (D44) it was, or null for the app's own container. */
+    part: text(),
+    reason: text().$type<'exit' | 'memory'>().notNull(),
+    exitCode: integer(),
+    times: integer().notNull().default(1),
+    firstAt: timestamp({ withTimezone: true }).notNull(),
+    lastAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index().on(t.projectId, t.lastAt), index().on(t.lastAt)],
+)
+
 export const deploymentLogs = pgTable(
   'deployment_logs',
   {
@@ -670,6 +693,8 @@ export const radarFindings = pgTable(
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp({ withTimezone: true }),
     ignoredAt: timestamp({ withTimezone: true }),
+    /** Why, when Claude Code did it with the owner's word (D104). */
+    ignoredReason: text(),
   },
   (t) => [index().on(t.resolvedAt), index().on(t.projectId)],
 )
@@ -789,6 +814,8 @@ export const clusterComputers = pgTable('cluster_computers', {
   name: text().notNull().unique(),
   /** SHA-256 of the key its script signs in with. */
   tokenHash: text().notNull().unique(),
+  /** The computer Hangar itself runs on (D105): a terminal and nothing else, never jobs. */
+  isServer: boolean().notNull().default(false),
   report: jsonb().$type<AgentReport | null>(),
   reportedAt: timestamp({ withTimezone: true }),
   awayUntil: timestamp({ withTimezone: true }),

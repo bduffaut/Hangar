@@ -1328,13 +1328,13 @@ export const mcpCopy = {
       give: 'Let it manage apps',
       take: 'Stop managing apps',
       title: (name: string) => `Let ${name} manage apps and settings?`,
-      body: 'Claude Code can then deploy, start, stop, restart, roll back and install apps, queue jobs on your computers, and change hangar.yml. That includes code that runs with your apps’ secrets. It cannot delete apps or storage, restore backups, or touch accounts and keys.',
+      body: 'Claude Code can then deploy, start, stop, restart, roll back and install apps, queue and cancel jobs on your computers, ignore security findings, and change hangar.yml. That includes code that runs with your apps’ secrets. It cannot delete apps or storage, restore backups, or touch accounts and keys.',
     },
     terminal: {
       give: 'Let it use terminals',
       take: 'Stop using terminals',
       title: (name: string) => `Let ${name} use the terminals on your computers?`,
-      body: 'Claude Code can then run any command on every computer whose terminal is on, as your own account there: read, change and delete your files, and use whatever is signed in. Hangar does not ask again each time.',
+      body: 'Claude Code can then run any command on every computer whose terminal is on, as your own account there: read, change and delete your files, and use whatever is signed in. If this server has a terminal under Computers, that includes the server. Hangar does not ask again each time.',
     },
   },
   reconnect: (name: string) =>
