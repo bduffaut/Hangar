@@ -12,7 +12,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { api, ApiError, messageOf } from '../../api/client.ts'
 import { relativeTime, absoluteTime } from '../../lib/format.ts'
-import { BaseButton, BaseMessage, BaseSkeleton, useNotify } from '../../ui/index.ts'
+import {
+  BaseButton,
+  BaseMessage,
+  BaseSkeleton,
+  useConfirmAction,
+  useNotify,
+} from '../../ui/index.ts'
 import HgPanel from '../HgPanel.vue'
 
 const CHECK_AFTER_MS = 500
@@ -174,7 +180,8 @@ function onKey(event: KeyboardEvent) {
 }
 
 // An unsaved edit is not lost to a stray click.
-const mayLeave = () => !edited.value || window.confirm(copy.leaveWarning)
+const confirm = useConfirmAction()
+const mayLeave = () => !edited.value || confirm(copy.leave)
 onBeforeRouteLeave(mayLeave)
 // Another Settings section is the same route with another name in it.
 onBeforeRouteUpdate(mayLeave)
@@ -351,8 +358,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 </template>
 
 <style scoped>
-.hg-config {
+.hg-config :deep(.hg-panel-body) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--hg-space-3);
 }
 .hg-config-intro,
@@ -433,7 +441,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
   color: var(--hg-status-failed);
 }
 .hg-config-heading.is-warn {
-  color: var(--hg-status-building);
+  color: var(--hg-warning);
   margin-top: var(--hg-space-3) !important;
 }
 .hg-config-list {

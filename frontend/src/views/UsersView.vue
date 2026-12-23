@@ -379,6 +379,10 @@ async function remove(user: UserView) {
     break-inside: avoid;
     margin-bottom: var(--hg-space-5);
   }
+  /* A gap above it too: the browser drops the columns' own at their foot. */
+  .hg-people-teams {
+    margin-top: var(--hg-space-5);
+  }
   .hg-people > .hg-message,
   .hg-people-link,
   .hg-people-teams,

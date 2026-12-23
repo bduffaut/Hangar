@@ -179,8 +179,7 @@ const saveTunnel = (token: string | null) =>
         :class="{ 'is-active': section === key }"
         :aria-current="section === key ? 'page' : undefined"
       >
-        <strong>{{ settingsCopy.sections[key].label }}</strong>
-        <span>{{ settingsCopy.sections[key].description }}</span>
+        {{ settingsCopy.sections[key].label }}
       </RouterLink>
     </nav>
     <div :key="section" class="hg-settings-page" :class="`is-${section}`">
@@ -195,8 +194,10 @@ const saveTunnel = (token: string | null) =>
         :description="privateCopy.description"
       >
         <template v-if="settings.privateUrl">
-          <CopyField :value="settings.privateUrl" :label="privateCopy.label" />
-          <p class="hg-muted hg-note">{{ privateCopy.devices }}</p>
+          <div class="hg-settings-address">
+            <CopyField :value="settings.privateUrl" :label="privateCopy.label" />
+            <p class="hg-muted hg-note">{{ privateCopy.devices }}</p>
+          </div>
         </template>
         <BaseMessage v-else tone="info">{{ privateCopy.missing }}</BaseMessage>
       </HgPanel>
@@ -218,7 +219,7 @@ const saveTunnel = (token: string | null) =>
           </p>
           <p class="hg-muted hg-note">
             Lost access after changing it? On the server, run
-            <code class="hg-nowrap">sudo hangar-admin set-lan-ip &lt;address&gt;</code>.
+            <code>sudo hangar-admin set-lan-ip &lt;address&gt;</code>.
           </p>
           <BaseMessage v-if="errors.address" tone="error">{{ errors.address }}</BaseMessage>
           <div>
@@ -464,7 +465,7 @@ const saveTunnel = (token: string | null) =>
 <style scoped>
 .hg-settings-layout {
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-columns: 11rem minmax(0, 1fr);
   align-items: start;
   gap: var(--hg-space-6) clamp(var(--hg-space-5), 3vw, var(--hg-space-7));
 }
@@ -472,12 +473,12 @@ const saveTunnel = (token: string | null) =>
   position: sticky;
   top: 5rem;
   display: grid;
-  gap: var(--hg-space-1);
 }
 .hg-settings-nav a {
-  display: grid;
-  gap: 0.1rem;
-  padding: var(--hg-space-3) var(--hg-space-4);
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--hg-space-4);
   color: var(--hg-ink-muted);
   text-decoration: none;
   border-left: 2px solid var(--hg-glass-edge);
@@ -486,22 +487,16 @@ const saveTunnel = (token: string | null) =>
     background-color var(--hg-motion-fast) var(--hg-motion-easing),
     border-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
-.hg-settings-nav a strong {
-  font-size: var(--hg-size-base);
-  color: var(--hg-ink);
-}
-.hg-settings-nav a span {
-  font-size: var(--hg-size-xs);
-}
 .hg-settings-nav a:hover {
+  color: var(--hg-ink);
   background: color-mix(in srgb, var(--hg-panel) 55%, transparent);
   border-left-color: var(--hg-ink-muted);
 }
 .hg-settings-nav a.is-active {
+  color: var(--hg-ink);
+  font-weight: var(--hg-weight-medium);
   border-left-color: var(--hg-accent);
-  background: var(--hg-glass);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: var(--hg-panel);
 }
 .hg-settings-loading {
   display: grid;
@@ -577,15 +572,10 @@ const saveTunnel = (token: string | null) =>
     border-radius: 0;
     border-bottom: 2px solid transparent;
     min-height: 2.75rem;
-    align-content: center;
+    padding-inline: var(--hg-space-3);
   }
   .hg-settings-nav a.is-active {
     background: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .hg-settings-nav a span {
-    display: none;
   }
   .hg-settings-nav a.is-active {
     border-bottom-color: var(--hg-accent);
@@ -593,10 +583,17 @@ const saveTunnel = (token: string | null) =>
 }
 .hg-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--hg-space-5);
 }
 .hg-note {
   font-size: var(--hg-size-base);
+  overflow-wrap: anywhere;
+}
+.hg-settings-address {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--hg-space-3);
 }
 .hg-connected {
   color: var(--hg-status-ready);

@@ -31,3 +31,5 @@ app.use(createPinia())
 app.use(router)
 installUi(app)
 app.mount('#app')
+// Safari on iPhones shows a pressed state only on a page that listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true })

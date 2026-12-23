@@ -283,11 +283,17 @@ export const layout = {
 } as const
 
 export const motion = {
+  /** A finger going down: quick, so every tap is answered at once. */
+  press: '100ms',
   fast: '140ms',
+  /** Letting go: pairs with `spring`. */
+  snap: '180ms',
   base: '220ms',
   /** The one orchestrated moment per navigation: chart pan and course line. */
   route: '900ms',
   easing: 'cubic-bezier(0.2, 0, 0, 1)',
+  /** A control springing back into place, without a bounce. */
+  spring: 'cubic-bezier(0.23, 1, 0.32, 1)',
   /** Ease in and out, for the chart pan. */
   glide: 'cubic-bezier(0.65, 0, 0.35, 1)',
 } as const

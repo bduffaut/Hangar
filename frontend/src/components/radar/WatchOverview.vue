@@ -400,6 +400,7 @@ const tiles = computed(() => {
   gap: var(--hg-space-4);
 }
 .hg-wanted-card {
+  --hg-press: 0.985;
   appearance: none;
   width: 100%;
   height: 100%;

@@ -66,7 +66,7 @@ const more = computed<More[]>(() => {
 
   <ul class="hg-add-choices">
     <li v-for="choice in choices" :key="choice.title">
-      <RouterLink :to="choice.to" class="hg-add-choice" :data-tour="choice.tour">
+      <RouterLink :to="choice.to" class="hg-add-choice hg-press" :data-tour="choice.tour">
         <span class="hg-add-icon" aria-hidden="true"
           ><BaseIcon :name="choice.icon" :size="24"
         /></span>
@@ -84,7 +84,7 @@ const more = computed<More[]>(() => {
     <p class="hg-muted">{{ addCopy.advancedBody }}</p>
     <ul class="hg-add-list">
       <li v-for="item in more" :key="item.title">
-        <RouterLink :to="item.to" class="hg-add-row">
+        <RouterLink :to="item.to" class="hg-add-row hg-press">
           <svg v-if="item.symbol" class="hg-add-symbol" viewBox="0 0 24 24" aria-hidden="true">
             <path :d="item.symbol" />
           </svg>
@@ -111,6 +111,7 @@ const more = computed<More[]>(() => {
   list-style: none;
 }
 .hg-add-choice {
+  --hg-press: 0.985;
   display: grid;
   gap: var(--hg-space-2);
   height: 100%;
@@ -123,7 +124,8 @@ const more = computed<More[]>(() => {
   text-decoration: none;
   transition:
     border-color var(--hg-motion-fast) var(--hg-motion-easing),
-    box-shadow var(--hg-motion-fast) var(--hg-motion-easing);
+    box-shadow var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
 .hg-add-choice:hover {
   border-color: var(--hg-accent);
@@ -179,6 +181,7 @@ const more = computed<More[]>(() => {
   border-top: 1px solid var(--hg-line);
 }
 .hg-add-row {
+  --hg-press: 0.985;
   display: flex;
   align-items: center;
   gap: var(--hg-space-4);

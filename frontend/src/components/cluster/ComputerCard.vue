@@ -120,12 +120,12 @@ const copyWatcher = () =>
       <template v-if="c.terminal.enabled && c.state !== 'never'">
         <RouterLink
           v-if="c.terminal.connected"
-          v-hint.left="'Open terminal'"
           :to="terminal"
-          class="hg-computer-terminal"
+          class="hg-computer-terminal hg-press"
           :aria-label="`Open a terminal on ${c.name}`"
         >
           <BaseIcon name="terminal" :size="20" />
+          <span>Terminal</span>
         </RouterLink>
         <span
           v-else
@@ -135,6 +135,7 @@ const copyWatcher = () =>
           :aria-label="`The terminal on ${c.name} is not connected right now`"
         >
           <BaseIcon name="terminal" :size="20" />
+          <span>Terminal</span>
         </span>
       </template>
     </header>
@@ -154,20 +155,18 @@ const copyWatcher = () =>
 
     <div v-if="!c.isServer && c.state !== 'never'" class="hg-computer-actions">
       <template v-if="!c.awayUntil">
-        <BaseButton size="sm" :label="`Away for ${days} days`" :disabled="busy" @click="goAway" />
         <BaseField label="Days" :for="`away-days-${c.id}`" class="hg-computer-days">
           <BaseInput :id="`away-days-${c.id}`" v-model="awayDays" inputmode="numeric" />
         </BaseField>
+        <BaseButton :label="`Away for ${days} days`" :disabled="busy" @click="goAway" />
       </template>
       <BaseButton
         v-else
-        size="sm"
         label="I'm back"
         :disabled="busy"
         @click="emit('update', { awayUntil: null })"
       />
       <BaseButton
-        size="sm"
         variant="ghost"
         :label="c.paused ? 'Resume' : 'Pause'"
         :disabled="busy"
@@ -183,7 +182,10 @@ const copyWatcher = () =>
     </p>
 
     <details class="hg-computer-more">
-      <summary>{{ c.isServer ? 'Terminal' : 'Health and terminal' }}</summary>
+      <summary>
+        <BaseIcon name="forward" :size="18" />
+        {{ c.isServer ? 'Terminal' : 'Health and terminal' }}
+      </summary>
       <template v-if="!c.isServer">
         <h4>Is everything running?</h4>
         <ComputerHealth :computer="c" />
@@ -220,6 +222,7 @@ const copyWatcher = () =>
 <style scoped>
 .hg-computer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--hg-space-2);
 }
 .hg-computer p {
@@ -241,12 +244,15 @@ const copyWatcher = () =>
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  gap: var(--hg-space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--hg-space-3);
   border: 1px solid var(--hg-line);
-  border-radius: var(--hg-radius-sm);
+  border-radius: var(--hg-radius-md);
   background: var(--hg-console);
   color: var(--hg-console-ink);
+  font-weight: var(--hg-weight-medium);
+  text-decoration: none;
 }
 a.hg-computer-terminal:hover {
   border-color: var(--hg-accent);
@@ -297,9 +303,26 @@ a.hg-computer-terminal:hover {
   min-height: 2.75rem;
   display: flex;
   align-items: center;
+  gap: var(--hg-space-1);
+  width: fit-content;
+  padding-right: var(--hg-space-2);
+  list-style: none;
   cursor: pointer;
-  color: var(--hg-accent);
+  color: var(--hg-ink-muted);
   font-weight: var(--hg-weight-medium);
+}
+.hg-computer-more summary::-webkit-details-marker {
+  display: none;
+}
+.hg-computer-more summary:hover,
+.hg-computer-more[open] summary {
+  color: var(--hg-ink);
+}
+.hg-computer-more summary .hg-icon {
+  transition: transform var(--hg-motion-base) var(--hg-motion-easing);
+}
+.hg-computer-more[open] summary .hg-icon {
+  transform: rotate(90deg);
 }
 .hg-computer-fix :deep(.p-message-text) {
   display: grid;

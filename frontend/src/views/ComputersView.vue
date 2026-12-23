@@ -471,6 +471,7 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
 <style scoped>
 .hg-computers {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--hg-space-5);
 }
 .hg-computers-intro {
@@ -493,6 +494,7 @@ const active = (j: QueueJobView) => j.status === 'waiting' || j.status === 'runn
   margin: 0 0 var(--hg-space-3);
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--hg-space-4);
 }
 .hg-computers-list li {

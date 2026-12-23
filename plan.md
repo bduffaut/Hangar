@@ -38,6 +38,14 @@ checks, and the first tasks. Keep this file and both notes current as work lands
 the manual in `docs/manual/` (decision 23 below). Whatever a pull request adds or changes for a
 user, its chapter says how to do it, step by step, before the pull request merges.
 
+## The feel of the dashboard (Dec 23): built (branch `ui-polish`, D107)
+
+- [x] Press, hover and motion rules in one place; the phone Menu as a sheet you can drag.
+- [x] Search first in the rail; page actions beside the title; Open as an app's main button.
+- [x] Phone fixes on Computers, Settings, Metrics, People and an app's page.
+- [ ] On the iPhone: judge the press, the Menu's drag and the bottom bar with a real thumb.
+- Later: Computers in the phone's bottom bar in place of Guide, if the terminal is used daily.
+
 ## Next up (Dec 22): the terminal, Hangar on the phone, a desktop app, and Claude Code (MCP)
 
 Decided with Ben on Dec 22, while a Claude Code session ran on the PC through Hangar's terminal.

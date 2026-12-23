@@ -15,6 +15,7 @@ defineProps<{ label: string; for: string; help?: string; error?: string | null }
 <style scoped>
 .hg-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--hg-space-2);
   /* In a form grid, a field next to a taller one keeps its own height. */
   align-content: start;

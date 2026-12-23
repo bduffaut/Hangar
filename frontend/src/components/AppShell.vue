@@ -26,6 +26,7 @@ import { BaseIcon, type IconName } from '../ui/index.ts'
 import DemoSignUp from './DemoSignUp.vue'
 import ConnectionBanner from './ConnectionBanner.vue'
 import PageErrorBoundary from './PageErrorBoundary.vue'
+import PhoneMenu from './PhoneMenu.vue'
 import { useHelp } from '../composables/useHelp.ts'
 import { useTour } from '../composables/useTour.ts'
 
@@ -227,15 +228,29 @@ const isCurrent = (item: NavItem) =>
 
 // Phones: the bar along the bottom holds the four places used most, and Menu opens the rest.
 const menuOpen = ref(false)
+const phoneMenu = ref<InstanceType<typeof PhoneMenu> | null>(null)
+const phoneGroups = computed(() =>
+  groups.value.map((group) => ({
+    id: group.id,
+    label: group.label,
+    items: group.items.map((item) => ({
+      key: navKey(item),
+      label: item.label,
+      icon: item.icon,
+      to: { name: item.to, params: item.params },
+      current: isCurrent(item),
+    })),
+  })),
+)
+// The back button, or any other way to another page, puts the menu away too.
 watch(
   () => route.fullPath,
-  () => (menuOpen.value = false),
+  () => phoneMenu.value?.close(),
 )
-function onMenuKey(event: KeyboardEvent) {
-  if (event.key === 'Escape' && menuOpen.value) menuOpen.value = false
+function toggleMenu() {
+  if (menuOpen.value) phoneMenu.value?.close()
+  else menuOpen.value = true
 }
-onMounted(() => window.addEventListener('keydown', onMenuKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onMenuKey))
 
 const themes: { value: ThemePreference; icon: IconName; label: string }[] = [
   { value: 'dark', icon: 'moon', label: navCopy.themeDark },
@@ -265,9 +280,34 @@ async function signOut() {
   <a class="hg-skip" href="#main">Skip to content</a>
   <div class="hg-shell">
     <aside class="hg-rail">
-      <RouterLink :to="{ name: 'home' }" class="hg-rail-brand" aria-label="Hangar home">
-        <BrandMark :size="28" />
-      </RouterLink>
+      <div class="hg-rail-top">
+        <RouterLink
+          :to="{ name: 'home' }"
+          class="hg-rail-brand hg-press"
+          :aria-label="navCopy.homeLabel"
+        >
+          <BrandMark :size="28" />
+        </RouterLink>
+        <!-- One dot for "what you see is live"; the banner says more when it is not. -->
+        <span
+          v-hint.right="liveLabel"
+          class="hg-rail-live"
+          :class="{ 'is-up': live.connected }"
+          role="status"
+          :aria-label="liveLabel"
+        />
+      </div>
+      <button
+        type="button"
+        class="hg-rail-search"
+        :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'"
+        aria-haspopup="dialog"
+        @click="paletteOpen = true"
+      >
+        <BaseIcon name="search" :size="18" />
+        <span class="hg-rail-label">{{ paletteCopy.rail }}</span>
+        <kbd class="hg-rail-kbd">{{ paletteShortcut }}</kbd>
+      </button>
 
       <nav ref="mainNav" class="hg-rail-nav" aria-label="Main">
         <div
@@ -284,7 +324,7 @@ async function signOut() {
             v-for="item in group.items"
             :key="navKey(item)"
             :to="{ name: item.to, params: item.params }"
-            class="hg-rail-item"
+            class="hg-rail-item hg-press"
             :class="{ 'is-section': isCurrent(item), 'is-phone': item.phone }"
             :aria-current="isCurrent(item) ? 'page' : undefined"
             :data-tour="item.tour"
@@ -298,47 +338,14 @@ async function signOut() {
           class="hg-rail-item hg-rail-menu is-phone"
           :aria-expanded="menuOpen"
           aria-controls="hg-phone-menu"
-          @click="menuOpen = !menuOpen"
+          @click="toggleMenu"
         >
-          <BaseIcon name="layout" :size="19" />
+          <BaseIcon name="menu" :size="19" />
           <span class="hg-rail-label">{{ menuCopy.open }}</span>
         </button>
       </nav>
 
       <div class="hg-rail-tools">
-        <button
-          type="button"
-          class="hg-rail-item"
-          :aria-label="helpCopy.open"
-          aria-controls="hg-help"
-          :aria-expanded="help.open.value"
-          @click="help.toggle($event.currentTarget)"
-        >
-          <BaseIcon name="help" :size="19" />
-          <span class="hg-rail-label" aria-hidden="true">{{ helpCopy.open }}</span>
-        </button>
-        <button
-          type="button"
-          class="hg-rail-item"
-          :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'"
-          aria-haspopup="dialog"
-          @click="paletteOpen = true"
-        >
-          <BaseIcon name="search" :size="19" />
-          <span class="hg-rail-label">{{ paletteCopy.rail }}</span>
-          <kbd class="hg-rail-kbd">{{ paletteShortcut }}</kbd>
-        </button>
-        <span
-          v-hint.right="liveLabel"
-          class="hg-rail-item hg-rail-status"
-          role="status"
-          :aria-label="liveLabel"
-        >
-          <span class="hg-rail-dot" :class="{ 'is-up': live.connected }" aria-hidden="true" />
-          <span class="hg-rail-label" aria-hidden="true">{{
-            live.connected ? navCopy.live : navCopy.reconnecting
-          }}</span>
-        </span>
         <button
           type="button"
           class="hg-rail-item"
@@ -356,58 +363,49 @@ async function signOut() {
             alertsCopy.unreadSuffix
           }}</span>
         </button>
-        <RouterLink
-          :to="{ name: 'account' }"
-          class="hg-rail-item"
-          :aria-label="`${navCopy.account}: ${session.username}`"
+        <button
+          type="button"
+          class="hg-rail-item is-wide"
+          :aria-label="helpCopy.open"
+          aria-controls="hg-help"
+          :aria-expanded="help.open.value"
+          @click="help.toggle($event.currentTarget)"
         >
-          <BaseIcon name="user" :size="19" />
-          <span class="hg-rail-label hg-rail-user" aria-hidden="true">{{ session.username }}</span>
-        </RouterLink>
-        <button type="button" class="hg-rail-item" :aria-label="navCopy.signOut" @click="signOut">
-          <BaseIcon name="logout" :size="19" />
-          <span class="hg-rail-label" aria-hidden="true">{{ navCopy.signOut }}</span>
+          <BaseIcon name="help" :size="19" />
+          <span class="hg-rail-label" aria-hidden="true">{{ helpCopy.open }}</span>
         </button>
+        <div class="hg-rail-you">
+          <RouterLink
+            :to="{ name: 'account' }"
+            class="hg-rail-item hg-press"
+            :aria-label="`${navCopy.account}: ${session.username}`"
+          >
+            <BaseIcon name="user" :size="19" />
+            <span class="hg-rail-label" aria-hidden="true">{{ session.username }}</span>
+          </RouterLink>
+          <!-- On phones this is in the Menu, out of reach of a stray tap. -->
+          <button
+            v-hint.right="navCopy.signOut"
+            type="button"
+            class="hg-rail-item hg-rail-out is-wide"
+            :aria-label="navCopy.signOut"
+            @click="signOut"
+          >
+            <BaseIcon name="logout" :size="18" />
+          </button>
+        </div>
       </div>
     </aside>
 
-    <!-- Phones: every place in the menu, in its groups, over the page. -->
-    <div v-if="menuOpen" class="hg-phone-scrim" aria-hidden="true" @click="menuOpen = false" />
-    <div
+    <PhoneMenu
       v-if="menuOpen"
-      id="hg-phone-menu"
-      class="hg-phone-menu"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="menuCopy.title"
-    >
-      <div class="hg-phone-menu-head">
-        <strong>{{ menuCopy.title }}</strong>
-        <button
-          type="button"
-          class="hg-phone-menu-close"
-          :aria-label="menuCopy.close"
-          @click="menuOpen = false"
-        >
-          <BaseIcon name="x" :size="20" />
-        </button>
-      </div>
-      <nav :aria-label="menuCopy.title">
-        <div v-for="group in groups" :key="group.id" class="hg-phone-group">
-          <span v-if="group.label" class="hg-rail-heading">{{ group.label }}</span>
-          <RouterLink
-            v-for="item in group.items"
-            :key="navKey(item)"
-            :to="{ name: item.to, params: item.params }"
-            class="hg-phone-item"
-            :aria-current="isCurrent(item) ? 'page' : undefined"
-          >
-            <BaseIcon :name="item.icon" :size="20" />
-            {{ item.label }}
-          </RouterLink>
-        </div>
-      </nav>
-    </div>
+      ref="phoneMenu"
+      :groups="phoneGroups"
+      :username="session.username ?? ''"
+      @closed="menuOpen = false"
+      @help="help.toggle()"
+      @sign-out="signOut"
+    />
 
     <div class="hg-shell-body">
       <ConnectionBanner />
@@ -451,7 +449,8 @@ async function signOut() {
   min-height: 100dvh;
 }
 
-/* The rail: a cockpit side panel of glass, full height, beside the page. */
+/* The rail: a side panel, full height, beside the page. Search first, then the places, and
+   what is about you at the foot. */
 .hg-rail {
   position: sticky;
   top: 0;
@@ -459,28 +458,64 @@ async function signOut() {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  gap: var(--hg-space-5);
-  padding: var(--hg-space-5) var(--hg-space-3) var(--hg-space-4);
+  gap: var(--hg-space-4);
+  padding: var(--hg-space-4) var(--hg-space-3) var(--hg-space-3);
+  background: var(--hg-panel);
+  border-right: 1px solid var(--hg-line);
 }
-/*
- * The glass is a layer of its own: a backdrop filter on the rail would trap the phone bottom bar
- * (position: fixed) inside it.
- */
-.hg-rail::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--hg-glass);
-  border-right: 1px solid var(--hg-glass-edge);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
+.hg-rail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: var(--hg-space-3);
 }
 .hg-rail-brand {
   display: flex;
   align-items: center;
-  padding: var(--hg-space-1) var(--hg-space-3);
+  min-height: 2.75rem;
+  padding: 0 var(--hg-space-3);
+  border-radius: var(--hg-radius-md);
   text-decoration: none;
+}
+.hg-rail-live {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--hg-caution);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hg-caution) 20%, transparent);
+}
+.hg-rail-live.is-up {
+  background: var(--hg-status-ready);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hg-status-ready) 20%, transparent);
+}
+/* Search looks like a field, because typing is what comes next. */
+.hg-rail-search {
+  display: flex;
+  align-items: center;
+  gap: var(--hg-space-3);
+  flex: none;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 var(--hg-space-2) 0 var(--hg-space-3);
+  border: 1px solid var(--hg-line);
+  border-radius: var(--hg-radius-md);
+  background: var(--hg-canvas);
+  color: var(--hg-ink-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--hg-motion-fast) var(--hg-motion-easing),
+    border-color var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
+}
+.hg-rail-search:hover {
+  color: var(--hg-ink);
+  border-color: color-mix(in srgb, var(--hg-ink-muted) 55%, transparent);
+}
+.hg-rail-search .hg-icon {
+  flex: none;
 }
 .hg-rail-nav {
   display: grid;
@@ -488,6 +523,7 @@ async function signOut() {
   align-content: start;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   margin-inline: calc(-1 * var(--hg-space-3));
   padding-inline: var(--hg-space-3);
   scrollbar-width: thin;
@@ -502,16 +538,24 @@ async function signOut() {
   font-size: var(--hg-size-sm);
   font-weight: var(--hg-weight-medium);
 }
-/* Menu lives only in the phone bar. */
-.hg-rail-menu {
-  display: none;
-}
 .hg-rail-tools {
   margin-top: auto;
   display: grid;
   gap: 2px;
   padding-top: var(--hg-space-3);
-  border-top: 1px solid var(--hg-glass-edge);
+  border-top: 1px solid var(--hg-line);
+}
+.hg-rail-you {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+.hg-rail-you > :first-child {
+  flex: 1;
+}
+.hg-rail-out {
+  flex: none;
+  justify-content: center;
 }
 
 .hg-rail-item {
@@ -519,11 +563,12 @@ async function signOut() {
   display: flex;
   align-items: center;
   gap: var(--hg-space-3);
-  min-height: 2.5rem;
+  min-height: 2.25rem;
+  min-width: 0;
   width: 100%;
   padding: 0 var(--hg-space-3);
   border: 0;
-  border-radius: var(--hg-radius-sm);
+  border-radius: var(--hg-radius-md);
   background: transparent;
   color: var(--hg-ink-muted);
   font: inherit;
@@ -533,18 +578,33 @@ async function signOut() {
   cursor: pointer;
   transition:
     color var(--hg-motion-fast) var(--hg-motion-easing),
-    background-color var(--hg-motion-fast) var(--hg-motion-easing);
+    background-color var(--hg-motion-fast) var(--hg-motion-easing),
+    scale var(--hg-motion-snap) var(--hg-motion-spring);
+}
+.hg-rail-item.hg-rail-out {
+  width: 2.5rem;
+  padding: 0;
+}
+.hg-rail-item .hg-icon {
+  flex: none;
+}
+/* Menu lives only in the phone bar. */
+.hg-rail-item.hg-rail-menu {
+  display: none;
+}
+.hg-rail-item:active,
+.hg-rail-search:active {
+  transition-duration: var(--hg-motion-press);
 }
 .hg-rail-item:hover {
   color: var(--hg-ink);
   background: color-mix(in srgb, var(--hg-raised) 70%, transparent);
 }
-.hg-rail-status {
-  cursor: default;
-}
-.hg-rail-status:hover {
-  background: transparent;
-  color: var(--hg-ink-muted);
+@media (any-pointer: coarse) {
+  .hg-rail-item,
+  .hg-rail-search {
+    min-height: 2.75rem;
+  }
 }
 .hg-rail-label {
   min-width: 0;
@@ -559,13 +619,15 @@ async function signOut() {
   left: calc(-1 * var(--hg-space-3));
   top: 0.5rem;
   bottom: 0.5rem;
-  width: 2px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
   background: var(--hg-accent);
   transform: scaleY(0);
   transition: transform var(--hg-motion-base) var(--hg-motion-easing);
 }
 .hg-rail-nav .hg-rail-item.is-section {
   color: var(--hg-ink);
+  font-weight: var(--hg-weight-medium);
   background: color-mix(in srgb, var(--hg-accent) 10%, transparent);
 }
 .hg-rail-nav .hg-rail-item.is-section::before {
@@ -583,7 +645,7 @@ async function signOut() {
   white-space: nowrap;
   padding: 0 0.4em;
   border: 1px solid var(--hg-line);
-  border-radius: 4px;
+  border-radius: var(--hg-radius-sm);
   font-family: inherit;
   font-size: var(--hg-size-xs);
   line-height: 1.5;
@@ -603,14 +665,14 @@ async function signOut() {
   padding: 0 4px;
   display: grid;
   place-items: center;
-  border-radius: 999px;
+  border-radius: var(--hg-radius-pill);
   background: var(--hg-accent-fill);
   color: var(--hg-on-accent);
   font-size: var(--hg-size-xs);
-  font-weight: 700;
+  font-weight: var(--hg-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  box-shadow: 0 0 0 2px var(--hg-canvas);
+  box-shadow: 0 0 0 2px var(--hg-panel);
   animation: hg-count-in var(--hg-motion-base) var(--hg-motion-easing);
 }
 @keyframes hg-count-in {
@@ -618,23 +680,6 @@ async function signOut() {
     transform: scale(0.4);
     opacity: 0;
   }
-}
-.hg-rail-dot {
-  flex: none;
-  width: 19px;
-  display: grid;
-  place-items: center;
-}
-.hg-rail-dot::after {
-  content: '';
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--hg-status-building);
-}
-.hg-rail-dot.is-up::after {
-  background: var(--hg-status-ready);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hg-status-ready) 20%, transparent);
 }
 
 /* The page, on the chart. Left aligned beside the rail, as wide as it needs up to 90rem. */
@@ -667,12 +712,6 @@ async function signOut() {
   }
 }
 
-@media (max-width: 72rem) {
-  .hg-rail-kbd {
-    display: none;
-  }
-}
-
 /* Mid-size screens: the rail keeps only its icons; names show as hints and to screen readers. */
 @media (max-width: 72rem) and (min-width: 44.01rem) {
   .hg-shell {
@@ -682,22 +721,39 @@ async function signOut() {
     padding-inline: var(--hg-space-2);
     align-items: center;
   }
+  .hg-rail-top {
+    position: relative;
+    padding: 0;
+  }
   .hg-rail-brand {
-    padding: var(--hg-space-1) 0;
+    padding: 0 var(--hg-space-2);
+  }
+  .hg-rail-live {
+    position: absolute;
+    right: 0;
+    top: 0.25rem;
   }
   .hg-rail-brand :deep(.hg-brand-name),
-  .hg-rail-label {
+  .hg-rail-label,
+  .hg-rail-heading {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
-  .hg-rail-item {
+  .hg-rail-kbd {
+    display: none;
+  }
+  .hg-rail-search,
+  .hg-rail-item,
+  .hg-rail-item.hg-rail-out {
     justify-content: center;
     width: 3rem;
-    min-height: 2.75rem;
     padding: 0;
+  }
+  .hg-rail-you {
+    display: grid;
   }
   .hg-rail-nav .hg-rail-item::before {
     left: calc(-1 * var(--hg-space-2));
@@ -707,45 +763,68 @@ async function signOut() {
     margin-inline: calc(-1 * var(--hg-space-2));
     padding-inline: var(--hg-space-2);
   }
-  .hg-rail-heading {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
   .hg-rail-group + .hg-rail-group {
     padding-top: var(--hg-space-2);
     border-top: 1px solid var(--hg-line);
   }
 }
 
-/* Phones: a slim bar at the top, the navigation in a bar along the bottom within thumb reach. */
+/* A phone on its side: too short for the rail's three parts, so it scrolls as one. */
+@media (max-height: 34rem) and (min-width: 44.01rem) {
+  .hg-rail {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .hg-rail-nav {
+    flex: none;
+    overflow: visible;
+  }
+  .hg-rail-tools {
+    margin-top: 0;
+  }
+}
+
+/* Phones: a slim bar at the top with search, alerts and you; the places in a bar along the
+   bottom, within thumb reach. */
 @media (max-width: 44rem) {
   .hg-shell {
     display: block;
   }
   .hg-rail {
-    height: 3.25rem;
+    height: calc(3.25rem + env(safe-area-inset-top));
     flex-direction: row;
     align-items: center;
     gap: 0;
-    padding: 0 var(--hg-space-2) 0 var(--hg-space-3);
-  }
-  .hg-rail::before {
+    padding: env(safe-area-inset-top) var(--hg-space-2) 0 var(--hg-space-3);
     border-right: 0;
-    border-bottom: 1px solid var(--hg-glass-edge);
+    border-bottom: 1px solid var(--hg-line);
+  }
+  /* With very large text the name gives way, never the buttons. */
+  .hg-rail-top {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    justify-content: flex-start;
+    gap: var(--hg-space-3);
   }
   .hg-rail-brand {
     padding: 0;
   }
+  /* The dot shows on a phone only when something is wrong. */
+  .hg-rail-live.is-up,
+  .hg-rail-kbd,
+  .hg-rail-tools .is-wide {
+    display: none;
+  }
   .hg-rail-tools {
-    margin: 0 0 0 auto;
+    margin: 0;
     padding: 0;
     border: 0;
     display: flex;
     gap: 0;
   }
+  .hg-rail-search .hg-rail-label,
   .hg-rail-tools .hg-rail-label {
     position: absolute;
     width: 1px;
@@ -753,11 +832,18 @@ async function signOut() {
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
+  .hg-rail-tools {
+    flex: none;
+  }
+  .hg-rail-search,
   .hg-rail-tools .hg-rail-item {
+    flex: none;
     width: 2.75rem;
     min-height: 2.75rem;
     justify-content: center;
     padding: 0;
+    border: 0;
+    background: transparent;
   }
   .hg-rail-nav {
     position: fixed;
@@ -770,10 +856,8 @@ async function signOut() {
     margin: 0;
     padding: 0 var(--hg-space-1) env(safe-area-inset-bottom);
     overflow: visible;
-    background: var(--hg-glass);
-    border-top: 1px solid var(--hg-glass-edge);
-    -webkit-backdrop-filter: blur(14px) saturate(1.2);
-    backdrop-filter: blur(14px) saturate(1.2);
+    background: var(--hg-panel);
+    border-top: 1px solid var(--hg-line);
     scrollbar-width: none;
   }
   .hg-rail-nav .hg-rail-group {
@@ -783,11 +867,13 @@ async function signOut() {
   .hg-rail-nav .hg-rail-item:not(.is-phone) {
     display: none;
   }
-  .hg-rail-menu {
+  .hg-rail-item.hg-rail-menu {
     display: flex;
   }
   .hg-rail-nav .hg-rail-item {
-    flex: 1 0 4rem;
+    --hg-press: 0.92;
+    flex: 1 1 4rem;
+    overflow: hidden;
     flex-direction: column;
     justify-content: center;
     gap: 0.15rem;
@@ -795,6 +881,9 @@ async function signOut() {
     padding: 0 var(--hg-space-1);
     font-size: var(--hg-size-xs);
     text-align: center;
+  }
+  .hg-rail-nav .hg-rail-label {
+    max-width: 100%;
   }
   .hg-rail-nav .hg-rail-item:hover {
     background: transparent;
@@ -805,7 +894,8 @@ async function signOut() {
     top: 0;
     bottom: auto;
     width: auto;
-    height: 2px;
+    height: 3px;
+    border-radius: 0 0 2px 2px;
     transform: scaleX(0);
   }
   .hg-rail-nav .hg-rail-item.is-section::before {
@@ -817,71 +907,5 @@ async function signOut() {
   .hg-shell-main {
     padding: var(--hg-space-5) var(--hg-space-4) calc(5.5rem + env(safe-area-inset-bottom));
   }
-}
-
-/* The phone menu: a sheet over the page with every place, in its groups. */
-.hg-phone-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  background: color-mix(in srgb, var(--hg-canvas) 60%, transparent);
-}
-.hg-phone-menu {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 31;
-  max-height: 85dvh;
-  overflow-y: auto;
-  padding: var(--hg-space-4) var(--hg-space-4) calc(var(--hg-space-5) + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--hg-line);
-  border-radius: var(--hg-radius-xl) var(--hg-radius-xl) 0 0;
-  background: var(--hg-panel);
-  box-shadow: var(--hg-shadow-3);
-}
-.hg-phone-menu-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--hg-space-3);
-}
-.hg-phone-menu-close {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 0;
-  border-radius: var(--hg-radius-md);
-  background: transparent;
-  color: var(--hg-ink-muted);
-  cursor: pointer;
-}
-.hg-phone-group {
-  display: grid;
-  gap: 2px;
-  padding: var(--hg-space-2) 0;
-}
-.hg-phone-group + .hg-phone-group {
-  border-top: 1px solid var(--hg-line);
-}
-.hg-phone-group .hg-rail-heading {
-  padding-top: var(--hg-space-2);
-}
-.hg-phone-item {
-  display: flex;
-  align-items: center;
-  gap: var(--hg-space-3);
-  min-height: 2.75rem;
-  padding: 0 var(--hg-space-3);
-  border-radius: var(--hg-radius-md);
-  color: var(--hg-ink);
-  text-decoration: none;
-}
-.hg-phone-item[aria-current='page'] {
-  background: color-mix(in srgb, var(--hg-accent) 10%, transparent);
-}
-.hg-phone-item[aria-current='page'] .hg-icon {
-  color: var(--hg-accent);
 }
 </style>

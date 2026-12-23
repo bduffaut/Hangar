@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { fillBuckets } from './series.ts'
+import { binaryScale, fillBuckets, tickWords } from './series.ts'
+
+const MB = 1024 ** 2
+
+describe('a chart axis', () => {
+  it('steps bytes in powers of two, with room for the highest reading', () => {
+    expect(binaryScale(63 * MB)).toEqual({ step: 32 * MB, max: 64 * MB })
+    expect(binaryScale(288 * MB)).toEqual({ step: 128 * MB, max: 384 * MB })
+  })
+  it('has an axis before there are readings', () => {
+    expect(binaryScale(0).max).toBeGreaterThan(0)
+  })
+  it('leaves out decimals that say nothing', () => {
+    expect(tickWords('50.0%')).toBe('50%')
+    expect(tickWords('32.0 MB')).toBe('32 MB')
+    expect(tickWords('1.5 GB')).toBe('1.5 GB')
+    expect(tickWords('1.05 s')).toBe('1.05 s')
+  })
+})
 
 describe('fillBuckets', () => {
   it('has one entry per bucket, oldest first, with gaps where nothing was measured', () => {

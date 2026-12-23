@@ -67,11 +67,12 @@ test('pictures for the app guides', async ({ page }) => {
 
   // An app with a private https:// address, on the Tailscale name.
   await page.goto('/tour/projects/vaultwarden/settings')
+  await page.locator('a[href="#ps-https"]').first().click()
   await expect(page.getByText('Private https:// address').first()).toBeVisible()
   await page.getByText('Private https:// address').first().scrollIntoViewIfNeeded()
   await shoot(page, 'vaultwarden-address')
 
   await page.goto('/tour/projects/immich')
   await expect(page.getByText('Version v3.5.0 is out. This app runs v3.4.2.')).toBeVisible()
-  await shoot(page, 'immich-update', { y: 0, height: 380 })
+  await shoot(page, 'immich-update', { y: 0, height: 500 })
 })

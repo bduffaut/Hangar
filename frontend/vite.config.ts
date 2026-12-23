@@ -1,6 +1,7 @@
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin } from 'vite'
 import { contract } from '../packages/shared/src/contract.ts'
+import { hoverOnlyWhereItExists } from './src/lib/hover.ts'
 
 /**
  * The client needs only each endpoint's method, path and access level (D75). Working them out
@@ -27,6 +28,7 @@ function endpoints(): Plugin {
 
 export default defineConfig({
   plugins: [vue(), endpoints()],
+  css: { postcss: { plugins: [hoverOnlyWhereItExists()] } },
   server: {
     port: 5173,
     proxy: { '/api': { target: 'http://localhost:3000', ws: true } },

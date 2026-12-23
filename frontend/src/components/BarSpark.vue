@@ -5,7 +5,13 @@ import { computed } from 'vue'
 // (100 for percentages); otherwise it follows the largest value. Decorative: the reading next to
 // it carries the number for screen readers.
 const props = withDefaults(
-  defineProps<{ values: (number | null)[]; max?: number; bars?: number }>(),
+  defineProps<{
+    values: (number | null)[]
+    max?: number
+    bars?: number
+    /** Draws the room left up to `max` behind the bars, so a low reading is not empty space. */
+    track?: boolean
+  }>(),
   {
     bars: 32,
   },
@@ -19,7 +25,7 @@ const top = computed(() => props.max ?? Math.max(1, ...shown.value.map((v) => v 
 </script>
 
 <template>
-  <span class="hg-spark" aria-hidden="true">
+  <span class="hg-spark" :class="{ 'has-track': track }" aria-hidden="true">
     <span
       v-for="(value, i) in shown"
       :key="i"
@@ -45,6 +51,11 @@ const top = computed(() => props.max ?? Math.max(1, ...shown.value.map((v) => v 
 }
 .hg-spark span.is-now {
   background: var(--hg-accent);
+}
+/* A quiet panel behind the bars: how much is left, at a glance. */
+.hg-spark.has-track {
+  border-radius: var(--hg-radius-sm);
+  background: color-mix(in srgb, var(--hg-raised) 45%, transparent);
 }
 .hg-spark span.is-empty {
   background: var(--hg-line);

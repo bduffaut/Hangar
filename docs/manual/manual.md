@@ -7,7 +7,8 @@ the app guides) come after the manual in the same list.
 ## Where things are
 
 The dashboard has a menu down the left side, in groups. On a phone, the four places used most are
-in a bar along the bottom, and **Menu** opens the rest.
+in a bar along the bottom, and **Menu** opens the rest in a sheet: drag it down, or tap beside it, to
+put it away.
 
 | Menu item       | What you do there                                                               |
 | --------------- | ------------------------------------------------------------------------------- |
@@ -27,8 +28,13 @@ in a bar along the bottom, and **Menu** opens the rest.
 | **Help**        |                                                                                 |
 | Guide           | This manual.                                                                    |
 
-Your account (password, GitHub, sessions, alerts, how the dashboard looks) is at the bottom of
-the menu, with search, the bell for alerts, and **Sign out**.
+Search is at the top of the menu, with a small dot beside the name Hangar: green while what you see
+is live, amber while it is reconnecting. At the bottom are the bell for **Alerts**, **Help**, your
+account (password, GitHub, sessions, alerts, how the dashboard looks) and, beside your name, the
+button to **Sign out**.
+
+On a phone, search, alerts and your account are along the top. **Help** and **Sign out** are at the
+end of **Menu**.
 
 Pages inside another page show where they are above their title, like **Your apps / blog**. Each
 part of that line is a link back.
@@ -51,7 +57,7 @@ the app's page, or an address to open the app itself. **Add an app** is at the t
 
 ## Help beside each page
 
-Most pages have an **Info** link beside their title. It opens the help panel with a few lines on
+Most pages have an **Info** button beside their title. It opens the help panel with a few lines on
 what the page is for and a link to the chapter here that says more. **Help** in the menu opens and
 closes the panel; it stays open from page to page until you close it.
 

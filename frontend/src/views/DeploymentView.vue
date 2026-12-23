@@ -293,7 +293,7 @@ async function rollback() {
           <dd>
             <code>{{ shortSha(deployment.commitSha) }}</code>
           </dd>
-          <dt>Commit</dt>
+          <dt>Message</dt>
           <dd>
             {{ deployment.commitMessage ?? 'Reading commit details…'
             }}<span v-if="deployment.commitAuthor" class="hg-muted"
@@ -316,7 +316,6 @@ async function rollback() {
       <section class="hg-recorder-section" aria-labelledby="recorder-title">
         <h2 id="recorder-title" class="hg-recorder-title">
           {{ flightRecorderCopy.title }}
-          <span class="hg-muted">{{ flightRecorderCopy.meaning }}</span>
         </h2>
         <LogViewer
           ref="recorder"
