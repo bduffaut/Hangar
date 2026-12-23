@@ -264,7 +264,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-build'"
         id="ps-build"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         :data-section="isImage ? 'Image' : 'Build'"
       >
         <HgPanel
@@ -365,7 +365,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-addresses'"
         id="ps-addresses"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Addresses"
       >
         <template v-if="!project.web">
@@ -445,7 +445,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-https'"
         id="ps-https"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Private https"
       >
         <HttpsEditor :project="project" />
@@ -453,7 +453,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-databases'"
         id="ps-databases"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Databases"
       >
         <DatabasesEditor :project="project" />
@@ -461,7 +461,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-storage'"
         id="ps-storage"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Storage"
       >
         <StorageEditor :project="project" />
@@ -469,7 +469,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-backups'"
         id="ps-backups"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Backups"
       >
         <AppBackups :project="project" />
@@ -477,7 +477,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-devices'"
         id="ps-devices"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="USB device"
       >
         <DeviceEditor v-if="session.isAdmin && project.devices.length" :project="project" />
@@ -485,7 +485,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-visitors'"
         id="ps-visitors"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Visitors"
       >
         <VisitorsSwitch :project="project" />
@@ -493,7 +493,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-widget'"
         id="ps-widget"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Widget"
       >
         <AppWidgetSetup :project="project" />
@@ -501,7 +501,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-webhook'"
         id="ps-webhook"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Webhook"
       >
         <HgPanel
@@ -529,7 +529,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-advanced'"
         id="ps-advanced"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Advanced"
       >
         <AdvancedSettings :project="project" />
@@ -537,7 +537,7 @@ async function goTo(id: string) {
       <section
         v-show="activeSection === 'ps-team'"
         id="ps-team"
-        class="hg-settings-section"
+        class="hg-settings-section hg-swap"
         data-section="Team"
       >
         <AppTeam :project="project" />
@@ -546,7 +546,7 @@ async function goTo(id: string) {
         <section
           v-show="activeSection === 'ps-move'"
           id="ps-move"
-          class="hg-settings-section"
+          class="hg-settings-section hg-swap"
           data-section="Move"
         >
           <AppMove :project="project" />
@@ -554,7 +554,7 @@ async function goTo(id: string) {
         <section
           v-show="activeSection === 'ps-delete'"
           id="ps-delete"
-          class="hg-settings-section"
+          class="hg-settings-section hg-swap"
           data-section="Delete"
         >
           <HgPanel title="Delete app" class="hg-danger">

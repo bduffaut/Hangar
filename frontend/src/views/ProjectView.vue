@@ -378,9 +378,6 @@ const context = computed(() => {
   color: var(--hg-ink);
   font-weight: var(--hg-weight-medium);
   text-decoration: none;
-  transition:
-    background-color var(--hg-motion-fast) var(--hg-motion-easing),
-    scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
 .hg-open-app.is-primary {
   background: var(--hg-accent-fill);

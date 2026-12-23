@@ -232,10 +232,12 @@ const count = (n: number) => n.toLocaleString()
   border-bottom: 1px solid color-mix(in srgb, var(--hg-glass-edge) 60%, transparent);
 }
 .hg-visitors-sites a:hover .hg-visitors-name {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-decoration-color: currentColor;
 }
 .hg-visitors-name {
+  text-decoration: underline transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--hg-motion-fast) var(--hg-motion-easing);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

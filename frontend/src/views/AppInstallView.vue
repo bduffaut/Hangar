@@ -49,6 +49,7 @@ import { useProjectsStore } from '../stores/projects.ts'
 import { useSessionStore } from '../stores/session.ts'
 import {
   BaseButton,
+  BaseExpand,
   BaseField,
   BaseIcon,
   BaseInput,
@@ -732,46 +733,48 @@ async function install() {
           <p v-else-if="!addingLibrary" class="hg-form-note">
             No libraries yet. A library is a folder on this computer, like /srv/media/movies.
           </p>
-          <div v-if="addingLibrary || !libraries.length" class="hg-form-library">
-            <BaseField label="Name" for="ai-lib-name">
-              <BaseInput id="ai-lib-name" v-model="newLibrary.name" placeholder="Movies" />
-            </BaseField>
-            <BaseField label="Folder on this computer" for="ai-lib-path" :error="newPathProblem">
-              <BaseInput
-                id="ai-lib-path"
-                v-model="newLibrary.path"
-                mono
-                placeholder="/srv/media/movies"
-              />
-            </BaseField>
-            <BaseMessage v-if="libraryError" tone="error">{{ libraryError }}</BaseMessage>
-            <div class="hg-form-row-actions">
+          <BaseExpand swap>
+            <div v-if="addingLibrary || !libraries.length" class="hg-form-library">
+              <BaseField label="Name" for="ai-lib-name">
+                <BaseInput id="ai-lib-name" v-model="newLibrary.name" placeholder="Movies" />
+              </BaseField>
+              <BaseField label="Folder on this computer" for="ai-lib-path" :error="newPathProblem">
+                <BaseInput
+                  id="ai-lib-path"
+                  v-model="newLibrary.path"
+                  mono
+                  placeholder="/srv/media/movies"
+                />
+              </BaseField>
+              <BaseMessage v-if="libraryError" tone="error">{{ libraryError }}</BaseMessage>
+              <div class="hg-form-row-actions">
+                <BaseButton
+                  size="sm"
+                  icon="folder"
+                  label="Add library"
+                  :loading="libraryBusy"
+                  :disabled="!newLibrary.name.trim() || !newLibrary.path.trim() || !!newPathProblem"
+                  @click="addLibrary"
+                />
+                <BaseButton
+                  v-if="libraries.length"
+                  size="sm"
+                  variant="ghost"
+                  label="Cancel"
+                  @click="addingLibrary = false"
+                />
+              </div>
+            </div>
+            <div v-else>
               <BaseButton
-                size="sm"
-                icon="folder"
-                label="Add library"
-                :loading="libraryBusy"
-                :disabled="!newLibrary.name.trim() || !newLibrary.path.trim() || !!newPathProblem"
-                @click="addLibrary"
-              />
-              <BaseButton
-                v-if="libraries.length"
                 size="sm"
                 variant="ghost"
-                label="Cancel"
-                @click="addingLibrary = false"
+                icon="plus"
+                label="Add another library"
+                @click="addingLibrary = true"
               />
             </div>
-          </div>
-          <div v-else>
-            <BaseButton
-              size="sm"
-              variant="ghost"
-              icon="plus"
-              label="Add another library"
-              @click="addingLibrary = true"
-            />
-          </div>
+          </BaseExpand>
           <BaseMessage v-if="!libraries.length && serverErrors.library" tone="error">{{
             serverErrors.library
           }}</BaseMessage>
@@ -1517,6 +1520,9 @@ async function install() {
   font-weight: var(--hg-weight-bold);
   list-style: none;
 }
+.hg-more summary:hover {
+  color: var(--hg-accent);
+}
 .hg-more summary::-webkit-details-marker {
   display: none;
 }
@@ -1529,7 +1535,7 @@ async function install() {
   transform: rotate(-45deg);
   transition: transform var(--hg-motion-fast) var(--hg-motion-easing);
 }
-.hg-more[open] summary::before {
+.hg-more[open]:not([data-closing]) summary::before {
   transform: rotate(45deg);
 }
 .hg-more summary:focus-visible {

@@ -10,7 +10,7 @@ import { BaseIcon } from '../../ui/index.ts'
 <template>
   <header class="hg-sitebar">
     <div class="hg-sitebar-inner">
-      <RouterLink :to="{ name: 'welcome' }" class="hg-sitebar-home" aria-label="Hangar home">
+      <RouterLink :to="{ name: 'welcome' }" class="hg-sitebar-home hg-press" aria-label="Hangar home">
         <BrandMark />
       </RouterLink>
       <nav class="hg-sitebar-links" aria-label="Site">
@@ -57,6 +57,9 @@ import { BaseIcon } from '../../ui/index.ts'
   color: var(--hg-ink);
   text-decoration: none;
 }
+.hg-sitebar-home:hover {
+  opacity: 0.8;
+}
 .hg-sitebar-links {
   display: flex;
   align-items: center;
@@ -72,7 +75,6 @@ import { BaseIcon } from '../../ui/index.ts'
   color: var(--hg-ink-muted);
   font-size: var(--hg-size-base);
   text-decoration: none;
-  transition: color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-sitebar-links a:hover,
 .hg-sitebar-links a.is-here {

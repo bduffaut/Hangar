@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useClipboard } from '../composables/useClipboard.ts'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
+import { closeDetails } from '../lib/expand.ts'
 import type { GuideGroup } from '../lib/guides.ts'
 import { BaseIcon } from '../ui/index.ts'
 
@@ -142,7 +143,7 @@ function follow(event: MouseEvent) {
 
 /** On narrow screens the guide list and the sections are menus that close once used. */
 function closeMenu(event: Event) {
-  ;(event.currentTarget as HTMLElement).closest('details')?.removeAttribute('open')
+  closeDetails((event.currentTarget as HTMLElement).closest('details'))
 }
 </script>
 
@@ -304,7 +305,6 @@ function closeMenu(event: Event) {
   text-decoration: none;
   font-size: var(--hg-size-base);
   line-height: 1.4;
-  transition: color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-docs-group a:hover,
 .hg-docs-toc a:hover,
@@ -576,7 +576,6 @@ function closeMenu(event: Event) {
   border-top: 2px solid var(--hg-glass-edge);
   color: var(--hg-ink);
   text-decoration: none;
-  transition: border-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-docs-pager-link:hover {
   border-top-color: var(--hg-accent);
@@ -667,7 +666,7 @@ function closeMenu(event: Event) {
   grid-row: 1 / span 2;
   transition: transform var(--hg-motion-base) var(--hg-motion-easing);
 }
-.hg-docs-menu[open] summary :deep(svg) {
+.hg-docs-menu[open]:not([data-closing]) summary :deep(svg) {
   transform: rotate(180deg);
 }
 .hg-docs-menu .hg-docs-groups,

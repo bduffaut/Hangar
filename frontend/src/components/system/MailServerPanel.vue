@@ -10,6 +10,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api, messageOf } from '../../api/client.ts'
 import {
   BaseButton,
+  BaseExpand,
   BaseField,
   BaseInput,
   BaseMessage,
@@ -105,71 +106,73 @@ async function remove() {
     <BaseSkeleton v-if="!view && !error" height="3rem" />
     <BaseMessage v-if="error" tone="error">{{ error }}</BaseMessage>
     <template v-if="view">
-      <div v-if="!editing" class="hg-mail-summary">
-        <p v-if="saved" class="hg-mail-line">
-          <strong>{{ saved.from }}</strong>
-          <span class="hg-muted">
-            through <code>{{ saved.host }}:{{ saved.port }}</code
-            >,
-            {{ mailCopy.securities[saved.security] }}
-          </span>
-        </p>
-        <p v-else class="hg-muted hg-mail-line">{{ mailCopy.none }}</p>
-        <div class="hg-mail-actions">
-          <BaseButton
-            variant="secondary"
-            :label="saved ? 'Change' : mailCopy.add"
-            @click="editing = true"
-          />
-          <BaseButton
-            v-if="saved"
-            variant="ghost"
-            :loading="busy === 'remove'"
-            :label="mailCopy.remove"
-            @click="remove"
-          />
+      <BaseExpand swap>
+        <div v-if="!editing" class="hg-mail-summary">
+          <p v-if="saved" class="hg-mail-line">
+            <strong>{{ saved.from }}</strong>
+            <span class="hg-muted">
+              through <code>{{ saved.host }}:{{ saved.port }}</code
+              >,
+              {{ mailCopy.securities[saved.security] }}
+            </span>
+          </p>
+          <p v-else class="hg-muted hg-mail-line">{{ mailCopy.none }}</p>
+          <div class="hg-mail-actions">
+            <BaseButton
+              variant="secondary"
+              :label="saved ? 'Change' : mailCopy.add"
+              @click="editing = true"
+            />
+            <BaseButton
+              v-if="saved"
+              variant="ghost"
+              :loading="busy === 'remove'"
+              :label="mailCopy.remove"
+              @click="remove"
+            />
+          </div>
+          <p v-if="saved" class="hg-muted hg-mail-hint">{{ mailCopy.testHint }}</p>
         </div>
-        <p v-if="saved" class="hg-muted hg-mail-hint">{{ mailCopy.testHint }}</p>
-      </div>
 
-      <form v-else class="hg-mail-form" @submit.prevent="save">
-        <div class="hg-mail-row">
-          <BaseField :label="mailCopy.host" for="mail-host" :help="mailCopy.hostHelp">
-            <BaseInput id="mail-host" v-model="host" mono placeholder="smtp.example.com" />
+        <form v-else class="hg-mail-form" @submit.prevent="save">
+          <div class="hg-mail-row">
+            <BaseField :label="mailCopy.host" for="mail-host" :help="mailCopy.hostHelp">
+              <BaseInput id="mail-host" v-model="host" mono placeholder="smtp.example.com" />
+            </BaseField>
+            <BaseField :label="mailCopy.port" for="mail-port">
+              <BaseInput id="mail-port" v-model="port" inputmode="numeric" mono />
+            </BaseField>
+          </div>
+          <BaseField :label="mailCopy.security" for="mail-security" :help="mailCopy.securityHelp">
+            <BaseSegmented
+              id="mail-security"
+              :model-value="security"
+              :options="securities"
+              :label="mailCopy.security"
+              @update:model-value="pickSecurity"
+            />
           </BaseField>
-          <BaseField :label="mailCopy.port" for="mail-port">
-            <BaseInput id="mail-port" v-model="port" inputmode="numeric" mono />
+          <div class="hg-mail-row is-even">
+            <BaseField :label="mailCopy.username" for="mail-user">
+              <BaseInput id="mail-user" v-model="username" autocomplete="off" />
+            </BaseField>
+            <BaseField
+              :label="mailCopy.password"
+              for="mail-password"
+              :help="saved?.hasPassword ? mailCopy.passwordKept : mailCopy.passwordHelp"
+            >
+              <BasePassword id="mail-password" v-model="password" autocomplete="new-password" />
+            </BaseField>
+          </div>
+          <BaseField :label="mailCopy.from" for="mail-from" :help="mailCopy.fromHelp">
+            <BaseInput id="mail-from" v-model="from" placeholder="Hangar <hangar@example.com>" />
           </BaseField>
-        </div>
-        <BaseField :label="mailCopy.security" for="mail-security" :help="mailCopy.securityHelp">
-          <BaseSegmented
-            id="mail-security"
-            :model-value="security"
-            :options="securities"
-            :label="mailCopy.security"
-            @update:model-value="pickSecurity"
-          />
-        </BaseField>
-        <div class="hg-mail-row is-even">
-          <BaseField :label="mailCopy.username" for="mail-user">
-            <BaseInput id="mail-user" v-model="username" autocomplete="off" />
-          </BaseField>
-          <BaseField
-            :label="mailCopy.password"
-            for="mail-password"
-            :help="saved?.hasPassword ? mailCopy.passwordKept : mailCopy.passwordHelp"
-          >
-            <BasePassword id="mail-password" v-model="password" autocomplete="new-password" />
-          </BaseField>
-        </div>
-        <BaseField :label="mailCopy.from" for="mail-from" :help="mailCopy.fromHelp">
-          <BaseInput id="mail-from" v-model="from" placeholder="Hangar <hangar@example.com>" />
-        </BaseField>
-        <div class="hg-mail-actions">
-          <BaseButton type="submit" :loading="busy === 'save'" :label="mailCopy.save" />
-          <BaseButton variant="ghost" label="Cancel" @click="apply(view)" />
-        </div>
-      </form>
+          <div class="hg-mail-actions">
+            <BaseButton type="submit" :loading="busy === 'save'" :label="mailCopy.save" />
+            <BaseButton variant="ghost" label="Cancel" @click="apply(view)" />
+          </div>
+        </form>
+      </BaseExpand>
     </template>
   </HgPanel>
 </template>

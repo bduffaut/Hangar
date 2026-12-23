@@ -117,9 +117,10 @@ watch(
     openedFrom = document.activeElement as HTMLElement | null
     query.value = ''
     highlight.value = 0
-    void loadGuide()
     await nextTick()
     input.value?.focus()
+    // Once it has opened: reading the Guide during the movement makes it stutter.
+    setTimeout(() => void loadGuide(), 300)
   },
   { immediate: true },
 )
@@ -160,7 +161,7 @@ function onKey(event: KeyboardEvent) {
 
 <template>
   <Teleport to="body">
-    <Transition name="hg-palette">
+    <Transition name="hg-palette" appear>
       <div v-if="visible" class="hg-palette-mask" @mousedown.self="visible = false">
         <div
           class="hg-palette"
@@ -302,6 +303,8 @@ function onKey(event: KeyboardEvent) {
   font: inherit;
   text-align: left;
   cursor: pointer;
+  /* The highlight follows the arrow keys at once. */
+  transition: scale var(--hg-motion-snap) var(--hg-motion-spring);
 }
 .hg-palette-row.is-on {
   background: color-mix(in srgb, var(--hg-accent) 12%, transparent);
@@ -369,7 +372,9 @@ kbd {
   font-size: 0.85em;
   line-height: 1.5;
 }
-.hg-palette-enter-active,
+.hg-palette-enter-active {
+  transition: opacity var(--hg-motion-base) var(--hg-motion-easing);
+}
 .hg-palette-leave-active {
   transition: opacity var(--hg-motion-fast) var(--hg-motion-easing);
 }

@@ -14,6 +14,7 @@ import { useProjectsStore } from '../../stores/projects.ts'
 import HgPanel from '../HgPanel.vue'
 import {
   BaseButton,
+  BaseExpand,
   BaseField,
   BaseInput,
   BaseMessage,
@@ -159,85 +160,87 @@ async function save() {
       {{ open ? 'Hide advanced settings' : 'Show advanced settings' }}
       <span v-if="count && !open" class="hg-muted">({{ count }} set)</span>
     </button>
-    <form v-if="open" id="advanced-fields" class="hg-advanced" @submit.prevent="save">
-      <BaseField
-        label="CPU limit"
-        for="adv-cpus"
-        help="Cores it may use, like 1.5. No limit when empty."
-        :error="cpusError"
-      >
-        <BaseInput id="adv-cpus" v-model="cpus" inputmode="text" placeholder="No limit" />
-      </BaseField>
-      <BaseField
-        label="Restart"
-        for="adv-restart"
-        help="What happens when the app's process exits."
-      >
-        <BaseSelect
-          id="adv-restart"
-          v-model="restart"
-          :options="restartOptions"
-          placeholder="Unless stopped (default)"
-        />
-      </BaseField>
-      <BaseField
-        label="Health check path"
-        for="adv-health-path"
-        help="Hangar waits for this to answer with success before switching over. Any answer at / counts when empty."
-        :error="pathError"
-      >
-        <BaseInput id="adv-health-path" v-model="healthPath" mono placeholder="/" />
-      </BaseField>
-      <BaseField
-        label="Health check time"
-        for="adv-health-timeout"
-        help="Seconds a new version has to answer before the deploy fails."
-        :error="timeoutError"
-      >
-        <BaseInput
-          id="adv-health-timeout"
-          v-model="healthTimeout"
-          inputmode="numeric"
-          :placeholder="project.kind === 'image' ? '180' : '60'"
-        />
-      </BaseField>
-      <BaseField
-        v-if="canCopy"
-        label="Copies"
-        for="adv-replicas"
-        help="Copies of the app that share its address, so one can stop without visitors noticing. Changes right away. Not for an app that keeps its own storage."
-        :error="replicasError"
-      >
-        <BaseInput id="adv-replicas" v-model="replicas" inputmode="numeric" placeholder="1" />
-      </BaseField>
-      <template v-if="isSource">
+    <BaseExpand>
+      <form v-if="open" id="advanced-fields" class="hg-advanced" @submit.prevent="save">
         <BaseField
-          label="Build command"
-          for="adv-build"
-          help="Replaces the build step Hangar detected. Not used when the repository has a Dockerfile."
-          class="hg-advanced-wide"
+          label="CPU limit"
+          for="adv-cpus"
+          help="Cores it may use, like 1.5. No limit when empty."
+          :error="cpusError"
         >
-          <BaseInput id="adv-build" v-model="buildCommand" mono placeholder="Detected" />
+          <BaseInput id="adv-cpus" v-model="cpus" inputmode="text" placeholder="No limit" />
         </BaseField>
         <BaseField
-          label="Start command"
-          for="adv-start"
-          help="Replaces the start command Hangar detected."
-          class="hg-advanced-wide"
+          label="Restart"
+          for="adv-restart"
+          help="What happens when the app's process exits."
         >
-          <BaseInput id="adv-start" v-model="startCommand" mono placeholder="Detected" />
+          <BaseSelect
+            id="adv-restart"
+            v-model="restart"
+            :options="restartOptions"
+            placeholder="Unless stopped (default)"
+          />
         </BaseField>
-      </template>
-      <BaseMessage v-if="error" tone="error" class="hg-advanced-wide">{{ error }}</BaseMessage>
-      <div class="hg-advanced-wide">
-        <BaseButton
-          type="submit"
-          label="Save advanced settings"
-          :loading="busy"
-          :disabled="invalid"
-        />
-      </div>
-    </form>
+        <BaseField
+          label="Health check path"
+          for="adv-health-path"
+          help="Hangar waits for this to answer with success before switching over. Any answer at / counts when empty."
+          :error="pathError"
+        >
+          <BaseInput id="adv-health-path" v-model="healthPath" mono placeholder="/" />
+        </BaseField>
+        <BaseField
+          label="Health check time"
+          for="adv-health-timeout"
+          help="Seconds a new version has to answer before the deploy fails."
+          :error="timeoutError"
+        >
+          <BaseInput
+            id="adv-health-timeout"
+            v-model="healthTimeout"
+            inputmode="numeric"
+            :placeholder="project.kind === 'image' ? '180' : '60'"
+          />
+        </BaseField>
+        <BaseField
+          v-if="canCopy"
+          label="Copies"
+          for="adv-replicas"
+          help="Copies of the app that share its address, so one can stop without visitors noticing. Changes right away. Not for an app that keeps its own storage."
+          :error="replicasError"
+        >
+          <BaseInput id="adv-replicas" v-model="replicas" inputmode="numeric" placeholder="1" />
+        </BaseField>
+        <template v-if="isSource">
+          <BaseField
+            label="Build command"
+            for="adv-build"
+            help="Replaces the build step Hangar detected. Not used when the repository has a Dockerfile."
+            class="hg-advanced-wide"
+          >
+            <BaseInput id="adv-build" v-model="buildCommand" mono placeholder="Detected" />
+          </BaseField>
+          <BaseField
+            label="Start command"
+            for="adv-start"
+            help="Replaces the start command Hangar detected."
+            class="hg-advanced-wide"
+          >
+            <BaseInput id="adv-start" v-model="startCommand" mono placeholder="Detected" />
+          </BaseField>
+        </template>
+        <BaseMessage v-if="error" tone="error" class="hg-advanced-wide">{{ error }}</BaseMessage>
+        <div class="hg-advanced-wide">
+          <BaseButton
+            type="submit"
+            label="Save advanced settings"
+            :loading="busy"
+            :disabled="invalid"
+          />
+        </div>
+      </form>
+    </BaseExpand>
   </HgPanel>
 </template>
 
@@ -250,6 +253,10 @@ async function save() {
   font: inherit;
   font-size: var(--hg-size-base);
   cursor: pointer;
+}
+.hg-advanced-toggle:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .hg-advanced {
   display: grid;

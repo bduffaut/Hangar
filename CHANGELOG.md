@@ -10,6 +10,9 @@ with an installer and a `ghcr.io/bduffaut/hangar-core` image.
 
 - **Everything answers your finger (D107).** Buttons, tiles and menu items give when pressed and
   spring back, and hover colors no longer stick after a tap on a phone.
+- **Nothing snaps open or shut any more (D108).** Help slides over the page from the right and back
+  out, and questions, "Health and terminal", "More options", first steps, tabs and forms that open in
+  place all move, both ways. Hover colors fade in everywhere, and links answer a press.
 - **The phone Menu is a real sheet.** Drag or flick it down, or tap beside it. Your account, Help and
   Sign out are at its end, so the top bar holds only search, alerts and you.
 - **Search is at the top of the menu**, and Sign out sits beside your name.

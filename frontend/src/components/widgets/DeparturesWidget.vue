@@ -120,7 +120,6 @@ const lastLanded = computed(
   border-radius: var(--hg-radius-md);
   color: inherit;
   text-decoration: none;
-  transition: background-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-flight:hover {
   background: var(--hg-raised);

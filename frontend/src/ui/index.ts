@@ -2,6 +2,7 @@
 export { default as BaseButton } from './BaseButton.vue'
 export { default as BaseConfirmHost } from './BaseConfirmHost.vue'
 export { default as BaseDialog } from './BaseDialog.vue'
+export { default as BaseExpand } from './BaseExpand.vue'
 export { default as BaseField } from './BaseField.vue'
 export { default as BaseIcon, type IconName } from './BaseIcon.vue'
 export { default as BaseInput } from './BaseInput.vue'

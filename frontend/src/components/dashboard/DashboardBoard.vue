@@ -162,7 +162,6 @@ defineExpose({
   border: 1px solid var(--hg-line);
   border-radius: var(--hg-radius-md);
   cursor: grab;
-  transition: border-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-board-add-item:hover {
   border-color: color-mix(in srgb, var(--hg-accent) 60%, var(--hg-line));

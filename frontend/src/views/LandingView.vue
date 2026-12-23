@@ -845,7 +845,7 @@ const visits = [96, 112, 88, 140, 131, 104, 97, 120, 410, 268, 151, 139, 127, 16
   left: calc(50% - 1px);
   width: 2px;
 }
-.hg-faq-item[open] .hg-faq-mark::after {
+.hg-faq-item[open]:not([data-closing]) .hg-faq-mark::after {
   transform: scaleY(0);
 }
 .hg-faq-answer {

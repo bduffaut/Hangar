@@ -6,7 +6,7 @@ import CopyField from '../components/CopyField.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useDocumentTitle } from '../composables/useDocumentTitle.ts'
 import { goToGithub } from '../lib/github.ts'
-import { BaseButton, BaseIcon, BaseSkeleton } from '../ui/index.ts'
+import { BaseButton, BaseExpand, BaseIcon, BaseSkeleton } from '../ui/index.ts'
 
 // First steps, in order. Each one is checked against the real state (the private address, GitHub,
 // settings and projects), so the list checks itself off as things happen.
@@ -135,74 +135,81 @@ const chooseRepos = () =>
           </span>
         </button>
 
-        <div v-if="expanded(row.key)" class="hg-step-body">
-          <p class="hg-muted">{{ steps[row.key].body }}</p>
+        <BaseExpand>
+          <div v-if="expanded(row.key)" class="hg-step-body">
+            <p class="hg-muted">{{ steps[row.key].body }}</p>
 
-          <template v-if="row.key === 'github' && !row.done">
-            <BaseButton
-              v-if="account?.githubApp"
-              variant="primary"
-              icon="github"
-              :label="steps.github.action"
-              @click="goToGithub({ purpose: 'link' })"
-            />
-            <p v-else>
-              {{ steps.github.tokenInstead }}
-              <RouterLink :to="{ name: 'account' }">{{ steps.github.toAccount }}</RouterLink>
-            </p>
-          </template>
-
-          <template v-if="row.key === 'devices'">
-            <template v-if="settings?.privateUrl">
-              <CopyField :value="settings.privateUrl" :label="steps.devices.label" />
-              <ol class="hg-step-list">
-                <li v-for="line in steps.devices.how" :key="line">{{ line }}</li>
-              </ol>
-            </template>
-            <p v-else class="hg-muted">{{ steps.devices.noTailscale }}</p>
-          </template>
-
-          <p v-if="row.key === 'repos' && !account?.github.connected" class="hg-step-note">
-            {{ steps.repos.needsGithub }}
-          </p>
-          <div v-else-if="row.key === 'repos'" class="hg-step-actions">
-            <p v-if="row.done" class="hg-step-ok">{{ steps.repos.found(repoCount ?? 0) }}</p>
-            <BaseButton
-              v-if="account?.githubApp"
-              :variant="row.done ? 'secondary' : 'primary'"
-              icon="github"
-              :label="steps.repos.action"
-              @click="chooseRepos"
-            />
-            <BaseButton variant="ghost" icon="restart" :label="steps.repos.check" @click="check" />
-          </div>
-
-          <div v-if="row.key === 'internet' && !row.done" class="hg-step-actions">
-            <RouterLink
-              v-slot="{ navigate }"
-              :to="{ name: 'settings', params: { section: 'public' } }"
-              custom
-            >
-              <BaseButton icon="cloud" :label="steps.internet.action" @click="navigate" />
-            </RouterLink>
-            <p class="hg-muted hg-step-note">{{ steps.internet.skip }}</p>
-          </div>
-
-          <p v-if="row.key === 'firstApp' && row.done" class="hg-step-ok">
-            {{ steps.firstApp.ok }}
-          </p>
-          <div v-else-if="row.key === 'firstApp'" class="hg-step-actions">
-            <RouterLink v-slot="{ navigate }" :to="{ name: 'apps' }" custom>
+            <template v-if="row.key === 'github' && !row.done">
               <BaseButton
+                v-if="account?.githubApp"
                 variant="primary"
-                icon="grid"
-                :label="steps.firstApp.action"
-                @click="navigate"
+                icon="github"
+                :label="steps.github.action"
+                @click="goToGithub({ purpose: 'link' })"
               />
-            </RouterLink>
-            <RouterLink :to="{ name: 'publish' }">{{ steps.firstApp.orPublish }}</RouterLink>
+              <p v-else>
+                {{ steps.github.tokenInstead }}
+                <RouterLink :to="{ name: 'account' }">{{ steps.github.toAccount }}</RouterLink>
+              </p>
+            </template>
+
+            <template v-if="row.key === 'devices'">
+              <template v-if="settings?.privateUrl">
+                <CopyField :value="settings.privateUrl" :label="steps.devices.label" />
+                <ol class="hg-step-list">
+                  <li v-for="line in steps.devices.how" :key="line">{{ line }}</li>
+                </ol>
+              </template>
+              <p v-else class="hg-muted">{{ steps.devices.noTailscale }}</p>
+            </template>
+
+            <p v-if="row.key === 'repos' && !account?.github.connected" class="hg-step-note">
+              {{ steps.repos.needsGithub }}
+            </p>
+            <div v-else-if="row.key === 'repos'" class="hg-step-actions">
+              <p v-if="row.done" class="hg-step-ok">{{ steps.repos.found(repoCount ?? 0) }}</p>
+              <BaseButton
+                v-if="account?.githubApp"
+                :variant="row.done ? 'secondary' : 'primary'"
+                icon="github"
+                :label="steps.repos.action"
+                @click="chooseRepos"
+              />
+              <BaseButton
+                variant="ghost"
+                icon="restart"
+                :label="steps.repos.check"
+                @click="check"
+              />
+            </div>
+
+            <div v-if="row.key === 'internet' && !row.done" class="hg-step-actions">
+              <RouterLink
+                v-slot="{ navigate }"
+                :to="{ name: 'settings', params: { section: 'public' } }"
+                custom
+              >
+                <BaseButton icon="cloud" :label="steps.internet.action" @click="navigate" />
+              </RouterLink>
+              <p class="hg-muted hg-step-note">{{ steps.internet.skip }}</p>
+            </div>
+
+            <p v-if="row.key === 'firstApp' && row.done" class="hg-step-ok">
+              {{ steps.firstApp.ok }}
+            </p>
+            <div v-else-if="row.key === 'firstApp'" class="hg-step-actions">
+              <RouterLink v-slot="{ navigate }" :to="{ name: 'apps' }" custom>
+                <BaseButton
+                  variant="primary"
+                  icon="grid"
+                  :label="steps.firstApp.action"
+                  @click="navigate"
+                />
+              </RouterLink>
+              <RouterLink :to="{ name: 'publish' }">{{ steps.firstApp.orPublish }}</RouterLink>
+            </div>
           </div>
-        </div>
+        </BaseExpand>
       </li>
     </ol>
   </div>
@@ -323,6 +330,7 @@ const chooseRepos = () =>
   border-color: var(--hg-line);
 }
 .hg-step-head {
+  --hg-press: 0.985;
   width: 100%;
   display: flex;
   align-items: center;
@@ -334,6 +342,9 @@ const chooseRepos = () =>
   background: none;
   border: 0;
   cursor: pointer;
+}
+.hg-step-head:hover {
+  background: color-mix(in srgb, var(--hg-raised) 55%, transparent);
 }
 .hg-step-mark {
   position: relative;

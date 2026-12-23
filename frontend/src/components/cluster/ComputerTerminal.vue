@@ -13,6 +13,7 @@ import { relativeTime } from '../../lib/format.ts'
 import { nextSessionName } from '../../lib/terminal.ts'
 import {
   BaseButton,
+  BaseExpand,
   BaseField,
   BaseInput,
   BaseMessage,
@@ -195,50 +196,53 @@ async function removeKept(name: string) {
           </span>
         </li>
       </ul>
-      <div v-if="!adding" class="hg-cterm-actions">
-        <BaseButton
-          v-if="!hasClaude"
-          size="sm"
-          label="Keep Claude Code running"
-          @click="claudePreset"
-        />
-        <BaseButton
-          size="sm"
-          variant="ghost"
-          icon="plus"
-          label="Another program"
-          @click="adding = true"
-        />
-      </div>
-      <form v-else class="hg-cterm-form" @submit.prevent="saveKept">
-        <BaseMessage v-if="form.command.startsWith('claude')" tone="info">
-          Sign Claude Code in on this computer first: open a terminal, run <code>claude</code>, then
-          <code>/login</code>. Then run <code>claude remote-control</code> there once and answer its
-          two questions. After that it shows up in the Claude app on your phone and Mac.
-        </BaseMessage>
-        <BaseField label="Name" :for="`kept-name-${computer.id}`" help="Its session name.">
-          <BaseInput :id="`kept-name-${computer.id}`" v-model="form.name" autocapitalize="none" />
-        </BaseField>
-        <BaseField label="Folder" :for="`kept-folder-${computer.id}`" help="Like ~/code/hangar.">
-          <BaseInput
-            :id="`kept-folder-${computer.id}`"
-            v-model="form.folder"
-            autocapitalize="none"
+      <BaseExpand swap>
+        <div v-if="!adding" class="hg-cterm-actions">
+          <BaseButton
+            v-if="!hasClaude"
+            size="sm"
+            label="Keep Claude Code running"
+            @click="claudePreset"
           />
-        </BaseField>
-        <BaseField label="Command" :for="`kept-command-${computer.id}`">
-          <BaseInput
-            :id="`kept-command-${computer.id}`"
-            v-model="form.command"
-            autocapitalize="none"
+          <BaseButton
+            size="sm"
+            variant="ghost"
+            icon="plus"
+            label="Another program"
+            @click="adding = true"
           />
-        </BaseField>
-        <BaseMessage v-if="formError" tone="error">{{ formError }}</BaseMessage>
-        <div class="hg-cterm-actions">
-          <BaseButton type="submit" label="Keep it running" :loading="busy" />
-          <BaseButton variant="ghost" label="Cancel" @click="adding = false" />
         </div>
-      </form>
+        <form v-else class="hg-cterm-form" @submit.prevent="saveKept">
+          <BaseMessage v-if="form.command.startsWith('claude')" tone="info">
+            Sign Claude Code in on this computer first: open a terminal, run <code>claude</code>,
+            then <code>/login</code>. Then run <code>claude remote-control</code> there once and
+            answer its two questions. After that it shows up in the Claude app on your phone and
+            Mac.
+          </BaseMessage>
+          <BaseField label="Name" :for="`kept-name-${computer.id}`" help="Its session name.">
+            <BaseInput :id="`kept-name-${computer.id}`" v-model="form.name" autocapitalize="none" />
+          </BaseField>
+          <BaseField label="Folder" :for="`kept-folder-${computer.id}`" help="Like ~/code/hangar.">
+            <BaseInput
+              :id="`kept-folder-${computer.id}`"
+              v-model="form.folder"
+              autocapitalize="none"
+            />
+          </BaseField>
+          <BaseField label="Command" :for="`kept-command-${computer.id}`">
+            <BaseInput
+              :id="`kept-command-${computer.id}`"
+              v-model="form.command"
+              autocapitalize="none"
+            />
+          </BaseField>
+          <BaseMessage v-if="formError" tone="error">{{ formError }}</BaseMessage>
+          <div class="hg-cterm-actions">
+            <BaseButton type="submit" label="Keep it running" :loading="busy" />
+            <BaseButton variant="ghost" label="Cancel" @click="adding = false" />
+          </div>
+        </form>
+      </BaseExpand>
     </template>
   </div>
 </template>

@@ -182,7 +182,7 @@ const saveTunnel = (token: string | null) =>
         {{ settingsCopy.sections[key].label }}
       </RouterLink>
     </nav>
-    <div :key="section" class="hg-settings-page" :class="`is-${section}`">
+    <div :key="section" class="hg-settings-page hg-swap" :class="`is-${section}`">
       <header class="hg-settings-head">
         <h2>{{ settingsCopy.sections[section].label }}</h2>
         <p class="hg-muted">{{ settingsCopy.sections[section].description }}</p>
@@ -483,9 +483,6 @@ const saveTunnel = (token: string | null) =>
   text-decoration: none;
   border-left: 2px solid var(--hg-glass-edge);
   border-radius: 0 var(--hg-radius-sm) var(--hg-radius-sm) 0;
-  transition:
-    background-color var(--hg-motion-fast) var(--hg-motion-easing),
-    border-color var(--hg-motion-fast) var(--hg-motion-easing);
 }
 .hg-settings-nav a:hover {
   color: var(--hg-ink);
@@ -497,6 +494,9 @@ const saveTunnel = (token: string | null) =>
   font-weight: var(--hg-weight-medium);
   border-left-color: var(--hg-accent);
   background: var(--hg-panel);
+}
+.hg-settings-nav a.is-active:hover {
+  background: var(--hg-raised);
 }
 .hg-settings-loading {
   display: grid;

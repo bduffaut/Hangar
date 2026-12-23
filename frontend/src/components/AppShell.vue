@@ -71,11 +71,12 @@ onBeforeUnmount(() => alertsState.stop())
 // The command palette (Ctrl K or ⌘K): every page, app, setting and Guide chapter by name.
 const paletteOpen = ref(false)
 const tourState = useTour()
-const used = ref({ palette: false, alerts: false, tour: false })
+const used = ref({ palette: false, alerts: false, tour: false, help: false })
 watchEffect(() => {
   if (paletteOpen.value) used.value.palette = true
   if (alertsOpen.value) used.value.alerts = true
   if (tourState.current.value) used.value.tour = true
+  if (help.open.value) used.value.help = true
 })
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 const paletteShortcut = paletteCopy.shortcut(isMac)
@@ -416,7 +417,7 @@ async function signOut() {
         </div>
       </main>
     </div>
-    <HelpPanel v-if="help.open.value" />
+    <HelpPanel v-if="used.help" />
   </div>
   <TourOverlay v-if="used.tour" />
   <AlertsDialog v-if="used.alerts" v-model:visible="alertsOpen" />
@@ -445,7 +446,7 @@ async function signOut() {
 
 .hg-shell {
   display: grid;
-  grid-template-columns: var(--hg-width-rail) minmax(0, 1fr) auto;
+  grid-template-columns: var(--hg-width-rail) minmax(0, 1fr);
   min-height: 100dvh;
 }
 
@@ -476,6 +477,9 @@ async function signOut() {
   padding: 0 var(--hg-space-3);
   border-radius: var(--hg-radius-md);
   text-decoration: none;
+}
+.hg-rail-brand:hover {
+  background: color-mix(in srgb, var(--hg-raised) 70%, transparent);
 }
 .hg-rail-live {
   flex: none;
@@ -630,6 +634,9 @@ async function signOut() {
   font-weight: var(--hg-weight-medium);
   background: color-mix(in srgb, var(--hg-accent) 10%, transparent);
 }
+.hg-rail-nav .hg-rail-item.is-section:hover {
+  background: color-mix(in srgb, var(--hg-accent) 18%, transparent);
+}
 .hg-rail-nav .hg-rail-item.is-section::before {
   transform: scaleY(1);
 }
@@ -715,7 +722,7 @@ async function signOut() {
 /* Mid-size screens: the rail keeps only its icons; names show as hints and to screen readers. */
 @media (max-width: 72rem) and (min-width: 44.01rem) {
   .hg-shell {
-    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
   }
   .hg-rail {
     padding-inline: var(--hg-space-2);
