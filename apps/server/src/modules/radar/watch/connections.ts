@@ -7,7 +7,7 @@ import { canonicalAddress, isInternet } from '../../../platform/net.ts'
 import { listProjects } from '../../projects/repo.ts'
 import type { Draft } from '../finding.ts'
 import { ipv4, ipv6 } from '../host.ts'
-import { getState, setState } from '../store.ts'
+import { deleteState, getState, setState } from '../store.ts'
 
 const SERVICES: Record<number, string> = {
   21: 'FTP',
@@ -194,13 +194,15 @@ export async function lookAtConnections(ctx: Ctx, now = new Date()): Promise<voi
     await setState(ctx.db, STATE, snapshot)
     // Docker Desktop runs containers in a machine of its own. Say so: an empty list would read as
     // "no connections".
-    await setState(
-      ctx.db,
-      PROBLEM,
-      pids.size && !texts.size
-        ? 'Hangar cannot see what apps connect to on this computer. Docker Desktop hides it; on a Linux server with Docker Engine it works.'
-        : null,
-    )
+    if (pids.size && !texts.size) {
+      await setState(
+        ctx.db,
+        PROBLEM,
+        'Hangar cannot see what apps connect to on this computer. Docker Desktop hides it; on a Linux server with Docker Engine it works.',
+      )
+    } else {
+      await deleteState(ctx.db, PROBLEM)
+    }
   } catch (error) {
     ctx.log.warn({ err: error }, 'Could not look at the connections of apps')
     await setState(

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import pg from 'pg'
 import { parse } from 'yaml'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { createContext } from '../../src/context.ts'
@@ -13,6 +13,7 @@ import { pruneSecurityEvents } from '../../src/core/security/events.ts'
 import { runMigrations } from '../../src/db/migrate.ts'
 import { createLogger } from '../../src/logger.ts'
 import { issueSetupCode } from '../../src/modules/auth/service.ts'
+import { lookAtConnections, watchConnections } from '../../src/modules/radar/watch/connections.ts'
 import { watchOnce } from '../../src/modules/radar/watch/service.ts'
 import { endExpired, pruneTraffic } from '../../src/modules/radar/watch/store.ts'
 import { seedSettings } from '../../src/modules/settings/service.ts'
@@ -218,6 +219,19 @@ describe('the watch (D101)', () => {
     expect(activity.events.map((e: { what: string }) => e.what)).toContain('Block address')
     const own = await call('DELETE', watch(`/sessions/${activity.sessions[0].id}`))
     expect(own.status).toBe(409)
+  })
+
+  it('says when it could not see what apps connect to, and stops saying so once it can', async () => {
+    const list = vi.spyOn(ctx.runtime, 'list').mockRejectedValue(new Error('Docker is away'))
+    await lookAtConnections(ctx)
+    expect((await watchConnections(ctx)).problem).toContain('could not look')
+    list.mockResolvedValue([])
+    await lookAtConnections(ctx)
+    expect(await watchConnections(ctx)).toMatchObject({
+      problem: null,
+      checkedAt: expect.any(String),
+    })
+    list.mockRestore()
   })
 
   it('needs an admin, and prunes without a hitch', async () => {
